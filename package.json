@@ -27,6 +27,8 @@
     "check-app-plugin-version-drift": "bash scripts/check-app-plugin-version-drift.sh",
     "validate-frontmatter": "node scripts/validate-frontmatter.js",
     "check-tool-references": "node scripts/check-tool-references.js",
-    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references"
+    "check:antigravity-plugin": "node scripts/check-antigravity-plugin.js",
+    "test:antigravity-plugin": "node --test tests/antigravity-plugin.test.js",
+    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin"
   }
 }

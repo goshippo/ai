@@ -12,7 +12,7 @@ focus on correctness risks, hidden complexity, missing context, and anything tha
 ships to the public.
 
 This repo is **public** and its artifacts install into real users' agents
-(Claude Code, the Claude apps, OpenAI Codex, ClawHub). A bad merge ships to
+(Claude Code, the Claude apps, OpenAI Codex, Google Antigravity, ClawHub). A bad merge ships to
 people outside Shippo, so the bar is "would I be comfortable with this being
 public and auto-installed", not "does it look fine."
 
@@ -84,7 +84,7 @@ Not every PR needs every item. Use judgment.
       `SKILL.md.template` for ClawHub framing), never directly in the
       `providers/**` mirrors. `npm test` regenerates the mirrors.
 - [ ] **Version discipline.** If the change touches anything Claude Code consumes,
-      `package.json:version` is bumped and the 4 manifests stay in sync via
+      `package.json:version` is bumped and the 5 version fields stay in sync via
       `npm test`. CI now enforces the bump for the app-plugin footprint
       (`check-app-plugin-version-drift.sh`); a green Validate means the published
       `shippo-plugin.zip` will not strand behind `main`.

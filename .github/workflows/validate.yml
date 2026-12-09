@@ -74,7 +74,7 @@ jobs:
       - name: Validate JSON manifests (syntax)
         run: |
           set -e
-          for json_file in .claude-plugin/marketplace.json providers/claude/plugin/.claude-plugin/plugin.json providers/claude/plugin/.mcp.json; do
+          for json_file in .claude-plugin/marketplace.json providers/claude/plugin/.claude-plugin/plugin.json providers/claude/plugin/.mcp.json providers/antigravity/plugin/plugin.json providers/antigravity/plugin/mcp_config.json; do
             echo "Validating $json_file"
             python3 -m json.tool "$json_file" > /dev/null
           done
@@ -280,6 +280,44 @@ jobs:
           sys.exit(1 if failed else 0)
           PY
 
+      - name: Validate Antigravity plugin.json against Google's published JSON-Schema
+        run: |
+          # Google's `agy plugin validate` is not installed in CI, so validate the
+          # manifest against the schema Google publishes (draft 2020-12,
+          # additionalProperties: false, at most 3 suggestedPrompts). The stricter
+          # documented Marketplace rules run in the "Validate Antigravity plugin
+          # (documented Marketplace rules)" step and in npm test
+          # (scripts/check-antigravity-plugin.js).
+          python3 - <<'PY'
+          import json, sys, time, urllib.request
+          from jsonschema import Draft202012Validator
+
+          manifest = "providers/antigravity/plugin/plugin.json"
+          url = "https://antigravity.google/schemas/v1/plugin.json"
+          print(f"Validating {manifest} against {url}")
+          schema = None
+          for attempt in range(1, 4):
+              try:
+                  with urllib.request.urlopen(url, timeout=15) as r:
+                      schema = json.loads(r.read())
+                  break
+              except Exception as e:
+                  if attempt == 3:
+                      print(f"::error file={manifest}::could not fetch schema {url} after 3 attempts: {e}")
+                      sys.exit(1)
+                  print(f"::warning::fetch {url} attempt {attempt}/3 failed ({e}); retrying in {attempt*5}s")
+                  time.sleep(attempt * 5)
+          with open(manifest) as f:
+              instance = json.load(f)
+          errs = list(Draft202012Validator(schema).iter_errors(instance))
+          for e in errs:
+              path = "/".join(str(p) for p in e.absolute_path) or "(root)"
+              print(f"::error file={manifest}::{path}: {e.message}")
+          if errs:
+              sys.exit(1)
+          print("  OK")
+          PY
+
       - name: Smoke-test plugin loader (claude plugin validate)
         run: |
           set -e
@@ -341,6 +379,15 @@ jobs:
         # name+version, at least one skill) before a release is built.
         run: npm run check:app-plugin
 
+      - name: Validate Antigravity plugin (documented Marketplace rules)
+        # Zero-dependency stand-in for Google's `agy plugin validate`: manifest
+        # fields, logo, mcp_config.json (hosted OAuth endpoint, no static auth),
+        # and skill frontmatter, per https://antigravity.google/docs/build-plugins.
+        # The node:test suite proves each rule rejects a plugin that breaks it.
+        run: |
+          npm run check:antigravity-plugin
+          npm run test:antigravity-plugin
+
       - name: Check skill tool references against MCP catalog
         # Catches the drift class where a skill references an MCP tool name
         # that doesn't exist on the live server (e.g. kebab-case
@@ -353,11 +400,12 @@ jobs:
         run: |
           set -e
           # Anthropic's first-party validator. Runs against canonical skills/
-          # and the 1:1 mirrors under providers/claude/plugin/skills/ and
-          # providers/codex/skills/. The ClawHub bundle has a `version:` field
+          # and the 1:1 mirrors under providers/claude/plugin/skills/,
+          # providers/codex/plugin/skills/, and providers/antigravity/plugin/skills/.
+          # The ClawHub bundle has a `version:` field
           # required by ClawHub's spec but rejected by the agent-skills spec, so
           # it's intentionally not validated here, clawhub sync --dry-run covers it.
-          for skill_dir in skills/*/ providers/claude/plugin/skills/*/ providers/codex/plugin/skills/*/; do
+          for skill_dir in skills/*/ providers/claude/plugin/skills/*/ providers/codex/plugin/skills/*/ providers/antigravity/plugin/skills/*/; do
             # Skip the references-only sidecar dir under skills/shippo/
             if [ -f "${skill_dir}SKILL.md" ]; then
               echo "Validating $skill_dir"
@@ -413,11 +461,12 @@ jobs:
           P=$(jq -r '.version' providers/claude/plugin/.claude-plugin/plugin.json)
           N=$(jq -r '.version' package.json)
           C=$(jq -r '.version' providers/codex/plugin/.codex-plugin/plugin.json)
-          if [ "$M" != "$P" ] || [ "$M" != "$N" ] || [ "$M" != "$C" ]; then
-            echo "::error::Version mismatch: package.json=$N marketplace.json=$M claude-plugin.json=$P codex-plugin.json=$C. Bump all four together. See CONTRIBUTING.md → Version discipline."
+          A=$(jq -r '.version' providers/antigravity/plugin/plugin.json)
+          if [ "$M" != "$P" ] || [ "$M" != "$N" ] || [ "$M" != "$C" ] || [ "$M" != "$A" ]; then
+            echo "::error::Version mismatch: package.json=$N marketplace.json=$M claude-plugin.json=$P codex-plugin.json=$C antigravity-plugin.json=$A. Bump package.json and run npm test to sync all five. See CONTRIBUTING.md → Version discipline."
             exit 1
           fi
-          echo "version match (all 4): $M"
+          echo "version match (all 5): $M"
 
       - name: Verify sync produces no drift (npm test)
         run: |
@@ -451,7 +500,7 @@ jobs:
             echo "| Skills | $SKILLS |"
             echo "| MCP tools in catalog | $TOOLS |"
             echo ""
-            echo "**Covered:** direct-edit guard, JSON manifests, token-leak + ClawScan scans, .mcp.json schema (Claude + Codex), OAuth reachability probe, plugin loaders (claude + codex), frontmatter, tool references vs catalog, agentskills.io spec, ClawHub publish dry-run, four-way version match, sync drift, ClawHub + app-plugin version-drift guards."
+            echo "**Covered:** direct-edit guard, JSON manifests, token-leak + ClawScan scans, .mcp.json schema (Claude + Codex), Antigravity plugin (Google's JSON-Schema + documented Marketplace rules), OAuth reachability probe, plugin loaders (claude + codex), frontmatter, tool references vs catalog, agentskills.io spec, ClawHub publish dry-run, five-way version match, sync drift, ClawHub + app-plugin version-drift guards."
             echo ""
             echo "$CHECKS"
           } > validate-summary.md

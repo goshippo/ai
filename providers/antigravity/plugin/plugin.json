@@ -1,0 +1,32 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "shippo",
+  "displayName": "Shippo",
+  "version": "1.5.4",
+  "description": "Shippo connects you to USPS, UPS, FedEx, DHL, and 40+ carriers, so you can handle a shipment end to end right in Antigravity.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Compare shipping rates for a 2 lb box from ZIP 78701 to ZIP 98101",
+    "Validate and standardize a shipping address before I ship",
+    "Track a package and summarize its latest status and delivery estimate"
+  ],
+  "author": {
+    "name": "Shippo",
+    "email": "support@goshippo.com",
+    "url": "https://goshippo.com"
+  },
+  "homepage": "https://docs.goshippo.com",
+  "repository": "https://github.com/goshippo/ai",
+  "license": "MIT",
+  "keywords": [
+    "shipping",
+    "labels",
+    "tracking",
+    "rates",
+    "shippo",
+    "logistics",
+    "customs",
+    "batch",
+    "address-validation"
+  ]
+}

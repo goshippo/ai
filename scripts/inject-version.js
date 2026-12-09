@@ -5,6 +5,7 @@
  *   - .claude-plugin/marketplace.json (.plugins[0].version)
  *   - providers/claude/plugin/.claude-plugin/plugin.json (.version)
  *   - providers/codex/plugin/.codex-plugin/plugin.json (.version)
+ *   - providers/antigravity/plugin/plugin.json (.version)
  *
  * Single source of truth: package.json:version. Edit it once; run
  * `npm test` (which calls this script via npm run sync); both manifests
@@ -27,6 +28,7 @@ const PKG_PATH = path.join(ROOT, 'package.json');
 const MARKETPLACE_PATH = path.join(ROOT, '.claude-plugin/marketplace.json');
 const PLUGIN_PATH = path.join(ROOT, 'providers/claude/plugin/.claude-plugin/plugin.json');
 const CODEX_PLUGIN_PATH = path.join(ROOT, 'providers/codex/plugin/.codex-plugin/plugin.json');
+const ANTIGRAVITY_PLUGIN_PATH = path.join(ROOT, 'providers/antigravity/plugin/plugin.json');
 
 async function main() {
   const pkgRaw = await fs.readFile(PKG_PATH, 'utf8');
@@ -62,6 +64,13 @@ async function main() {
   cp.version = version;
   await fs.writeFile(CODEX_PLUGIN_PATH, JSON.stringify(cp, null, 2) + '\n');
   console.log(`  ✓ ${path.relative(ROOT, CODEX_PLUGIN_PATH)} → ${version}`);
+
+  // antigravity plugin.json, .version (Antigravity detects updates by version)
+  const agRaw = await fs.readFile(ANTIGRAVITY_PLUGIN_PATH, 'utf8');
+  const ag = JSON.parse(agRaw);
+  ag.version = version;
+  await fs.writeFile(ANTIGRAVITY_PLUGIN_PATH, JSON.stringify(ag, null, 2) + '\n');
+  console.log(`  ✓ ${path.relative(ROOT, ANTIGRAVITY_PLUGIN_PATH)} → ${version}`);
 
   console.log('Version injection complete.');
 }

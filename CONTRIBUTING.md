@@ -30,7 +30,7 @@ This points `core.hooksPath` at `.githooks/`, adding a **pre-commit** hook that 
 
 1. Edit `skills/<skill-name>/SKILL.md` (or `skills/shippo/references/<name>.md`).
 2. Run `npm test`: propagates changes into `providers/` and verifies the result is clean.
-3. **Verify the change landed in the right places.** Quick `git diff --stat` after `npm test` should show your canonical edit PLUS the corresponding 1:1 mirrors under `providers/claude/plugin/skills/<name>/SKILL.md` (Claude Code) and `providers/codex/plugin/skills/<name>/SKILL.md` (OpenAI Codex) AND a regenerated `providers/clawhub/skills/shippo/SKILL.md` (ClawHub digest, if your edit was inside one of the workflow sections it inlines). Spot-check the regenerated digest with `grep "<your new text>" providers/clawhub/skills/shippo/SKILL.md` to confirm.
+3. **Verify the change landed in the right places.** Quick `git diff --stat` after `npm test` should show your canonical edit PLUS the corresponding 1:1 mirrors under `providers/claude/plugin/skills/<name>/SKILL.md` (Claude Code), `providers/codex/plugin/skills/<name>/SKILL.md` (OpenAI Codex), and `providers/antigravity/plugin/skills/<name>/SKILL.md` (Google Antigravity) AND a regenerated `providers/clawhub/skills/shippo/SKILL.md` (ClawHub digest, if your edit was inside one of the workflow sections it inlines). Spot-check the regenerated digest with `grep "<your new text>" providers/clawhub/skills/shippo/SKILL.md` to confirm.
 4. **Bump the plugin version if applicable.** If your edit affects Claude Code distribution (any change to `skills/<name>/SKILL.md`, `skills/shippo/references/`, `.mcp.json`, or the plugin manifest), bump `package.json:version`: `npm test` propagates it into both `marketplace.json` and `plugin.json`. See [Version discipline](#version-discipline) below for the full rule. Skip this step for ClawHub-only changes (the ClawHub bundle has an independent version in its template frontmatter).
 5. (Optional) Preview your change locally:
    - Claude Code: `claude --plugin-dir ./providers/claude/plugin` then invoke `/shippo:<skill-name>`
@@ -66,7 +66,7 @@ The consolidated digest uses `## Address Validation` etc. as section headers, so
 
 ### Auth and transport in canonical content
 
-Canonical content in `skills/` targets the production hosted MCP: `https://mcp.shippo.com`, per-user OAuth, reached through the 4-tool meta-API (`shippo_list_tools` / `shippo_describe_tool` / `shippo_read_execute_tool` / `shippo_write_execute_tool`). The Claude Code and Codex plugins both use this. So canonical prose should describe the hosted OAuth path: no API key, no `SHIPPO_API_KEY` env-var, no self-host or npm-package instructions.
+Canonical content in `skills/` targets the production hosted MCP: `https://mcp.shippo.com`, per-user OAuth, reached through the 4-tool meta-API (`shippo_list_tools` / `shippo_describe_tool` / `shippo_read_execute_tool` / `shippo_write_execute_tool`). The Claude Code, Codex, and Antigravity plugins all use this. So canonical prose should describe the hosted OAuth path: no API key, no `SHIPPO_API_KEY` env-var, no self-host or npm-package instructions.
 
 Operation names in skills are the live server's names (PascalCase, e.g. `CreateShipment`, `ValidateAddress`; the Webhooks ops are camelCase). `scripts/check-tool-references.js` validates them against `tools/mcp-catalog.json`, which mirrors the live `shippo_list_tools` catalog. Regenerate the catalog from the live server, not from the OpenAPI spec, if operations change.
 
@@ -209,3 +209,9 @@ There are two Anthropic marketplaces, and only one accepts submissions:
 - **Official marketplace** (`anthropics/claude-plugins-official`) is curated by Anthropic at its discretion. There is no application process and the submission form does not add plugins there, so we do not target it.
 
 Before submitting: run `claude plugin validate ./providers/claude/plugin` (CI runs this in the validate workflow; add `--strict` with a current Claude Code CLI to also catch unrecognized-field warnings, which the older pinned CI version does not support), make sure the plugin is pushed public at the commit you intend to submit, and bump `package.json:version` for the release (users only get updates when the version bumps). Once OAuth is the chosen auth, that ships as a follow-up version that the catalog picks up on the next SHA bump.
+
+## Submitting to the Antigravity Marketplace
+
+Google lists partner plugins in the `antigravity-plugins-partners` catalog (users install with `agy plugin install <name>@antigravity-plugins-partners`). Our plugin is `providers/antigravity/plugin/`; see [Build plugins](https://antigravity.google/docs/build-plugins) for the rules it follows.
+
+Before submitting: run `agy plugin validate --strict ./providers/antigravity/plugin` with a current Antigravity CLI and resolve every finding (CI does not install the CLI; there, `scripts/check-antigravity-plugin.js` and Google's published JSON-Schema stand in for it). Confirm a fresh Shippo sign-in works from the Antigravity App or CLI; Antigravity registers its own OAuth client through Dynamic Client Registration with the redirect URIs `https://antigravity.google/oauth-callback` (local surfaces) and `https://antigravity.google.com/oauth/callback` (Remote Agents). Make sure the plugin is pushed public at the commit you intend to submit, and bump `package.json:version` for any change to the plugin so installed clients detect the update. Then submit through the [Antigravity Marketplace partner intake form](https://forms.gle/2EX5RFYPoJe1UgxR9).
