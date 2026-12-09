@@ -120,7 +120,7 @@ agy plugin install ./ai/providers/antigravity/plugin   # install the "shippo" pl
 agy plugin list                                         # confirm it is installed and enabled
 ```
 
-On first connect, Antigravity opens your browser for the Shippo sign-in (in the CLI, run `/mcp`, select the Shippo server marked `[Auth Needed]`, and choose Authenticate). No API key to copy.
+On first connect, Antigravity opens your browser for the Shippo sign-in (in the CLI, run `/mcp`, select the Shippo server marked `[Auth Needed]`, and choose Authenticate). Complete the sign-in, then paste the authorization code back into Antigravity. No API key to copy.
 
 To add only the MCP server without the skills, run `agy mcp add --type http shippo https://mcp.shippo.com`, or add it to `~/.gemini/config/mcp_config.json` (or a workspace's `.agents/mcp_config.json`):
 

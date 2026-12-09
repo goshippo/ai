@@ -35,8 +35,8 @@ agy plugin list   # confirm "shippo" is installed and enabled
 
 The plugin uses OAuth only (no API key, no setup dialog), so it installs enabled. When the Shippo MCP server first connects, Antigravity opens your browser for the Shippo sign-in:
 
-- **Antigravity App:** Customizations > Installed > MCP Servers, then click **Authenticate** next to the Shippo server.
-- **Antigravity CLI:** run `/mcp`, select the Shippo server marked `[Auth Needed]`, and choose **Authenticate**.
+- **Antigravity App:** Customizations > Installed > MCP Servers, then click **Authenticate** next to the Shippo server. Complete the sign-in in your browser, copy the authorization code, paste it into the **Enter authorization code** field, and click **Submit**.
+- **Antigravity CLI:** run `/mcp`, select the Shippo server marked `[Auth Needed]`, press Enter, and choose **Authenticate**. Complete the sign-in in your browser, then paste the authorization code into the terminal.
 
 Antigravity stores the token and reconnects automatically. You authorize once.
 
