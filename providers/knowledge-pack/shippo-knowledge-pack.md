@@ -51,7 +51,7 @@ The hosted Shippo MCP at `https://mcp.shippo.com` exposes exactly **4 tools** (a
 - `shippo_read_execute_tool`: run a read (lists, gets, lookups).
 - `shippo_write_execute_tool`: run a write or mutation (creates, purchases, voids).
 
-Every operation name in this skill (`ValidateAddress`, `CreateShipment`, `CreateTransaction`, `GetTrack`, etc.) is invoked **through** these wrappers, never called as a tool on its own. Standard discovery pattern: `shippo_list_tools` to find the operation, then `shippo_describe_tool` for its schema, then `shippo_read_execute_tool` or `shippo_write_execute_tool` to run it. The read/write split lets approval policies gate mutations separately. In the Claude apps these 4 tools may be deferred (loaded on demand), so an initial "tool has not been loaded yet" is normal: discover via the wrappers rather than guessing operation names.
+Every operation name in this skill (`ValidateAddress`, `CreateShipment`, `CreateTransaction`, `GetTrack`, etc.) is invoked **through** these wrappers, never called as a tool on its own. Standard discovery pattern: `shippo_list_tools` to find the operation, then `shippo_describe_tool` for its schema, then `shippo_read_execute_tool` or `shippo_write_execute_tool` to run it. The read/write split lets approval policies gate mutations separately. Some clients defer these 4 tools (load them on demand), so an initial "tool has not been loaded yet" is normal: discover via the wrappers rather than guessing operation names.
 
 ### Integration routing
 
@@ -84,7 +84,7 @@ The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelo
 
 ### Connecting
 
-The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo (sign in to Shippo when your client prompts you), and the session refreshes automatically. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
+The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings (many agent CLIs open them with `/mcp`), and the session refreshes automatically. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
 
 - **Two 401 strings to recognize:**
   - `"Token does not exist"`: the credential is invalid, revoked, or for a different account. Re-authorize the Shippo OAuth session.
@@ -635,7 +635,7 @@ Webhook events can include new fields without bumping the API version. To handle
 
 #### `401` or `403` errors
 
-The OAuth session has expired or is not authorized. Re-authorize the Shippo OAuth session: Re-authorize the Shippo connector in your client, then sign in.
+The OAuth session has expired or is not authorized. Re-authorize the Shippo OAuth session from your client's MCP server settings (many agent CLIs open them with `/mcp`), then sign in again.
 
 #### Tools changed or missing after a server update
 
@@ -2105,7 +2105,7 @@ Common Shippo API errors, their causes, and recovery steps.
 #### Authentication failure
 - **Pattern:** HTTP 401, `"Invalid API token"`, `"Token does not exist"`, or `"Authentication credentials were not provided"`.
 - **Cause:** No valid OAuth token reached Shippo. Either the Shippo MCP OAuth session has not been authorized yet, or the token has expired or been revoked.
-- **Recovery:** Re-authorize the Shippo MCP OAuth session. Re-authorize the Shippo connector in your client, then sign in. Confirm the authorized account has access to the resource.
+- **Recovery:** Re-authorize the Shippo MCP OAuth session from your client's MCP server settings (many agent CLIs open them with `/mcp`) and sign in. Confirm the authorized account has access to the resource.
 
 #### Object not found
 - **Pattern:** A valid-looking object ID returns a not-found error, e.g. `API request failed with status: 404 - {"detail":"Not found."}`.
