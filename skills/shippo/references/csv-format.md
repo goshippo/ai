@@ -41,7 +41,7 @@ When these columns are absent or empty for a row, omit the corresponding fields 
 | Column | Description | Example |
 |---|---|---|
 | `recipient_email` | Recipient email address | `john@example.com` |
-| `recipient_phone` | Recipient phone number | `+1-555-987-6543` |
+| `recipient_phone` | Recipient phone number (required by FedEx; international shipments need it on the recipient too, so ask for it on international rows) | `+1-555-987-6543` |
 | `sender_street2` | Sender address line 2 (apt, suite) | `Suite 200` |
 | `recipient_street2` | Recipient address line 2 (apt, suite) | `Apt 4B` |
 | `package_description` | Item description (used for customs) | `Cotton t-shirts` |
@@ -63,7 +63,7 @@ ORD-003,Jane Smith,731 Market St,San Francisco,CA,94103,US,jane@example.com,+1-5
 Notes about the sample:
 - Row 1 (ORD-001): Domestic US shipment with minimal optional fields.
 - Row 2 (ORD-002): Domestic US shipment with recipient email and declared value.
-- Row 3 (ORD-003): International shipment (US to FR). `recipient_state` is empty because France does not use states. The API requires state only for US, CA and AU addresses (UPS also needs a province for some countries, such as Ireland), and the Row Validation rule accepts an empty `recipient_state` for other countries. The hosted MCP address schema still lists `state` as a required key, so keep the key with an empty value instead of dropping it. This row triggers customs declaration creation.
+- Row 3 (ORD-003): International shipment (US to FR). `recipient_state` is empty because France does not use states. The API requires state only for US, CA and AU addresses (UPS also needs a province for some countries, such as Ireland), and the Row Validation rule accepts an empty `recipient_state` for other countries. The hosted MCP address schema still lists `state` as a required key, so keep the key with an empty value instead of dropping it. This row needs an inline customs declaration.
 
 ---
 

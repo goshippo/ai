@@ -29,7 +29,7 @@ Used by: `CreateShipment` (inline addresses), `CreateLiveRate`, `CreateBatch`, `
 | `email` | No* | Email address |
 | `is_residential` | No | Boolean, whether the address is residential |
 
-*Phone and email are required for international shipments (carriers need them for customs processing).
+*International shipments need a phone number on both sender and recipient. USPS requires `phone` and `email` on the sender for any label purchase.
 
 ### V1 Inline Address Example (for CreateShipment)
 
@@ -126,13 +126,13 @@ When you get a parse result (v2) and need to use it in `CreateShipment` (v1):
 
 ### State/Province
 - **Required:** US, CA, AU, CN, IN, MX, BR
-- **Optional/Unused:** Most European countries (FR, DE, IT, ES, NL, etc.), UK, JP, SG
+- **Optional/Unused:** Most European countries (FR, DE, IT, ES, NL, etc.), GB, JP, SG
 
 ### Postal Code
 - **Formats vary by country:**
   - US: 5 digits or ZIP+4 (e.g., `94103` or `94103-1234`)
   - CA: A1A 1A1 (letter-digit-letter space digit-letter-digit)
-  - UK: Complex format (e.g., `SW1A 2AA`, `EC1A 1BB`, `W1D 3QU`)
+  - GB: Complex format (e.g., `SW1A 2AA`, `EC1A 1BB`, `W1D 3QU`)
   - DE/FR/IT/ES: 5 digits
   - AU: 4 digits
   - JP: 7 digits with hyphen (e.g., `123-4567`)

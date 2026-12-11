@@ -73,7 +73,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Missing customs declaration for international
 - **Pattern:** `"Customs declaration required"` or `"International shipments require customs information"`
 - **Cause:** The shipment crosses borders but no customs declaration was attached.
-- **Recovery:** Create customs items and a customs declaration, then create a new shipment with the `customs_declaration` field.
+- **Recovery:** Build the customs declaration with its items inline and pass it as the inline `customs_declaration` object on a new `CreateShipment` call. The hosted MCP does not accept a declaration object_id there, and customs items do not need to be created first.
 
 ### Insufficient funds / billing issue
 - **Pattern:** `"Insufficient funds"` or `"Payment method required"`

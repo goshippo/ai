@@ -10,19 +10,21 @@ This document covers creating customs declarations for international shipments. 
 
 ---
 
-## Overview: Two-Step Process
+## Overview
 
-International labels require customs documentation before the shipment can be created:
+International labels require customs documentation before the shipment can be created. On the hosted MCP the customs data travels inline:
 
-1. **Create customs items** -- one per distinct product in the shipment.
-2. **Create the customs declaration** -- includes the items inline and contains certifications.
-3. **Attach the declaration** to the shipment via the `customs_declaration` field.
+1. **Build the customs items** as inline objects -- one per distinct product in the shipment.
+2. **Build the customs declaration** -- holds the items inline in `items` and contains the certifications.
+3. **Pass the declaration inline** in the shipment's `customs_declaration` field.
+
+`CreateCustomsItem` and `CreateCustomsDeclaration` exist and store reusable objects, but the hosted MCP cannot use their object_ids: the declaration's `items`, `CreateShipment.customs_declaration`, and each `CreateBatch` shipment's `customs_declaration` accept inline objects only. Do not call them as part of a label or batch workflow.
 
 ---
 
-## Step 1: Create Customs Items
+## Step 1: Build Customs Items
 
-Call `CreateCustomsItem` once per distinct item type in the shipment.
+Build one inline item object per distinct item type in the shipment. The fields are the same ones `CreateCustomsItem` takes.
 
 ### Required Fields
 
@@ -41,6 +43,7 @@ Call `CreateCustomsItem` once per distinct item type in the shipment.
 | Field | Type | Description |
 |---|---|---|
 | `tariff_number` | string | HS/HTS harmonized tariff code (6-10 digits). Required by most carriers. Ask the user if not provided. |
+| `hs_code` | string | HS code of the item. Used only when `tariff_number` is not provided; if both are sent, `tariff_number` is used. |
 | `sku_code` | string | SKU or product code |
 | `eccn_ear99` | string | Export Control Classification Number, required on some exports from the United States |
 | `metadata` | string | Free-form metadata |
@@ -51,9 +54,9 @@ Call `CreateCustomsItem` once per distinct item type in the shipment.
 {
   "description": "Cotton t-shirt, blue, size M",
   "quantity": 3,
-  "net_weight": "0.3",
+  "net_weight": "0.9",
   "mass_unit": "lb",
-  "value_amount": "15.00",
+  "value_amount": "45.00",
   "value_currency": "USD",
   "origin_country": "US",
   "tariff_number": "6109100012"
@@ -64,9 +67,9 @@ Call `CreateCustomsItem` once per distinct item type in the shipment.
 
 HS (Harmonized System) codes classify goods for customs. They are typically 6 digits internationally, extended to 8-10 digits for country-specific tariff schedules (HTS in the US).
 
-**USPS requires 6-digit HS codes on ALL international commercial shipments (as of September 2025). FedEx and DHL strongly recommend them. Shipments without HS codes risk delays or rejection.**
+**USPS requires 6-digit HS codes on ALL international commercial shipments (as of September 2025). FedEx and DHL strongly recommend them. Shipments without HS codes risk delays or rejection.** USPS Postal Bulletin 22682: effective September 1, 2025, items containing goods of a commercial nature need at minimum the 6-digit WCO HS code for each item, unless the individual country listing specifies otherwise.
 
-- If the user does not know the HS code, ask them to describe the product. Common codes:
+- If the user does not know the HS code, ask them to describe the product. These 4-digit headings are starting points only; the code you send must have at least 6 digits:
   - Clothing: 6109 (t-shirts), 6110 (sweaters), 6204 (women's suits/trousers)
   - Electronics: 8471 (computers), 8517 (phones), 8528 (monitors)
   - Books: 4901
@@ -76,9 +79,9 @@ HS (Harmonized System) codes classify goods for customs. They are typically 6 di
 
 ---
 
-## Step 2: Create the Customs Declaration
+## Step 2: Build the Customs Declaration
 
-Call `CreateCustomsDeclaration` with the items from step 1 passed as inline objects (the hosted MCP does not accept customs item object_ids here).
+Build the declaration as an inline object with the items from step 1 inline in `items` (the hosted MCP does not accept customs item object_ids there). The fields are the same ones `CreateCustomsDeclaration` takes.
 
 ### Required Fields
 
@@ -88,7 +91,7 @@ Call `CreateCustomsDeclaration` with the items from step 1 passed as inline obje
 | `certify_signer` | string | Full name of the person certifying the declaration. |
 | `contents_type` | string | Type of shipment contents. See values below. |
 | `non_delivery_option` | string | What to do if the package is undeliverable. See values below. |
-| `items` | array | Array of inline customs item objects (description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country, plus optional tariff_number). |
+| `items` | array | Array of inline customs item objects (description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country, plus optional tariff_number or hs_code). |
 
 ### Optional Fields
 
@@ -101,9 +104,13 @@ Call `CreateCustomsDeclaration` with the items from step 1 passed as inline obje
 | `license` | string | Export license number |
 | `certificate` | string | Certificate number |
 | `notes` | string | Additional notes |
-| `eel_pfc` | string | Electronic Export License or Post Office Filing Citation. Values: `NOEEI_30_37_a`, `NOEEI_30_37_h`, `NOEEI_30_37_f`, `NOEEI_30_36`, `AES_ITN` (when `AES_ITN` is used, put the ITN in `aes_itn`). **Strongly recommended for US-origin shipments** -- USPS will warn if absent. For shipments to Canada, use `NOEEI_30_36` regardless of value. For non-Canada destinations: shipments under $2,500 use `NOEEI_30_37_a`; shipments over $2,500 require an AES/ITN number. |
+| `eel_pfc` | string | Electronic Export License or Post Office Filing Citation. Values: `NOEEI_30_37_a`, `NOEEI_30_37_h`, `NOEEI_30_37_f`, `NOEEI_30_36`, `AES_ITN` (when `AES_ITN` is used, put the ITN in `aes_itn`). **Strongly recommended for US-origin shipments** -- USPS will warn if absent. For shipments to Canada, use `NOEEI_30_36` regardless of value, except in the cases listed under EEL/PFC for US Exports below. For other destinations, `NOEEI_30_37_a` applies when each Schedule B or HTS code in the shipment is valued at $2,500 or less, regardless of the total shipment value; if any single code is over $2,500, or an item needs EEI regardless of value, file EEI in AES and use `AES_ITN`. |
+| `aes_itn` | string | AES ITN reference of the shipment. Required if `eel_pfc` is `AES_ITN`. |
 | `incoterm` | string | Incoterms trade term (e.g., `DDP`, `DDU`, `DAP`, `FCA`). Some carriers require this to return rates. |
-| `b13a_filing_option` | string | Canada B13A filing. Values: `FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, `NOT_REQUIRED` |
+| `b13a_filing_option` | string | Canada export declaration (B13A, filed through CERS) option. Values: `FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, `NOT_REQUIRED`. When set, `b13a_number` is also required. |
+| `b13a_number` | string | The API documents that this must be provided if and only if `b13a_filing_option` is provided: the Proof of Report (POR) number for `FILED_ELECTRONICALLY`, the Summary ID number for `SUMMARY_REPORTING`, or the exemption number for `NOT_REQUIRED`. |
+| `exporter_identification` | object | `eori_number`, and `tax_id` with `number` and `type` (`EIN`, `VAT`, `IOSS`, or `ARN`). Used for an IOSS number on EU shipments. |
+| `duties_payor` | object | Who pays duties: `type` (`SENDER`, `RECIPIENT`, or `THIRD_PARTY`), `account`, and `address`. Only accepted for FedEx shipments. |
 | `metadata` | string | Free-form metadata |
 
 ### contents_type Values
@@ -139,9 +146,9 @@ If the user does not specify, ask them. `RETURN` is the safer default for valuab
     {
       "description": "Cotton t-shirt, blue, size M",
       "quantity": 3,
-      "net_weight": "0.3",
+      "net_weight": "0.9",
       "mass_unit": "lb",
-      "value_amount": "15.00",
+      "value_amount": "45.00",
       "value_currency": "USD",
       "origin_country": "US",
       "tariff_number": "6109100012"
@@ -177,9 +184,9 @@ When calling `CreateShipment`, include the full customs declaration as an inline
 
 ## Address Requirements for International Shipments
 
-The sender address (`address_from`) must include:
-- `email` -- required by USPS on the sender at label purchase; include it for other carriers when the user has one
+The sender address (`address_from`) needs:
 - `phone` -- required by carriers for customs processing
+- `email` -- required by USPS on the sender at label purchase; include it for other carriers when the user has one
 
 The recipient address (`address_to`) must also include `phone`: international shipments need a phone number for both sender and recipient.
 
@@ -192,8 +199,8 @@ If either address is missing these fields, ask before proceeding.
 When processing a CSV batch that includes international rows:
 
 1. Identify international rows by comparing `sender_country` and `recipient_country`.
-2. For each international row, create customs items from the row data (use `package_description` for the item description, `package_weight` for net_weight, `declared_value` for value_amount).
-3. Create a customs declaration per international row.
+2. For each international row, build inline customs items from the row data (use `package_description` for the item description, `package_weight` for net_weight, `declared_value` for value_amount).
+3. Build one inline customs declaration per international row. Do not call `CreateCustomsItem` or `CreateCustomsDeclaration` for this; the batch takes the declaration inline.
 4. Include the full declaration as an inline object in each batch shipment's `shipment.customs_declaration` field (not an object_id string).
 5. Ask the user once for shared values: `contents_type`, `non_delivery_option`, and `certify_signer`. Reuse across all international rows unless the CSV provides per-row values.
 
@@ -208,7 +215,13 @@ Most carriers require tariff_number for customs clearance. If omitted, the shipm
 Under-declaring item values is illegal and can result in fines or seizure. Ensure `value_amount` reflects the actual market value of the goods.
 
 ### EEL/PFC for US Exports
-For shipments to Canada, use `NOEEI_30_36` regardless of value. For non-Canada destinations: shipments under $2,500 use `NOEEI_30_37_a` (most common exemption); shipments over $2,500 require an AES filing: set `eel_pfc` to `AES_ITN` and put the ITN in the `aes_itn` field.
+For shipments to Canada, use `NOEEI_30_36` regardless of value. The Canada exemption does not cover goods stored in Canada for third countries, goods moving through Canada to a third destination, or items that need EEI regardless of value.
+
+For other destinations, `NOEEI_30_37_a` (most common exemption) applies per Schedule B or HTS code, regardless of the total shipment value: items under the same code are added together, and the exemption holds when each code is valued at $2,500 or less. Only a code over $2,500 needs EEI on that basis.
+
+Some items need EEI regardless of value: items that need a license from BIS, DDTC, DEA, NRC or another agency, ITAR items even if license-exempt, rough diamonds, and used self-propelled vehicles.
+
+When EEI is needed, file it in AES: set `eel_pfc` to `AES_ITN` and put the ITN in the `aes_itn` field.
 
 ### Restricted and Prohibited Items
 The Shippo API does not enforce import/export restrictions. The user is responsible for ensuring their goods are legal to ship to the destination country. If the user mentions shipping batteries, liquids, food, plants, or weapons, advise them to check destination country import regulations.
@@ -238,6 +251,6 @@ Incoterms define who pays duties and taxes. Use this logic:
 - **B2C e-commerce (default):** `DDU` (Delivered Duty Unpaid) -- the recipient pays duties/taxes on delivery. This is the standard default.
 - **Seller prepays duties/taxes:** `DDP` (Delivered Duty Paid) -- the sender pays all duties and taxes. Not supported by USPS (always DDU). Supported by UPS, FedEx, DHL.
 - **FedEx/DHL warehouse or third-party handoff:** `FCA` (Free Carrier) -- seller delivers to a named place (carrier facility). Used for B2B or drop-ship scenarios.
-- **DHL Express:** Also supports `DAP` (Delivered at Place), similar to DDU.
+- **DAP (Delivered at Place):** Available for DHL Express, FedEx, and DPD UK; similar to DDU. If expecting DAP for other carriers, use `DDU`. `eDAP` is available for DPD UK only.
 
 If the user does not specify, use `DDU` for B2C shipments. If the user says they want to prepay duties for their customers, use `DDP`.

@@ -171,9 +171,9 @@ Remove shipments from an existing batch (before purchase only).
 ## Customs
 
 ### `CreateCustomsDeclaration`
-Create a customs declaration for international shipments.
+Create a customs declaration for international shipments. Stores a reusable declaration only: on the hosted MCP, `CreateShipment` and `CreateBatch` take the declaration inline and do not accept its object_id.
 - **Required:** `certify` (boolean, must be true), `certify_signer` (string), `contents_type` (string), `non_delivery_option` (string), `items` (array of inline customs item objects, each with `description`, `quantity`, `net_weight`, `mass_unit`, `value_amount`, `value_currency`, `origin_country`)
-- **Optional:** `contents_explanation` (string, required if contents_type is OTHER), `exporter_reference` (string), `importer_reference` (string), `invoice` (string), `license` (string), `certificate` (string), `notes` (string), `eel_pfc` (string), `incoterm` (string), `b13a_filing_option` (string), `metadata` (string)
+- **Optional:** `contents_explanation` (string, required if contents_type is OTHER), `exporter_reference` (string), `importer_reference` (string), `invoice` (string), `license` (string), `certificate` (string), `notes` (string), `eel_pfc` (string), `aes_itn` (string, required if `eel_pfc` is `AES_ITN`), `incoterm` (string), `b13a_filing_option` (string), `b13a_number` (string, must be provided if and only if `b13a_filing_option` is provided), `address_importer` (inline object, v1 address field names), `exporter_identification` (object: `eori_number`, and `tax_id` with `number` and `type` `EIN`, `VAT`, `IOSS`, or `ARN`), `duties_payor` (object: `type` `SENDER`, `RECIPIENT`, or `THIRD_PARTY`, `account`, `address`; FedEx only), `is_vat_collected` (boolean), `disclaimer` (string; FedEx max 554 characters), `commercial_invoice` (boolean), `metadata` (string)
 
 ### `GetCustomsDeclaration`
 Retrieve a customs declaration by ID.
@@ -184,9 +184,9 @@ List all customs declarations. Supports pagination.
 - **Optional:** `page` (integer), `results` (integer)
 
 ### `CreateCustomsItem`
-Create a customs item (individual line item within a declaration).
+Create a customs item (individual line item within a declaration). Stores a reusable item only: `CreateCustomsDeclaration` and the inline `customs_declaration` take items as inline objects, not object_ids.
 - **Required:** `description` (string), `quantity` (integer), `net_weight` (string), `mass_unit` (string), `value_amount` (string), `value_currency` (string), `origin_country` (string)
-- **Optional:** `tariff_number` (string), `sku_code` (string), `eccn_ear99` (string), `metadata` (string)
+- **Optional:** `tariff_number` (string), `hs_code` (string, used when `tariff_number` is not provided; if both are sent, `tariff_number` is used), `sku_code` (string), `eccn_ear99` (string), `metadata` (string)
 
 ### `GetCustomsItem`
 Retrieve a customs item by ID.

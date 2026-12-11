@@ -12,7 +12,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 
 ## General Requirements for All International Shipments
 
-1. **Customs declaration required.** Attach via `customs_declaration` field on the shipment. See customs-guide.md for full details.
+1. **Customs declaration required.** Pass it as an inline object, with its items inline, in the shipment's `customs_declaration` field. See customs-guide.md for full details.
 2. **Sender and recipient phone required.** International shipments need a phone number on both `address_from` and `address_to`; USPS also requires a sender `email`.
 3. **HS/tariff codes strongly recommended.** USPS requires them (6+ digits) as of September 2025. FedEx and DHL strongly recommend them.
 4. **Commercial invoice auto-generated.** Shippo generates 3 copies automatically. The URL is in the transaction response.
@@ -24,8 +24,8 @@ Country-specific requirements, duty/tax considerations, and international shippi
 
 ### Canada
 
-- **EEL/PFC:** Use `NOEEI_30_36` regardless of shipment value. The $2,500 threshold and `NOEEI_30_37_a` apply to non-Canada destinations only.
-- **B13A filing:** Required for exports from Canada exceeding CAD $2,000. Set `b13a_filing_option` to `FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, or `NOT_REQUIRED` on the customs declaration.
+- **EEL/PFC:** Use `NOEEI_30_36` regardless of shipment value, except for goods stored in Canada for third countries, goods moving through Canada to a third destination, and items that need EEI regardless of value (such as licensed items); those need an AES filing. The per-code $2,500 exemption and `NOEEI_30_37_a` apply to non-Canada destinations only.
+- **B13A filing:** A Canada export declaration (B13A, filed through CERS) is required for commercial goods exported from Canada to destinations other than the US when valued at CAD 2,000 or more, and for restricted goods of any value. Goods exported for consumption in the US do not need one (some goods need other documents). Set `b13a_filing_option` (`FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, or `NOT_REQUIRED`) and the matching `b13a_number` on the customs declaration.
 - **De minimis:** CAD $20 for taxes, CAD $150 for duties on commercial goods. Shipments above these thresholds incur duties/taxes.
 - **Prohibited items:** Cannabis (even if legal in origin country), certain weapons, obscene material.
 - **State field:** Use 2-letter province codes (e.g., `ON`, `BC`, `QC`).
@@ -74,7 +74,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 |---|---|---|
 | `DDU` | Recipient | Default for most B2C. Recipient pays on delivery. |
 | `DDP` | Sender | Sender prepays all duties/taxes. Better customer experience. Not supported by USPS. |
-| `DAP` | Recipient | Similar to DDU. Supported by DHL. |
+| `DAP` | Recipient | Similar to DDU. Available for DHL Express, FedEx, and DPD UK; if expecting DAP for other carriers, use `DDU`. |
 | `FCA` | Varies | Seller delivers to carrier. B2B / drop-ship scenarios. |
 
 ### When to Use DDP
@@ -110,7 +110,7 @@ When a user mentions any of these categories, advise them to verify destination 
 1. **Always validate both addresses** before creating an international shipment.
 2. **Include HS codes** on all customs items. This reduces clearance delays.
 3. **Use DDP for better customer experience** when supported by the carrier and when the seller has tax registration.
-4. **Set EEL/PFC** on customs declarations for US-origin shipments. Use `NOEEI_30_36` for Canada, `NOEEI_30_37_a` for other destinations under $2,500.
+4. **Set EEL/PFC** on customs declarations for US-origin shipments. Use `NOEEI_30_36` for Canada and `NOEEI_30_37_a` for other destinations when each Schedule B or HTS code is valued at $2,500 or less; otherwise file EEI in AES and use `AES_ITN` with the ITN in `aes_itn` (see customs-guide.md for items that need EEI at any value).
 5. **Declare accurate values.** Under-declaration risks fines and seizure.
 6. **Include sender and recipient phone.** International shipments need a phone number on both addresses; USPS also requires a sender email.
 7. **Check DHL Express for non-North-America routes.** DHL typically has the best coverage and speed for international shipments.
