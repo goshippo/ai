@@ -4,12 +4,14 @@
  * the plugin version fields:
  *   - .claude-plugin/marketplace.json (.plugins[0].version)
  *   - providers/claude/plugin/.claude-plugin/plugin.json (.version)
- *   - providers/codex/plugin/.codex-plugin/plugin.json (.version)
+ *   - providers/codex/plugin/plugin.json (.version, portable Agent Plugins manifest)
+ *   - providers/codex/plugin/.codex-plugin/plugin.json (.version, Codex
+ *     compatibility manifest read by older Codex CLIs)
  *   - providers/antigravity/plugin/plugin.json (.version)
  *
  * Single source of truth: package.json:version. Edit it once; run
- * `npm test` (which calls this script via npm run sync); both manifests
- * are propagated.
+ * `npm test` (which calls this script via npm run sync); every manifest
+ * above is propagated.
  *
  * The ClawHub bundle's frontmatter version
  * (providers/clawhub/skills/shippo/SKILL.md.template) is
@@ -27,7 +29,8 @@ const ROOT = path.resolve(__dirname, '..');
 const PKG_PATH = path.join(ROOT, 'package.json');
 const MARKETPLACE_PATH = path.join(ROOT, '.claude-plugin/marketplace.json');
 const PLUGIN_PATH = path.join(ROOT, 'providers/claude/plugin/.claude-plugin/plugin.json');
-const CODEX_PLUGIN_PATH = path.join(ROOT, 'providers/codex/plugin/.codex-plugin/plugin.json');
+const CODEX_PLUGIN_PATH = path.join(ROOT, 'providers/codex/plugin/plugin.json');
+const CODEX_COMPAT_PLUGIN_PATH = path.join(ROOT, 'providers/codex/plugin/.codex-plugin/plugin.json');
 const ANTIGRAVITY_PLUGIN_PATH = path.join(ROOT, 'providers/antigravity/plugin/plugin.json');
 
 async function main() {
@@ -58,12 +61,15 @@ async function main() {
   await fs.writeFile(PLUGIN_PATH, JSON.stringify(pn, null, 2) + '\n');
   console.log(`  ✓ ${path.relative(ROOT, PLUGIN_PATH)} → ${version}`);
 
-  // codex plugin.json, .version (ClawHub is intentionally left decoupled, see above)
-  const cpRaw = await fs.readFile(CODEX_PLUGIN_PATH, 'utf8');
-  const cp = JSON.parse(cpRaw);
-  cp.version = version;
-  await fs.writeFile(CODEX_PLUGIN_PATH, JSON.stringify(cp, null, 2) + '\n');
-  console.log(`  ✓ ${path.relative(ROOT, CODEX_PLUGIN_PATH)} → ${version}`);
+  // codex plugin.json (portable) and .codex-plugin/plugin.json (compatibility),
+  // .version (ClawHub is intentionally left decoupled, see above)
+  for (const codexPath of [CODEX_PLUGIN_PATH, CODEX_COMPAT_PLUGIN_PATH]) {
+    const cpRaw = await fs.readFile(codexPath, 'utf8');
+    const cp = JSON.parse(cpRaw);
+    cp.version = version;
+    await fs.writeFile(codexPath, JSON.stringify(cp, null, 2) + '\n');
+    console.log(`  ✓ ${path.relative(ROOT, codexPath)} → ${version}`);
+  }
 
   // antigravity plugin.json, .version (Antigravity detects updates by version)
   const agRaw = await fs.readFile(ANTIGRAVITY_PLUGIN_PATH, 'utf8');

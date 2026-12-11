@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+`package.json:version` 1.5.8 -> 1.5.9, so installed Codex copies pick up the new plugin layout.
+
+### Added
+- `scripts/check-codex-plugin.js` (`npm run check:codex-plugin`) and `tests/codex-plugin.test.js` (`npm run test:codex-plugin`), both part of `npm test`: validate the Codex plugin against the documented portable manifest, `mcp.json`, and compatibility-overlay rules, with a test for each rule's main failure case.
+- Validate workflow: the Codex `plugin.json` and `mcp.json` are checked against the published Agent Plugins 1.0.0 JSON Schemas, and a new smoke test installs this checkout's Codex plugin from a local marketplace with Codex CLI 0.136.0 and 0.177.1 and asserts each registers exactly one `shippo` MCP server.
+
+### Changed
+- Codex plugin (`providers/codex/plugin/`) moves to OpenAI's portable Agent Plugins layout: a root `plugin.json` (Agent Plugins `$schema`, OpenAI listing fields under `extensions["com.openai"]`) and a root `mcp.json` (`mcpServers` wrapper, `"type": "streamable-http"`, no auth block, no headers). The older `.codex-plugin/plugin.json` + `.mcp.json` stay as a compatibility copy so Codex CLIs that predate the portable format (0.136.0, the version CI pins) still install the plugin; current CLIs (checked with 0.177.1) read only the portable files and register the `shippo` MCP server once. The plugin path and marketplace entry are unchanged.
+- `scripts/inject-version.js` writes `package.json:version` into both Codex manifests, and the Validate workflow's version check now compares six version fields.
+- Codex plugin descriptions (the plugin README and the `longDescription` in both Codex manifests) describe the `upgrade-shippo` skill as API-version change guidance instead of SDK upgrades.
+
+## 1.5.8
+
 `package.json:version` 1.5.7 -> 1.5.8 and ClawHub bundle 1.4.6 -> 1.4.7. Ships the corrections below to the Claude app-plugin release, the knowledge pack (`shippo-knowledge-pack.md`) and the ClawHub digest. They come from a line-by-line check of every skill, shared reference and repo doc against the live hosted MCP operation schemas, the public API spec and the live docs, followed by a second, independent verification pass that also re-read every file in full.
 
 ### Fixed

@@ -9,8 +9,8 @@
 #   2. For each providers/ file changed, check if the change is "explained" by
 #      one of:
 #        (a) the file is on the editable-providers allowlist (LICENSE, README,
-#            .mcp.json, mcp_config.json, plugin.json, logo, SKILL.md.template,
-#            .clawhubignore)
+#            .mcp.json, mcp.json, mcp_config.json, plugin.json, logo,
+#            SKILL.md.template, .clawhubignore)
 #        (b) a corresponding canonical source under skills/ also changed
 #            (e.g., providers/claude/plugin/skills/<name>/SKILL.md is
 #            explained by skills/<name>/SKILL.md changing)
@@ -37,6 +37,8 @@ ALLOWED_PATTERNS=(
   '^providers/claude/plugin/\.claude-plugin/icon\.png$'
   '^providers/codex/plugin/README\.md$'
   '^providers/codex/plugin/LICENSE$'
+  '^providers/codex/plugin/plugin\.json$'
+  '^providers/codex/plugin/mcp\.json$'
   '^providers/codex/plugin/\.mcp\.json$'
   '^providers/codex/plugin/\.codex-plugin/plugin\.json$'
   '^providers/antigravity/plugin/README\.md$'

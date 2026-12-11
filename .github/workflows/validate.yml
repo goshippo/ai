@@ -170,41 +170,63 @@ jobs:
           print(f"{path}: schema shape OK")
           PY
 
-      - name: Validate Codex .mcp.json schema shape
+      - name: Validate Codex MCP config shape (mcp.json + compatibility .mcp.json)
         run: |
-          # The Codex .mcp.json uses a BARE top-level server map (no mcpServers
-          # wrapper). A snake_case "mcp_servers" wrapper is silently ignored by
-          # current Codex (openai/codex#22105), so reject it explicitly. Like the
-          # Claude file, it must point at the production OAuth endpoint and carry
-          # no static auth header.
+          # The Codex plugin ships two MCP files that must describe the same
+          # server:
+          #   mcp.json   portable Agent Plugins format, read by current Codex CLIs:
+          #              mcpServers wrapper plus an explicit "type".
+          #   .mcp.json  Codex compatibility file, read only by older CLIs through
+          #              .codex-plugin/plugin.json: a BARE top-level server map. A
+          #              snake_case "mcp_servers" wrapper is silently ignored by
+          #              Codex (openai/codex#22105), so reject it explicitly.
+          # Both must point at the production OAuth endpoint and carry no static
+          # auth header. scripts/check-codex-plugin.js (npm test) enforces the
+          # documented format rules; this step pins the Shippo endpoint.
           python3 - <<'PY'
           import json, re, sys
+
+          URL_RE = r"^https://mcp\.shippo\.com/?$"
+          errors = []
+
+          def check_entry(path, entry):
+              if not isinstance(entry, dict):
+                  errors.append((path, "shippo entry must be an object"))
+                  return
+              url = entry.get("url", "")
+              if not re.match(URL_RE, url):
+                  errors.append((path, f"shippo.url must be 'https://mcp.shippo.com' (got {url!r})"))
+              if "headers" in entry:
+                  errors.append((path, f"shippo must NOT carry a static auth header; the OAuth endpoint authorizes per-user (got headers {entry.get('headers')!r})"))
+
+          path = "providers/codex/plugin/mcp.json"
+          with open(path) as f:
+              doc = json.load(f)
+          servers = doc.get("mcpServers")
+          if not isinstance(servers, dict) or list(servers) != ["shippo"]:
+              errors.append((path, "mcpServers must hold exactly one server, 'shippo'"))
+          else:
+              entry = servers["shippo"]
+              if isinstance(entry, dict) and entry.get("type") != "streamable-http":
+                  errors.append((path, f"shippo.type must be 'streamable-http' (got {entry.get('type')!r})"))
+              check_entry(path, entry)
 
           path = "providers/codex/plugin/.mcp.json"
           with open(path) as f:
               doc = json.load(f)
-
-          errors = []
           if "mcp_servers" in doc:
-              errors.append(f"{path}: snake_case 'mcp_servers' wrapper is silently ignored by current Codex (openai/codex#22105); use a bare server map or camelCase 'mcpServers'")
+              errors.append((path, "snake_case 'mcp_servers' wrapper is silently ignored by current Codex (openai/codex#22105); use a bare server map or camelCase 'mcpServers'"))
           servers = doc.get("mcpServers", doc)
           if not isinstance(servers, dict) or "shippo" not in servers:
-              errors.append(f"{path}: expected a 'shippo' server entry (bare map or under 'mcpServers')")
+              errors.append((path, "expected a 'shippo' server entry (bare map or under 'mcpServers')"))
           else:
-              entry = servers["shippo"]
-              if not isinstance(entry, dict):
-                  errors.append(f"{path}: shippo entry must be an object")
-              else:
-                  url = entry.get("url", "")
-                  if not re.match(r"^https://mcp\.shippo\.com/?$", url):
-                      errors.append(f"{path}: shippo.url must be 'https://mcp.shippo.com' (got {url!r})")
-                  if "headers" in entry:
-                      errors.append(f"{path}: shippo must NOT carry a static auth header; the OAuth endpoint authorizes per-user (got headers {entry.get('headers')!r})")
+              check_entry(path, servers["shippo"])
+
+          for path, e in errors:
+              print(f"::error file={path}::{path}: {e}")
           if errors:
-              for e in errors:
-                  print(f"::error file={path}::{e}")
               sys.exit(1)
-          print(f"{path}: schema shape OK")
+          print("providers/codex/plugin/mcp.json + .mcp.json: shape OK")
           PY
 
       - name: Probe MCP server reachability + OAuth challenge
@@ -237,24 +259,30 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, sys, time, urllib.request
-          from jsonschema import Draft7Validator
+          from jsonschema import Draft7Validator, Draft202012Validator
 
           # NOTE: marketplace.json declares $schema=anthropic.com/claude-code/marketplace.schema.json
           # but that URL currently 404s. We pin to the schemastore mirror, which is the
           # canonical published schema. Revisit if Anthropic publishes a working URL.
+          # The Codex plugin's portable files use the Agent Plugins 1.0.0 schemas
+          # (JSON Schema 2020-12) named in their own $schema fields.
           PAIRS = [
               (".claude-plugin/marketplace.json",
-               "https://json.schemastore.org/claude-code-marketplace.json"),
+               "https://json.schemastore.org/claude-code-marketplace.json", Draft7Validator),
               ("providers/claude/plugin/.claude-plugin/plugin.json",
-               "https://json.schemastore.org/claude-code-plugin-manifest.json"),
+               "https://json.schemastore.org/claude-code-plugin-manifest.json", Draft7Validator),
+              ("providers/codex/plugin/plugin.json",
+               "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", Draft202012Validator),
+              ("providers/codex/plugin/mcp.json",
+               "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", Draft202012Validator),
               # MCP Registry listing source; the registry validates against
               # this schema at publish time (for example description length).
               ("server.json",
-               "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"),
+               "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json", Draft7Validator),
           ]
 
           failed = False
-          for manifest, url in PAIRS:
+          for manifest, url, validator_cls in PAIRS:
               print(f"Validating {manifest} against {url}")
               schema = None
               for attempt in range(1, 4):
@@ -273,7 +301,7 @@ jobs:
                   continue
               with open(manifest) as f:
                   instance = json.load(f)
-              errs = list(Draft7Validator(schema).iter_errors(instance))
+              errs = list(validator_cls(schema).iter_errors(instance))
               if errs:
                   for e in errs:
                       path = "/".join(str(p) for p in e.absolute_path) or "(root)"
@@ -386,11 +414,10 @@ jobs:
         run: |
           set -e
           # Validate the Codex plugin's marketplace catalog through OpenAI's
-          # actual loader, mirroring the Claude plugin smoke tests above. We stop
-          # at `marketplace add` + `list`: a full `codex plugin add` would clone
-          # the git-subdir source (needs the repo public) and trigger ON_INSTALL
-          # OAuth, neither of which works in CI. This still exercises OpenAI's
-          # real catalog parser on .agents/plugins/marketplace.json.
+          # actual loader, mirroring the Claude plugin smoke tests above.
+          # Stops at marketplace add + list: the git-subdir source points at
+          # GitHub main. The next step installs this checkout's copy. This still
+          # exercises OpenAI's real catalog parser on .agents/plugins/marketplace.json.
           bash scripts/retry.sh 3 npm install -g @openai/codex@0.136.0
           codex --version
           codex plugin marketplace add "$PWD"
@@ -398,6 +425,43 @@ jobs:
           grep -q 'shippo@shippo' /tmp/codex-plugins.txt \
             || (echo "::error::codex plugin list did not discover 'shippo@shippo' from .agents/plugins/marketplace.json"; exit 1)
           echo "✓ Codex catalog parsed by the codex CLI; shippo@shippo discovered"
+
+      - name: Smoke-test Codex plugin install from this checkout (old + current codex CLI)
+        run: |
+          set -euo pipefail
+          # The step above only parses the catalog: its git-subdir entry points
+          # at GitHub main, so it never loads this checkout's plugin files. Here a
+          # throwaway marketplace uses a local source holding a copy of
+          # providers/codex/plugin, and each CLI installs it and must register the
+          # shippo MCP server exactly once:
+          #   0.136.0 predates the portable format and reads the compatibility
+          #           .codex-plugin/plugin.json + .mcp.json.
+          #   0.177.1 reads the portable plugin.json + mcp.json and ignores the
+          #           compatibility files.
+          # `codex plugin add` from a local source copies files only; it does not
+          # start OAuth. Each CLI gets its own empty CODEX_HOME, kept outside
+          # /tmp because Codex refuses to set up its helper binaries there.
+          MKT=$(mktemp -d)
+          mkdir -p "$MKT/.agents/plugins" "$MKT/plugins"
+          cp -R providers/codex/plugin "$MKT/plugins/shippo"
+          jq '.plugins[0].source = {"source": "local", "path": "./plugins/shippo"}' \
+            .agents/plugins/marketplace.json > "$MKT/.agents/plugins/marketplace.json"
+          for V in 0.136.0 0.177.1; do
+            export CODEX_HOME="$RUNNER_TEMP/codex-home-$V"
+            mkdir -p "$CODEX_HOME"
+            bash scripts/retry.sh 3 npx -y "@openai/codex@$V" --version
+            npx -y "@openai/codex@$V" plugin marketplace add "$MKT"
+            npx -y "@openai/codex@$V" plugin add shippo@shippo
+            # Both pinned versions print a JSON array of servers, each with
+            # .name and .transport.url.
+            npx -y "@openai/codex@$V" mcp list --json | tee /tmp/codex-mcp-$V.json
+            if ! jq -e 'length == 1 and .[0].name == "shippo" and .[0].transport.url == "https://mcp.shippo.com"' \
+                /tmp/codex-mcp-$V.json > /dev/null; then
+              echo "::error::codex $V: expected exactly one MCP server, shippo at https://mcp.shippo.com (got $(jq -c '[.[] | {name, url: .transport.url}]' /tmp/codex-mcp-$V.json))"
+              exit 1
+            fi
+            echo "✓ codex $V installed this checkout's plugin and registered shippo once"
+          done
 
       - name: Validate SKILL.md frontmatter (custom)
         run: npm run validate-frontmatter
@@ -490,13 +554,14 @@ jobs:
           M=$(jq -r '.plugins[0].version' .claude-plugin/marketplace.json)
           P=$(jq -r '.version' providers/claude/plugin/.claude-plugin/plugin.json)
           N=$(jq -r '.version' package.json)
-          C=$(jq -r '.version' providers/codex/plugin/.codex-plugin/plugin.json)
+          C=$(jq -r '.version' providers/codex/plugin/plugin.json)
+          L=$(jq -r '.version' providers/codex/plugin/.codex-plugin/plugin.json)
           A=$(jq -r '.version' providers/antigravity/plugin/plugin.json)
-          if [ "$M" != "$P" ] || [ "$M" != "$N" ] || [ "$M" != "$C" ] || [ "$M" != "$A" ]; then
-            echo "::error::Version mismatch: package.json=$N marketplace.json=$M claude-plugin.json=$P codex-plugin.json=$C antigravity-plugin.json=$A. Bump package.json and run npm test to sync all five. See CONTRIBUTING.md → Version discipline."
+          if [ "$M" != "$P" ] || [ "$M" != "$N" ] || [ "$M" != "$C" ] || [ "$M" != "$L" ] || [ "$M" != "$A" ]; then
+            echo "::error::Version mismatch: package.json=$N marketplace.json=$M claude-plugin.json=$P codex plugin.json=$C codex .codex-plugin/plugin.json=$L antigravity-plugin.json=$A. Bump package.json and run npm test to sync all six. See CONTRIBUTING.md → Version discipline."
             exit 1
           fi
-          echo "version match (all 5): $M"
+          echo "version match (all 6): $M"
 
       - name: Verify sync produces no drift (npm test)
         run: |
@@ -530,7 +595,7 @@ jobs:
             echo "| Skills | $SKILLS |"
             echo "| MCP tools in catalog | $TOOLS |"
             echo ""
-            echo "**Covered:** direct-edit guard, JSON manifests, token-leak + ClawScan scans, .mcp.json schema (Claude + Codex), Antigravity plugin (Google's JSON-Schema + documented Marketplace rules), OAuth reachability probe, plugin loaders (claude + codex), frontmatter, tool references vs catalog, agentskills.io spec, ClawHub publish dry-run, five-way version match, sync drift, ClawHub + app-plugin version-drift guards."
+            echo "**Covered:** direct-edit guard, JSON manifests, token-leak + ClawScan scans, MCP config shape (Claude + Codex mcp.json/.mcp.json), Antigravity plugin (Google's JSON-Schema + documented Marketplace rules), OAuth reachability probe, plugin loaders (claude + codex catalog + codex install on old and current CLIs), frontmatter, tool references vs catalog, agentskills.io spec, ClawHub publish dry-run, six-way version match, sync drift, ClawHub + app-plugin version-drift guards."
             echo ""
             echo "$CHECKS"
           } > validate-summary.md
