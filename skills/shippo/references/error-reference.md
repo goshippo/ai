@@ -7,7 +7,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ## Address Validation Failures
 
 ### Invalid street address
-- **Pattern:** `"Street address is invalid"` or validation result `is_valid: false`
+- **Pattern:** `"Street address is invalid"`, or `ValidateAddress` returns `analysis.validation_result.value` of `invalid` (the legacy `ValidateAddressByID` reports `validation_results.is_valid: false`)
 - **Cause:** Street name/number not found in carrier database, typo, or nonexistent address.
 - **Recovery:** Ask the user to double-check the street address. Try `ParseAddress` if they have a freeform string. Check for common issues: missing directional prefix (N, S, E, W), missing street suffix (St, Ave, Blvd), or transposed numbers.
 
@@ -24,14 +24,14 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Missing apartment/unit number
 - **Pattern:** Validation returns suggestions with `"Apt"` or `"Unit"` appended
 - **Cause:** The address is a multi-unit building and the unit number was not provided.
-- **Recovery:** Ask the user for the apartment, suite, or unit number. Include it in `street2`.
+- **Recovery:** Ask the user for the apartment, suite, or unit number. Pass it as `address_line_2` to `ValidateAddress`, and as `street2` on the shipment's inline address.
 
 ---
 
 ## No Rates Returned
 
 ### Address not validated
-- **Pattern:** `CreateShipment` returns empty `rates` array
+- **Pattern:** `GetShipment` shows `status` `SUCCESS` and an empty `rates` array. (With `async` true, the default, an empty array before `SUCCESS` only means rates are still being generated, so poll first.)
 - **Cause:** One or both addresses failed validation. Carriers will not return rates for unverifiable addresses.
 - **Recovery:** Before creating the shipment, validate both the origin and the destination address with `ValidateAddress` (v2 fields: `address_line_1`, `city_locality`, `state_province`, `postal_code`, `country_code`). Then check `analysis.validation_result.value` and `analysis.validation_result.reasons` in the result.
 
@@ -81,7 +81,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Invalid address in batch
 - **Pattern:** Batch status `INVALID` with per-shipment errors showing address issues
 - **Cause:** One or more shipments in the batch have invalid addresses.
-- **Recovery:** Call `GetBatch` to identify which shipments failed. Fix the addresses and either update the batch or create a new one with corrected data.
+- **Recovery:** Call `GetBatch` with `object_results` set to `creation_failed` to find the failed shipments. Remove them with `RemoveShipmentsFromBatch`, fix the addresses, and re-add them with `AddShipmentsToBatch`, or create a new batch with the corrected data.
 
 ### Missing required fields
 - **Pattern:** `"Missing required field"` on batch creation

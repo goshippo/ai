@@ -31,7 +31,7 @@ This points `core.hooksPath` at `.githooks/`, adding a **pre-commit** hook that 
 1. Edit `skills/<skill-name>/SKILL.md` (or `skills/shippo/references/<name>.md`).
 2. Run `npm test`: propagates changes into `providers/` and verifies the result is clean.
 3. **Verify the change landed in the right places.** Quick `git diff --stat` after `npm test` should show your canonical edit PLUS the corresponding 1:1 mirrors under `providers/claude/plugin/skills/<name>/SKILL.md` (Claude Code), `providers/codex/plugin/skills/<name>/SKILL.md` (OpenAI Codex), and `providers/antigravity/plugin/skills/<name>/SKILL.md` (Google Antigravity) AND a regenerated `providers/clawhub/skills/shippo/SKILL.md` (ClawHub digest, if your edit was inside one of the workflow sections it inlines). Spot-check the regenerated digest with `grep "<your new text>" providers/clawhub/skills/shippo/SKILL.md` to confirm.
-4. **Bump the plugin version if applicable.** If your edit affects Claude Code distribution (any change to `skills/<name>/SKILL.md`, `skills/shippo/references/`, `.mcp.json`, or the plugin manifest), bump `package.json:version`: `npm test` propagates it into both `marketplace.json` and `plugin.json`. See [Version discipline](#version-discipline) below for the full rule. Skip this step for ClawHub-only changes (the ClawHub bundle has an independent version in its template frontmatter).
+4. **Bump the plugin version if applicable.** If your edit affects Claude Code distribution (any change to `skills/<name>/SKILL.md`, `skills/shippo/references/`, `.mcp.json`, or the plugin manifest), bump `package.json:version`: `npm test` propagates it into `.claude-plugin/marketplace.json` and the Claude, Codex and Antigravity plugin manifests via `scripts/inject-version.js`. See [Version discipline](#version-discipline) below for the full rule. Skip this step for ClawHub-only changes (the ClawHub bundle has an independent version in its template frontmatter).
 5. (Optional) Preview your change locally:
    - Claude Code: `claude --plugin-dir ./providers/claude/plugin` then invoke `/shippo:<skill-name>`
    - ClawHub digest: read `providers/clawhub/skills/shippo/SKILL.md` directly to see the regenerated output
@@ -76,7 +76,7 @@ All channels, including the ClawHub digest, target the hosted OAuth MCP. Keep th
 
 ### Claude Code plugin version
 
-**Single source of truth:** `package.json:version`. Edit it once; `npm test` propagates the value into both `.claude-plugin/marketplace.json` and `providers/claude/plugin/.claude-plugin/plugin.json` via `scripts/inject-version.js`. Don't edit the manifest version fields directly, they'll get overwritten on next sync.
+**Single source of truth:** `package.json:version`. Edit it once; `npm test` propagates the value into `.claude-plugin/marketplace.json` and the Claude, Codex and Antigravity plugin manifests (`providers/claude/plugin/.claude-plugin/plugin.json`, `providers/codex/plugin/.codex-plugin/plugin.json`, `providers/antigravity/plugin/plugin.json`) via `scripts/inject-version.js`. Don't edit the manifest version fields directly, they'll get overwritten on next sync.
 
 Bump `package.json:version` when the change affects Claude Code distribution, i.e., anything that changes the published `shippo-plugin.zip`:
 
@@ -106,11 +106,12 @@ The `packages` entry must name the bridge version that is on npm. `scripts/check
 ## Adding a new skill
 
 1. Create `skills/<new-skill-name>/SKILL.md` with valid frontmatter (`name`, `description` at minimum).
-2. Run `node scripts/sync.js` to propagate to Claude Code plugin.
-3. Decide whether the ClawHub bundle should reflect the new skill's content; if yes, edit `providers/clawhub/skills/shippo/SKILL.md.template` to add a `{{skill:<new-skill-name>}}` placeholder where the new skill's section should appear in the digest. `npm test` will substitute the canonical body during compose.
-4. Bump `package.json:version` (the single source of truth, `npm test` propagates it into the manifests; don't edit the manifest versions directly). This bump is also what triggers the app-plugin GitHub Release on merge.
-5. Update `CHANGELOG.md` under "Unreleased".
-6. Open a PR.
+2. Run `npm test` to propagate it to the Claude Code, Codex and Antigravity mirrors.
+3. Decide whether the ClawHub bundle should reflect the new skill's content; if yes, edit `providers/clawhub/skills/shippo/SKILL.md.template` to add a `{{skill:<new-skill-name>}}` placeholder where the new skill's section should appear in the digest. `npm test` will substitute the canonical body during compose, and the knowledge pack (built from the digest) picks it up too.
+4. Add should-trigger and should-NOT-trigger cases to `tests/skill-triggering.json` and register the skill in `SKILL_NAMES` in `scripts/eval-skill-triggering.js`. Without both, the eval cannot see the skill and reports a false pass.
+5. Bump `package.json:version` (the single source of truth, `npm test` propagates it into the manifests; don't edit the manifest versions directly). This bump is also what triggers the app-plugin GitHub Release on merge.
+6. Update `CHANGELOG.md` under "Unreleased".
+7. Open a PR.
 
 ## Adding a new provider channel
 
@@ -194,11 +195,11 @@ npm run check:app-plugin    # validate the plugin source only
 
 `dist/` is gitignored, the ZIP is build output, never committed. The `check:app-plugin` validation also runs in the `Validate` workflow, so a malformed plugin source fails CI.
 
-**Releases are automatic and tied to the version bump.** The `release.yml` workflow runs on every push to `main` that touches `skills/**`, `package.json`, `providers/claude/plugin/**`, or the builder. It reads `package.json:version`, and if no release exists for that version yet, it builds `shippo-plugin.zip` and publishes it as a GitHub Release `v<version>`. Because Version discipline already requires bumping `package.json:version` for any skill change, that bump is the release signal:
+**Releases are automatic and tied to the version bump.** The `release.yml` workflow runs on every push to `main` that touches `skills/**`, `package.json`, `providers/claude/plugin/**`, `providers/knowledge-pack/**`, either build script (`scripts/build-app-plugin.js`, `scripts/build-knowledge-pack.js`), or the workflow itself. It reads `package.json:version`, and if no release exists for that version yet, it builds `shippo-plugin.zip` and `shippo-knowledge-pack.md` and publishes them as a GitHub Release `v<version>`, carrying `shippo.dxt` forward from the previous latest release. Because Version discipline already requires bumping `package.json:version` for any skill change, that bump is the release signal:
 
 - Change a skill, bump `package.json:version`, merge to `main` → a new release `v<version>` is cut automatically with the updated plugin ZIP.
 - A skill change merged WITHOUT a version bump produces no new release (the version's release already exists), this enforces the discipline. Bump and re-push to release.
-- Manual dispatch with `force: true` re-publishes the current version's asset.
+- Manual dispatch with `force: true` re-publishes the current version's assets.
 
 No manual tagging or asset upload is needed.
 

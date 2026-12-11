@@ -37,7 +37,7 @@ metadata:
 
 ## Setup
 
-**MCP server:** Shippo's hosted MCP at `https://mcp.shippo.com`, with per-user Shippo OAuth. You authorize once through Shippo on first use, with nothing to copy or configure, and the client refreshes the token automatically.
+**MCP server:** Shippo's hosted MCP at `https://mcp.shippo.com`, with per-user Shippo OAuth. You authorize once through Shippo on first use, with nothing to copy or configure. Shippo access tokens do not expire, so there is no refresh step.
 
 Point your MCP client at the hosted server:
 
@@ -54,7 +54,7 @@ Point your MCP client at the hosted server:
 
 On first use, your client runs the Shippo OAuth sign-in (in OpenClaw, `openclaw mcp login shippo`; in Claude Code, `/mcp`). No local Node process and nothing to store.
 
-**Prerequisites:** A Shippo account and at least one carrier account (Shippo provides managed accounts for USPS, UPS, FedEx, DHL Express by default). See `references/tool-reference.md` for the full tool catalog.
+**Prerequisites:** A Shippo account and at least one carrier account (Shippo's carrier accounts are enabled by default for U.S. outbound shipments; UPS needs its terms accepted in the Shippo web app first). See `references/tool-reference.md` for the full tool catalog.
 
 **Purchases are live:** label purchases charge the authorized Shippo account for real. Confirm carrier, service, and cost with the user before any purchase.
 

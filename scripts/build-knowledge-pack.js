@@ -48,8 +48,9 @@ This pack gives the assistant shipping **knowledge**. With it, the assistant can
 
 To let the assistant actually *do* those things, connect the **Shippo MCP server** (the tools layer):
 
-- In **ChatGPT**, add a custom connector (Settings, then Apps / Connectors / Plugins depending on your version) pointing at \`https://mcp.shippo.com\`, and sign in to Shippo.
-- In **Claude, Cursor, and other MCP clients**, add the same server URL.
+- In **ChatGPT**, add Shippo from the directory (Settings > Plugins, select Shippo, and sign in to Shippo). If your workspace does not show it, add a custom MCP server pointing at \`https://mcp.shippo.com\`.
+- In **Claude**, add Shippo from the connector directory (Customize > Connectors), or add \`https://mcp.shippo.com\` as a custom connector.
+- In **Cursor and other MCP clients**, add the same server URL.
 
 **Knowledge pack + connector together = the full experience:** the assistant knows *how* to ship and can *do* it. Where the guidance below assumes the connector, it is called out.
 

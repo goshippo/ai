@@ -14,7 +14,7 @@ Used by: `CreateShipment` (inline addresses), `CreateLiveRate`, `CreateBatch`, `
 | `company` | No | Company name |
 | `street1` | Yes | Street address line 1 |
 | `street2` | No | Apt, suite, unit, etc. |
-| `street3` | No | Additional address line |
+| `street3` | No | Third address line, accepted only for USPS international and UPS shipments. On the hosted MCP only `CreateOrder` addresses declare it; the inline address schemas for `CreateShipment`, `CreateLiveRate`, `CreateBatch`, and `CreateManifest` do not |
 | `city` | Yes | City |
 | `state` | Depends | State/province (required for US, CA, AU; optional for many other countries). On the hosted MCP the key is required for every operation above except `CreateOrder`; see Country-Specific Address Notes |
 | `zip` | Depends | Postal code (required for most countries; not used by some, e.g., IE, HK). On the hosted MCP the key is required for every operation above except `CreateOrder`; see Country-Specific Address Notes |
@@ -51,7 +51,7 @@ Returned by: `ParseAddress`
 
 | Field | Required | Description |
 |---|---|---|
-| `name` | Yes | Full name |
+| `name` | Depends | Full name. Required by `CreateAddress`; optional on `ValidateAddress`; not returned by `ParseAddress` |
 | `organization` | No | Company or organization name |
 | `address_line_1` | Yes | Street address line 1 |
 | `address_line_2` | No | Apt, suite, unit, etc. |
@@ -59,8 +59,8 @@ Returned by: `ParseAddress`
 | `state_province` | Depends | State/province |
 | `postal_code` | Depends | Postal code |
 | `country_code` | Yes | ISO 3166-1 alpha-2 country code |
-| `phone` | No* | Phone number |
-| `email` | No* | Email address |
+| `phone` | No | Phone number (`CreateAddress` only, not a `ValidateAddress` parameter; `ParseAddress` may return it) |
+| `email` | No | Email address (`CreateAddress` only, not a `ValidateAddress` parameter; `ParseAddress` may return it) |
 | `address_type` | No | One of `unknown`, `residential`, `commercial`, `po_box`, `military` (`CreateAddress` only) |
 
 ### V2 Address Example (for CreateAddress)

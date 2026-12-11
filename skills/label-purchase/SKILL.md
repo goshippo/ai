@@ -89,7 +89,7 @@ Default to `PDF_4x6` unless the user specifies otherwise. Supported formats: `PD
 
 When purchasing a label via `CreateTransaction`, the following options may be set on the shipment or rate:
 
-- **Signature confirmation**: set `signature_confirmation` on the shipment's `extra` field. Values: `STANDARD`, `ADULT`, `CERTIFIED`, `INDIRECT`, `CARRIER_CONFIRMATION`.
+- **Signature confirmation**: set `signature_confirmation` on the shipment's `extra` field. Values: `STANDARD`, `ADULT`, `CERTIFIED` (Certified Mail, USPS only), `INDIRECT` (FedEx only), `CARRIER_CONFIRMATION` (Deutsche Post only).
 - **Insurance**: set `insurance` on the shipment's `extra` field with `amount`, `currency`, and `content` (Shippo's XCover insurance, available for all carriers). Add `provider` (`FEDEX`, `UPS`, or `ONTRAC`) only to buy carrier-provided insurance from those carriers.
 - **Saturday delivery**: set `saturday_delivery` to `true` in the shipment's `extra` field. Only supported by certain carriers and service levels.
 - **Reference fields**: set `reference_1` and `reference_2` on the shipment's `extra` field to print order numbers or other references on the label (carrier support and length limits vary). Use `metadata` on the transaction for internal references that are not printed.

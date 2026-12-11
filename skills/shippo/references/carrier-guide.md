@@ -17,7 +17,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 - **EEL/PFC required** for international shipments. USPS will warn/reject if `eel_pfc` is missing on customs declarations.
 - **Tracking number format:** 20-22 digits, or starts with `9` followed by 20+ digits (e.g., `9400111899223100001234`).
 - **Max weight:** 70 lbs domestic, 66 lbs international (varies by destination).
-- **Signature confirmation:** Available via `extra.signature_confirmation` (`STANDARD`, `ADULT`). Not available on all service levels.
+- **Signature confirmation:** Available via `extra.signature_confirmation` (`STANDARD`, `ADULT`, or `CERTIFIED` for Certified Mail, which is USPS only). Not available on all service levels.
 
 ### Common Service Levels
 | Token | Name |
@@ -25,7 +25,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 | `usps_priority` | Priority Mail |
 | `usps_priority_express` | Priority Mail Express |
 | `usps_ground_advantage` | Ground Advantage |
-| `usps_media_mail` | Media Mail |
+| `usps_media_mail` | Media Mail (only for Shippo accounts with the grandfathered Media Mail option) |
 
 ---
 
@@ -59,7 +59,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 
 ### Setup
 - Carrier token: `fedex`
-- Requires a FedEx account connected via the Shippo dashboard.
+- Connect your own FedEx account in the Shippo dashboard or with `CreateCarrierAccount`. Call `ListCarrierAccounts` to see which FedEx accounts are active on the Shippo account.
 
 ### Key Details
 - **Supports DDP** via `duties_payor` field and `incoterm` = `DDP`.
@@ -69,7 +69,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 - **Residential surcharge** applied automatically.
 - **Saturday delivery** available via `extra.saturday_delivery = true`.
 - **Signature options:** `STANDARD`, `ADULT`, `INDIRECT` (Indirect signature is FedEx only)
-- **Max weight:** 150 lbs per package (FedEx Ground), 2200 lbs (FedEx Freight).
+- **Max weight:** 150 lbs per package.
 - **HS codes** strongly recommended for international shipments.
 
 ### Common Service Levels
@@ -98,7 +98,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 - **Tracking number format:** 10 digits (e.g., `1234567890`).
 - **Max weight:** 150 lbs per package.
 - **Signature:** Included by default on most service levels.
-- **Volumetric weight** (dimensional weight) is calculated using a divisor of 5000 (cm) or 139 (inches), which is more aggressive than domestic carriers.
+- **Volumetric weight** (dimensional weight) is calculated using a divisor of 5000 (cm) or 139 (inches), the same divisor UPS and FedEx use; USPS also uses 139, but only for parcels over 1 cubic foot.
 
 ### Common Service Levels
 | Token | Name |

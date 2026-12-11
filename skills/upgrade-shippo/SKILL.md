@@ -3,9 +3,10 @@ name: upgrade-shippo
 description: >-
   Guide for Shippo API version changes, webhook payload versioning, and how the
   hosted MCP server handles updates. Use when reasoning about backward
-  compatibility, handling new fields in webhook payloads or API responses,
-  troubleshooting OAuth/version-mismatch errors against the hosted MCP, or
-  auditing an existing Shippo integration before a change.
+  compatibility or which Shippo API version applies, handling new fields in
+  webhook payloads or API responses, troubleshooting OAuth, 403 ownership, or
+  missing-tool errors against the hosted MCP, or auditing an existing Shippo
+  integration before a change.
 ---
 
 The Shippo MCP is hosted at `https://mcp.shippo.com`. It is OAuth-only and auto-updates server-side, so there is nothing to install or upgrade on your side. This skill covers what stays your responsibility: API version awareness, webhook payload versioning, and troubleshooting the hosted session.

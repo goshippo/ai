@@ -10,7 +10,7 @@ Track packages across carriers, view tracking history, and register webhooks for
 - "Get full tracking history for a package"
 - "Register a webhook to receive tracking updates"
 - "Determine if a package needs intervention (action_required substatus)"
-- "Track a package that wasn't shipped through Shippo" (`GetTrack` takes any tracking number from a supported carrier; register it with `CreateTrack` for webhook updates. Some carriers need your own carrier account connected, and a few only allow tracking of labels created through Shippo.)
+- "Track a package that wasn't shipped through Shippo" (`GetTrack` takes any tracking number from a supported carrier; register it with `CreateTrack` for webhook updates. Some carriers need your own carrier account connected, and a few only allow tracking of labels created through Shippo. Tracking numbers not created on Shippo carry a per-number cost.)
 
 ## When NOT to use
 

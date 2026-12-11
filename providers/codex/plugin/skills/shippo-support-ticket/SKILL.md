@@ -104,7 +104,7 @@ Issue-type-specific reads (Step 4):
 
 - `GetRate`: purchased `amount`, `currency`, `provider`, `servicelevel`, `estimated_days` (billing)
 - `GetParcel`: declared `length/width/height`, `distance_unit`, `weight`, `mass_unit` (billing)
-- `ListRefunds` / `GetRefund`: existing refund object + `status` (refund)
+- `ListRefunds` (no filters: match each refund's `transaction` to the label's transaction ID) / `GetRefund`: existing refund object + `status` (refund)
 - `ValidateAddress`: `analysis.validation_result.value` (`valid`, `partially_valid`, `invalid`), `analysis.validation_result.reasons`, `analysis.address_type`; `ValidateAddressByID`: `validation_results.is_valid`, `validation_results.messages`, `is_residential` (address)
 - `GetCustomsDeclaration` / `GetCustomsItem`: `contents_type`, `incoterm`, `eel_pfc`, per-item HS code (`hs_code` or `tariff_number`), `value_amount`, `origin_country` (customs)
 - `ListCarrierAccounts` / `GetCarrierAccount` / `GetCarrierRegistrationStatus`: `active`, registration status (carrier-account)
@@ -153,9 +153,9 @@ token + tracking number) for `tracking_status`, `tracking_history[]`, and `eta`.
   it actually appears, so the agent can tie the ticket back to the order without
   searching on an order number. The `extra` schema is nuanced and
   carrier/service-dependent, so **read the actual response fields rather than
-  assuming names**: the `label-purchase` skill documents the common added-service
-  options (signature, insurance, Saturday delivery) and
-  `shippo/references/carrier-guide.md` covers per-carrier availability. Surface
+  assuming names**: see Label Purchase for the common added-service options
+  (signature, insurance, Saturday delivery) and
+  `shippo/references/carrier-guide.md` for per-carrier availability. Surface
   only what is actually present; omit the rest.
 - **`messages` noise:** a shipment's `messages` array often carries routine
   "carrier doesn't support option" / "out of service area" entries. These are
@@ -174,9 +174,11 @@ fill the matching section of the output. Skip branches that don't apply.
 - **`unused_label_refund`**: Was the label ever scanned? Re-check `GetTrack`: if
   there is a real carrier scan, the label is **used** (not eligible as an unused
   refund). Say so. Compute **label age** from `object_created` to now. Call
-  `ListRefunds` (and `GetRefund`) to report any existing refund object + its
-  `status`. Do **not** assert a specific eligibility window from memory; state
-  the facts (used/unused, age, existing refund) and let the queue apply policy.
+  `ListRefunds` (it takes no filters, so match each refund's `transaction` to
+  this label's transaction ID) and `GetRefund` to report any existing refund
+  object + its `status`. Do **not** assert a specific eligibility window from
+  memory; state the facts (used/unused, age, existing refund) and let the queue
+  apply policy.
 - **`billing_adjustment`**: `GetRate` for the purchased `amount`/`currency`;
   `GetParcel` (or shipment `parcels`) for **declared** dims/weight; compare the
   transaction's charged amount to the quoted rate. Flag the likely cause:
@@ -199,8 +201,8 @@ fill the matching section of the output. Skip branches that don't apply.
   `GetCarrierRegistrationStatus` for the relevant carrier. Report `active` and
   registration status; an incomplete registration is the usual "no rates" cause.
 - **`tracking_webhook`**: `listWebhooks` + `getWebhook`. Report whether an
-  `active` webhook exists for the relevant `track_updated`/tracking event and the
-  configured `url`.
+  `active` webhook exists with `event` `track_updated` or `all` (the catch-all
+  also delivers tracking events), and the configured `url`.
 
 ## Timeline to compute
 

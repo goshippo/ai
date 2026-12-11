@@ -6,13 +6,13 @@ Canonical authoring source for all Shippo agent skills. **Edit here.**
 
 | If you want to change... | Edit this file | Then run |
 |---|---|---|
-| A skill's human-facing orientation (what it does, when to use, example prompts) | `skills/<name>/README.md` | `npm test` (the README is mirrored to `providers/claude/plugin/skills/<name>/` for GitHub discoverability of the installed plugin) |
+| A skill's human-facing orientation (what it does, when to use, example prompts) | `skills/<name>/README.md` | `npm test` (the README is mirrored to `providers/{claude,codex,antigravity}/plugin/skills/<name>/` for GitHub discoverability of the installed plugins) |
 | A workflow skill (rate-shopping, label-purchase, etc.) | `skills/<name>/SKILL.md` | `npm test` |
 | A shared reference (carrier-guide, customs-guide, etc.) | `skills/shippo/references/<name>.md` | `npm test` |
 | The ClawHub digest's framing, Setup section, Error Handling, Security, or section ordering | `providers/clawhub/skills/shippo/SKILL.md.template` | `npm test` |
 | The ClawHub digest's workflow body content | Edit the canonical `skills/<name>/SKILL.md` (changes auto-flow into the digest on next `npm test`) | `npm test` |
 | The Claude Code plugin manifest name or description | `providers/claude/plugin/.claude-plugin/plugin.json` AND `.claude-plugin/marketplace.json` (keep them in sync); for the version, edit `package.json:version` only | bump `package.json:version`, then `npm test` |
-| The MCP server connection (`.mcp.json`) | `providers/claude/plugin/.mcp.json` | bump `package.json:version`, then `npm test` (Claude Code reads `.mcp.json` directly) |
+| The MCP server connection | `providers/claude/plugin/.mcp.json`, `providers/codex/plugin/.mcp.json`, and `providers/antigravity/plugin/mcp_config.json` (each in its client's format; keep the server URL the same in all three) | bump `package.json:version`, then `npm test` (Claude Code reads `.mcp.json` directly) |
 
 `npm test` runs every sync step (version injection, Claude Code + Codex + Antigravity mirrors, ClawHub digest compose, ClawHub references sync, knowledge pack build) and verifies internal consistency. CI runs the same command on PR.
 
@@ -28,6 +28,7 @@ When a canonical skill references another skill, use sentence-case section names
 Auto-generated files have inline "DO NOT EDIT" banners that explain themselves:
 
 - `providers/claude/plugin/skills/<name>/SKILL.md`: 1:1 mirror of canonical
+- `providers/codex/plugin/skills/` and `providers/antigravity/plugin/skills/`: 1:1 mirrors of canonical
 - `providers/clawhub/skills/shippo/SKILL.md`: composed from `SKILL.md.template` + canonical bodies
 - `providers/clawhub/skills/shippo/references/*.md`: curated subset of canonical references
 

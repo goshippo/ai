@@ -56,7 +56,7 @@ Delete a stored address-book entry.
 ### `CreateShipment`
 Create a new shipment and retrieve available rates. **Async:** if `async` is true (default), returns immediately and rates must be polled via `GetShipment` or `ListShipmentRates`.
 - **Required:** `address_from` (inline object, v1 field names), `address_to` (inline object, v1 field names), `parcels` (array of inline parcel objects; object_id strings are not accepted)
-- **Optional:** `customs_declaration` (inline customs declaration object; the MCP schema validates it as an object, not an object_id string), `extra` (object, for signature, insurance, etc.), `metadata` (string), `async` (boolean, default true), `carrier_accounts` (array of carrier account IDs to filter rates)
+- **Optional:** `customs_declaration` (inline customs declaration object; the MCP schema validates it as an object, not an object_id string), `extra` (object, for signature, insurance, etc.), `metadata` (string), `async` (boolean, default true), `carrier_accounts` (array of carrier account IDs to filter rates), `address_return` (inline object, v1 field names), `shipment_date` (string, ISO 8601)
 - **Note:** Inline address objects use v1 names: `name`, `street1`, `city`, `state`, `zip`, `country`
 
 ### `GetShipment`
@@ -65,7 +65,7 @@ Retrieve a shipment by ID. Use to poll for rates after async creation.
 
 ### `ListShipments`
 List all shipments. Supports pagination.
-- **Optional:** `page` (integer), `results` (integer, page size)
+- **Optional:** `page` (integer), `results` (integer, page size), `page_token` (string), `object_created_gt` / `object_created_gte` / `object_created_lt` / `object_created_lte` (string, ISO 8601 UTC)
 
 ### `ListShipmentRates`
 Retrieve rates for an existing shipment by ID.
@@ -97,7 +97,7 @@ Clear the current default parcel template. No parameters.
 
 ### `UpdateDefaultParcelTemplate`
 Update the default parcel template for checkout rates.
-- **Required:** `object_id` (string, parcel template ID)
+- **Parameter:** `object_id` (string, the object_id of a user parcel template from `ListUserParcelTemplates`)
 
 ---
 
@@ -106,7 +106,7 @@ Update the default parcel template for checkout rates.
 ### `CreateTransaction`
 Purchase a shipping label from an existing rate. **Async:** returns immediately with status `QUEUED`; poll via `GetTransaction` until status is `SUCCESS` or `ERROR`.
 - **Required:** `rate` (string, rate object_id)
-- **Optional:** `label_file_type` (string, e.g., `PDF_4x6`, `PNG`, `ZPLII`), `async` (boolean, default true), `metadata` (string)
+- **Optional:** `label_file_type` (string, e.g., `PDF_4x6`, `PNG`, `ZPLII`), `async` (boolean, default true), `metadata` (string), `order` (string, order object_id)
 - **Response includes:** `label_url`, `tracking_number`, `tracking_url_provider` when status is `SUCCESS`
 
 ### `GetTransaction`
@@ -115,7 +115,7 @@ Retrieve a transaction (label) by ID. Use to poll async label purchases.
 
 ### `ListTransactions`
 List all transactions. Supports filtering and pagination.
-- **Optional:** `page` (integer), `results` (integer), `object_status` (string), `tracking_status` (string)
+- **Optional:** `page` (integer), `results` (integer), `object_status` (string), `tracking_status` (string), `rate` (string), `object_created_gt` / `object_created_gte` / `object_created_lt` / `object_created_lte` (string, ISO 8601 UTC). On large accounts, set one lower bound such as `object_created_gte`.
 
 ---
 
@@ -139,12 +139,13 @@ Create a new batch of shipments. **Async:** returns immediately with status `VAL
 - **Required:** `default_carrier_account` (string, carrier account ID), `default_servicelevel_token` (string), `batch_shipments` (array of batch shipment objects)
 - **Optional:** `label_filetype` (string), `metadata` (string)
 - **Each batch shipment object requires:** `shipment` (object with `address_from`, `address_to`, `parcels`, and optionally `customs_declaration`)
+- **Each batch shipment object optionally takes:** `carrier_account` (string) and `servicelevel_token` (string), which override the batch defaults, and `metadata` (string; set it to map each label back to its order)
 
 ### `GetBatch`
 Retrieve a batch by ID. Includes status and per-shipment results.
 - **Required:** `BatchId` (string)
-- **Optional:** `object_results` (string) filters `batch_shipments` by per-shipment result -- e.g. `creation_failed`, `creation_succeeded`, `purchase_failed`, `purchase_succeeded` -- to pull just the failed shipments out of a large batch.
-- On `INVALID`, the actionable validation errors are the per-shipment `batch_shipments[].messages`, not a batch-level message.
+- **Optional:** `object_results` (string) filters `batch_shipments` by per-shipment result -- e.g. `creation_failed`, `creation_succeeded`, `purchase_failed`, `purchase_succeeded` -- to pull just the failed shipments out of a large batch. `page` (integer) and `results` (integer, max 100, default 100) page through `batch_shipments`.
+- On `INVALID`, the actionable validation errors are the per-shipment `batch_shipments[].messages`; the batch-level `errors` array collects the same failures in one place.
 
 ### `PurchaseBatch`
 Purchase labels for all valid shipments in a batch. **Async:** triggers purchase; poll `GetBatch` until status is `PURCHASED`.
@@ -153,7 +154,7 @@ Purchase labels for all valid shipments in a batch. **Async:** triggers purchase
 
 ### `AddShipmentsToBatch`
 Add shipments to an existing batch (before purchase only).
-- **Required:** `BatchId` (string), `body` (array of batch shipment objects)
+- **Required:** `BatchId` (string), `body` (raw JSON array of batch shipment objects, at most 50 per call; do not wrap it in an object)
 
 ### `RemoveShipmentsFromBatch`
 Remove shipments from an existing batch (before purchase only).
@@ -213,7 +214,7 @@ List all manifests. Supports pagination.
 ### `CreateParcel`
 Create a new parcel object.
 - **Required:** `weight` (string), `mass_unit` (string: `lb`, `kg`, `g`, `oz`), plus EITHER `length`, `width`, `height` (strings) with `distance_unit` (string: `in`, `cm`, `ft`, `m`, `mm`, `yd`) OR a carrier `template` (string, carrier parcel template token)
-- **Optional:** `metadata` (string)
+- **Optional:** `metadata` (string), `extra` (object)
 
 ### `GetParcel`
 Retrieve an existing parcel by ID.
@@ -263,11 +264,12 @@ Delete a user parcel template.
 
 ### `ListCarrierAccounts`
 List all carrier accounts. Supports pagination and filtering.
-- **Optional:** `page` (integer), `results` (integer), `carrier` (string), `account_id` (string)
+- **Optional:** `page` (integer), `results` (integer), `carrier` (string), `account_id` (string), `service_levels` (boolean, adds each account's service levels)
 
 ### `CreateCarrierAccount`
 Create a new carrier account.
 - **Required:** `carrier` (string), `account_id` (string), `parameters` (object, carrier-specific)
+- **Optional:** `metadata` (string), `active` (boolean), `test` (boolean)
 
 ### `GetCarrierAccount`
 Retrieve a carrier account by ID.
@@ -285,6 +287,7 @@ Get carrier registration status.
 ### `InitiateOauth2Signin`
 Connect a carrier account using OAuth 2.0.
 - **Required:** `CarrierAccountObjectId` (string), `redirect_uri` (string)
+- **Optional:** `state` (string, a random value echoed back to guard against CSRF)
 
 ---
 
@@ -293,7 +296,7 @@ Connect a carrier account using OAuth 2.0.
 ### `CreateOrder`
 Create a new order.
 - **Required:** `to_address` (object), `placed_at` (string, ISO 8601)
-- **Optional:** `line_items` (array), `order_number` (string), `order_status` (string), `shipping_cost` (string), `shipping_cost_currency` (string), `from_address` (object), `weight` (string), `weight_unit` (string), `notes` (string), `shipping_method` (string)
+- **Optional:** `line_items` (array), `order_number` (string), `order_status` (string), `shipping_cost` (string), `shipping_cost_currency` (string), `from_address` (object), `weight` (string), `weight_unit` (string), `notes` (string), `shipping_method` (string), `subtotal_price` (string), `total_price` (string), `total_tax` (string), `currency` (string)
 
 ### `GetOrder`
 Retrieve an order by ID.
@@ -301,10 +304,10 @@ Retrieve an order by ID.
 
 ### `ListOrders`
 List all orders. Supports pagination.
-- **Optional:** `page` (integer), `results` (integer), `order_status` (array of strings), `shop_app` (string)
+- **Optional:** `page` (integer), `results` (integer), `order_status` (array of strings), `shop_app` (string), `start_date` / `end_date` (string, ISO 8601 UTC, filtered on `placed_at`)
 
 ### Packing slip (known gap)
-There is no packing-slip tool in the catalog. To retrieve a packing slip for an order, fall back to the REST API: `GET /orders/{order_id}/packingslip`.
+There is no packing-slip tool in the catalog. To retrieve a packing slip for an order, fall back to the REST API: `GET /orders/{order_id}/packingslip/` (returns a `slip_url` that expires after 24 hours).
 
 ---
 
@@ -342,12 +345,15 @@ List all service groups. No required parameters.
 Create a new service group.
 - **Required:** `name` (string), `description` (string), `type` (string: `LIVE_RATE`, `FLAT_RATE`, `FREE_SHIPPING`), `service_levels` (array)
 - **Conditionally required:** `flat_rate` and `flat_rate_currency` for `FLAT_RATE` and `LIVE_RATE`; `free_shipping_threshold_min` and `free_shipping_threshold_currency` for `FREE_SHIPPING`
+- **Optional:** `rate_adjustment` (integer)
+- **Each `service_levels` entry:** `service_level_token` and `account_object_id`, taken from `ListCarrierAccounts` with `service_levels` set to true. An entry with an unrecognized token is silently dropped, so check the response.
 
 ### `UpdateServiceGroup`
 Update an existing service group.
 - **Required:** `object_id` (string, in the request body, verbatim from `ListServiceGroups`), `name` (string), `description` (string), `type` (string: `LIVE_RATE`, `FLAT_RATE`, `FREE_SHIPPING`), `service_levels` (array, replaces the existing set), `is_active` (boolean; only `true` is accepted, use `DeleteServiceGroup` to remove a group)
 - **Conditionally required:** `flat_rate` and `flat_rate_currency` for `FLAT_RATE` and `LIVE_RATE`; `free_shipping_threshold_min` and `free_shipping_threshold_currency` for `FREE_SHIPPING`
 - **Optional:** `rate_adjustment` (integer)
+- **Each `service_levels` entry:** `service_level_token` and `account_object_id`, taken from `ListCarrierAccounts` with `service_levels` set to true. An entry with an unrecognized token is silently dropped, so check the response.
 
 ### `DeleteServiceGroup`
 Delete a service group.
@@ -406,9 +412,9 @@ These tools return immediately and require polling to get final results:
 
 | Tool | Initial Status | Poll With | Final Status |
 |---|---|---|---|
-| `CreateShipment` (async=true) | `QUEUED` | `GetShipment` | rates populated |
+| `CreateShipment` (async=true) | `WAITING` or `QUEUED` | `GetShipment` | `SUCCESS` (rates populated) |
 | `CreateTransaction` | `QUEUED` | `GetTransaction` | `SUCCESS` or `ERROR` |
 | `CreateBatch` | `VALIDATING` | `GetBatch` | `VALID` or `INVALID` |
 | `PurchaseBatch` | `PURCHASING` | `GetBatch` | `PURCHASED` |
 | `CreateManifest` | `QUEUED` | `GetManifest` | `SUCCESS` or `ERROR` |
-| `CreateRefund` (async=true) | `QUEUED` | `GetRefund` | `SUCCESS` or `ERROR` |
+| `CreateRefund` (async=true) | `QUEUED` | `GetRefund` | `SUCCESS` or `ERROR` (may sit in `PENDING` for up to 14 days) |

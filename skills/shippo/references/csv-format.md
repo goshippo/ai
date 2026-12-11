@@ -6,7 +6,7 @@ This document defines the CSV column format for batch shipment processing.
 
 ## Required Columns
 
-Every row must have non-empty values for all required columns, except `recipient_state` outside US, CA and AU and the sender email and phone cases noted in their rows. Rows missing required values should be skipped and reported to the user.
+Every row must have non-empty values for all required columns, except `sender_state` / `recipient_state` when that address's country is not US, CA or AU, and the sender email and phone cases noted in their rows. Rows missing required values should be skipped and reported to the user.
 
 | Column | Description | Example |
 |---|---|---|
@@ -76,7 +76,7 @@ Notes about the sample:
 
 ### Row Validation
 - Skip empty rows silently.
-- For each row, check that all required columns have non-empty values, with two exceptions: `recipient_state` may be empty when `recipient_country` is not US, CA or AU, and `sender_email` / `sender_phone` may be empty only where their column notes allow it (a domestic row whose carrier does not need them).
+- For each row, check that all required columns have non-empty values, with two exceptions: `sender_state` or `recipient_state` may be empty when the matching country (`sender_country` or `recipient_country`) is not US, CA or AU, and `sender_email` / `sender_phone` may be empty only where their column notes allow it (a domestic row whose carrier does not need them).
 - Collect invalid rows (with row number and the specific missing/invalid fields) and report them to the user before proceeding.
 - Do not include invalid rows in the batch.
 

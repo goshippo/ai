@@ -20,8 +20,9 @@ This pack gives the assistant shipping **knowledge**. With it, the assistant can
 
 To let the assistant actually *do* those things, connect the **Shippo MCP server** (the tools layer):
 
-- In **ChatGPT**, add a custom connector (Settings, then Apps / Connectors / Plugins depending on your version) pointing at `https://mcp.shippo.com`, and sign in to Shippo.
-- In **Claude, Cursor, and other MCP clients**, add the same server URL.
+- In **ChatGPT**, add Shippo from the directory (Settings > Plugins, select Shippo, and sign in to Shippo). If your workspace does not show it, add a custom MCP server pointing at `https://mcp.shippo.com`.
+- In **Claude**, add Shippo from the connector directory (Customize > Connectors), or add `https://mcp.shippo.com` as a custom connector.
+- In **Cursor and other MCP clients**, add the same server URL.
 
 **Knowledge pack + connector together = the full experience:** the assistant knows *how* to ship and can *do* it. Where the guidance below assumes the connector, it is called out.
 
@@ -84,7 +85,7 @@ The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelo
 
 ### Connecting
 
-The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings (many agent CLIs open them with `/mcp`), and the session refreshes automatically. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
+The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings (many agent CLIs open them with `/mcp`). Shippo access tokens do not expire, so there is no refresh step. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
 
 - **Two 401 strings to recognize:**
   - `"Token does not exist"`: the credential is invalid, revoked, or for a different account. Re-authorize the Shippo OAuth session.
@@ -131,8 +132,8 @@ Note: `CreateAddress` and `ValidateAddress` take the v2 field names (`address_li
 
 ### Validate a Structured Address
 
-1. Collect at minimum: `street1`, `city`, `state`, `zip`, `country` (ISO 3166-1 alpha-2).
-2. Call `CreateAddress` with the address fields. This creates the address and returns an object ID.
+1. Collect at minimum: `address_line_1`, `city_locality`, `state_province`, `postal_code`, `country_code` (ISO 3166-1 alpha-2). These are the v2 names `ValidateAddress` and `CreateAddress` take.
+2. Optional: call `CreateAddress` only if the user wants the address saved to their address book. It also requires `name`, and the address book holds at most 3,000 addresses. Validation does not need it.
 3. Call `ValidateAddress` with the address fields to get validation results. Note: this endpoint takes address fields as query parameters, not an object ID.
 4. Check `analysis.validation_result.value` in the response. Values: `"valid"`, `"invalid"`, or `"partially_valid"` (address found with corrections applied). Check `analysis.validation_result.reasons` for details.
 5. Report the standardized address back. Highlight any corrected fields (listed in `changed_attributes`). Note `analysis.address_type` (`"residential"`, `"commercial"`, `"po_box"`, `"military"`, or `"unknown"`); residential classification affects carrier surcharges.
@@ -146,13 +147,13 @@ Note: `CreateAddress` and `ValidateAddress` take the v2 field names (`address_li
 1. Call `ParseAddress` with the raw string (e.g., "123 Main St, Springfield IL 62704").
 2. Review the structured output for completeness. The parse response uses v2 field names: `address_line_1`, `city_locality`, `state_province`, `postal_code`, `country_code`.
 3. Check `country_code` in the parse response. The parser fills it when the input string includes a country (for example `US`). If it is missing or null, ask the user for the country before proceeding; do not guess.
-4. Validate the parsed result by passing the fields to `CreateAddress` then `ValidateAddress` (follow the structured address workflow above from step 2).
+4. Validate the parsed fields with `ValidateAddress` (follow the structured address workflow above from step 3). To also save the address with `CreateAddress`, ask for the name first: `ParseAddress` does not return `name`, and `CreateAddress` requires it.
 
 ---
 
 ### International Addresses
 
-- Always require the `country` field. Do not guess.
+- Always require the country (`country_code` for `CreateAddress` and `ValidateAddress`, `country` for inline shipment addresses). Do not guess.
 - Pass non-Latin characters as-is; the API handles encoding.
 - Validation depth varies by country. US, CA, GB, AU, and major EU countries have deep validation. Others may only confirm structural completeness. Inform the user of this limitation.
 
@@ -179,10 +180,10 @@ If `CreateAddress` returns a "Duplicate address" error, the address already exis
 ### Quick Reference
 
 **Validate an address:**
-`CreateAddress` (saves address) + `ValidateAddress` (validates with same fields)
+`ValidateAddress` (validates by fields); add `CreateAddress` only to save the address (needs `name`)
 
 **Parse then validate:**
-`ParseAddress` -> check `country_code` (ask if missing) -> `CreateAddress` + `ValidateAddress`
+`ParseAddress` -> check `country_code` (ask if missing) -> `ValidateAddress` (add `CreateAddress` only to save, after asking for `name`)
 
 ---
 
@@ -337,7 +338,7 @@ Default to `PDF_4x6` unless the user specifies otherwise. Supported formats: `PD
 
 When purchasing a label via `CreateTransaction`, the following options may be set on the shipment or rate:
 
-- **Signature confirmation**: set `signature_confirmation` on the shipment's `extra` field. Values: `STANDARD`, `ADULT`, `CERTIFIED`, `INDIRECT`, `CARRIER_CONFIRMATION`.
+- **Signature confirmation**: set `signature_confirmation` on the shipment's `extra` field. Values: `STANDARD`, `ADULT`, `CERTIFIED` (Certified Mail, USPS only), `INDIRECT` (FedEx only), `CARRIER_CONFIRMATION` (Deutsche Post only).
 - **Insurance**: set `insurance` on the shipment's `extra` field with `amount`, `currency`, and `content` (Shippo's XCover insurance, available for all carriers). Add `provider` (`FEDEX`, `UPS`, or `ONTRAC`) only to buy carrier-provided insurance from those carriers.
 - **Saturday delivery**: set `saturday_delivery` to `true` in the shipment's `extra` field. Only supported by certain carriers and service levels.
 - **Reference fields**: set `reference_1` and `reference_2` on the shipment's `extra` field to print order numbers or other references on the label (carrier support and length limits vary). Use `metadata` on the transaction for internal references that are not printed.
@@ -424,7 +425,7 @@ The `eta` field is provided by most major carriers (USPS, UPS, FedEx, DHL Expres
 
 ### Find Trackable Packages
 
-Call `ListTransactions`. Filter for `object_status: SUCCESS`. Each successful transaction has `tracking_number` and carrier info. Then call `GetTrack` for selected items.
+Call `ListTransactions` with `object_status: SUCCESS` and a lower date bound such as `object_created_gte` (an unbounded request can time out on accounts with a large history). Each result has a `tracking_number` but no carrier field: get the carrier from its `rate` (call `GetRate` if `rate` is only an ID) and map the rate's `provider` display name to the lowercase carrier token. Then call `GetTrack` for selected items.
 
 ---
 
@@ -432,7 +433,7 @@ Call `ListTransactions`. Filter for `object_status: SUCCESS`. Each successful tr
 
 1. Get the user's HTTPS webhook URL.
 2. Call `createWebhook` with `url` and `event: track_updated`.
-3. Optionally call `CreateTrack` with carrier and tracking number to register a specific shipment for push updates.
+3. For a tracking number not bought through Shippo, call `CreateTrack` with `carrier` and `tracking_number` to register it for push updates. Labels bought through Shippo already send tracking events to the webhook, so they need no registration. Register each number only once: duplicate registrations can send duplicate notifications. Tracking numbers not created on Shippo carry a per-number cost.
 
 ---
 
@@ -442,7 +443,7 @@ Call `ListTransactions`. Filter for `object_status: SUCCESS`. Each successful tr
 `GetTrack` with `Carrier` + `TrackingNumber`
 
 **Find past shipment tracking:**
-`ListTransactions` -> filter SUCCESS -> `GetTrack`
+`ListTransactions` (SUCCESS, lower date bound) -> carrier from the rate -> `GetTrack`
 
 ---
 
@@ -479,16 +480,16 @@ See the "CSV Batch Format Specification" section in the Reference Guides below f
 7. If the status is `INVALID`, some batch shipments failed validation: see "Fixing an INVALID batch" below, fix them, and re-poll until `VALID`. Report per-shipment failures either way before proceeding.
 8. **Confirm purchase** (see Purchase Confirmation Gate above).
 9. Call `PurchaseBatch` to buy labels for all valid shipments.
-10. Poll `GetBatch` until status changes from `PURCHASING` to `PURCHASED`. See Polling Intervals below.
+10. Poll `GetBatch` until status is `PURCHASED` (or `INVALID`). See Polling Intervals below. To list the labels that failed to purchase, call `GetBatch` with `object_results=purchase_failed`.
 11. Report: total attempted, succeeded, failed. For successes: tracking_number and label_url (complete URL). For failures: error messages.
 
 #### Retrieving batch labels
 
-A purchased batch does not put each label URL inline on the batch object. Each entry in `batch_shipments[]` carries a `transaction` field, which is a Transaction object_id. Call `GetTransaction` on it to get that shipment's `label_url` and `tracking_number`. The batch-level `label_url` is a merged multi-label PDF (up to 100 labels per file) and cannot be split per order.
+A purchased batch does not put each label URL inline on the batch object. Each entry in `batch_shipments[]` carries a `transaction` field, which is a Transaction object_id. Call `GetTransaction` on it to get that shipment's `label_url` and `tracking_number`. The batch-level `label_url` is an array of URLs, each pointing to a merged file of up to 100 labels: a PDF, or a ZIP for `PNG`, `PNG_2.3x7.5`, `PDF_A5`, `ZPLII`, or any ZPL labels. These files cannot be split per order. Each URL expires (see its `Expires` query parameter); call `GetBatch` again for new URLs while the batch is less than a year old.
 
 #### Batch Size Guidance
 
-For batches over 500 shipments, consider splitting into multiple batches. Large batches take longer to validate and purchase, and a single failure can be harder to diagnose.
+A batch holds at most 10,000 shipments (the API limit). For batches over 500 shipments, consider splitting into multiple batches. Large batches take longer to validate and purchase, and a single failure can be harder to diagnose.
 
 ---
 
@@ -505,7 +506,7 @@ For batches over 500 shipments, consider splitting into multiple batches. Large 
 
 1. Call `CreateShipment` per shipment to get rate quotes (see Rate Shopping).
 2. Present rates. User picks a service level rule (e.g., "cheapest for each" or a specific carrier/service).
-3. Build `batch_shipments` with `servicelevel_token` per item.
+3. Build `batch_shipments` with `carrier_account` and `servicelevel_token` on each item, taken from the chosen rate (its `carrier_account` and `servicelevel.token`). An item without its own `carrier_account` uses the batch `default_carrier_account`, which does not match a token from another carrier.
 4. Create, validate, **confirm purchase**, purchase, report as above.
 
 ---
@@ -521,10 +522,8 @@ For batches over 500 shipments, consider splitting into multiple batches. Large 
 
 If `GetBatch` returns status `INVALID`, one or more batch shipments failed validation and the batch cannot be purchased until they are fixed.
 
-1. **Find the failures.** Call `GetBatch` with `object_results=creation_failed` to return only the failed shipments (paginate with `?page=` if there are many), or read each `batch_shipments[].status` (`VALID` / `INVALID` / `INCOMPLETE` / `TRANSACTION_FAILED`) and its `messages` for the reason. The batch-level `errors` array collects the same per-shipment failures in one place.
-2. **Fix them,** either:
-   - Remove: `RemoveShipmentsFromBatch` with the failed batch-shipment `object_id`s (from `batch_shipments[].object_id`, not the shipment object_id) to drop them, or
-   - Correct and re-add: `AddShipmentsToBatch` with corrected shipment objects (fixed address, parcel, or servicelevel).
+1. **Find the failures.** Call `GetBatch` with `object_results=creation_failed` to return only the failed shipments (paginate with the `page` argument if there are many), or read each `batch_shipments[].status` (`VALID` / `INVALID` / `INCOMPLETE` / `TRANSACTION_FAILED`) and its `messages` for the reason. The batch-level `errors` array collects the same per-shipment failures in one place.
+2. **Fix them.** First remove the failed batch shipments with `RemoveShipmentsFromBatch`, using their batch-shipment `object_id`s (from `batch_shipments[].object_id`, not the shipment object_id). To keep those orders in this batch, then add corrected versions with `AddShipmentsToBatch` (fixed address, parcel, or servicelevel). Adding corrected copies without removing the failed ones does not help: the batch cannot be purchased while `INVALID` batch shipments remain in it.
 3. **Re-poll `GetBatch`** until status is `VALID`.
 4. Then **confirm purchase** (see Purchase Confirmation Gate) and `PurchaseBatch`.
 
@@ -756,7 +755,7 @@ Issue-type-specific reads (Step 4):
 
 - `GetRate`: purchased `amount`, `currency`, `provider`, `servicelevel`, `estimated_days` (billing)
 - `GetParcel`: declared `length/width/height`, `distance_unit`, `weight`, `mass_unit` (billing)
-- `ListRefunds` / `GetRefund`: existing refund object + `status` (refund)
+- `ListRefunds` (no filters: match each refund's `transaction` to the label's transaction ID) / `GetRefund`: existing refund object + `status` (refund)
 - `ValidateAddress`: `analysis.validation_result.value` (`valid`, `partially_valid`, `invalid`), `analysis.validation_result.reasons`, `analysis.address_type`; `ValidateAddressByID`: `validation_results.is_valid`, `validation_results.messages`, `is_residential` (address)
 - `GetCustomsDeclaration` / `GetCustomsItem`: `contents_type`, `incoterm`, `eel_pfc`, per-item HS code (`hs_code` or `tariff_number`), `value_amount`, `origin_country` (customs)
 - `ListCarrierAccounts` / `GetCarrierAccount` / `GetCarrierRegistrationStatus`: `active`, registration status (carrier-account)
@@ -805,9 +804,9 @@ token + tracking number) for `tracking_status`, `tracking_history[]`, and `eta`.
   it actually appears, so the agent can tie the ticket back to the order without
   searching on an order number. The `extra` schema is nuanced and
   carrier/service-dependent, so **read the actual response fields rather than
-  assuming names**: the `label-purchase` skill documents the common added-service
-  options (signature, insurance, Saturday delivery) and
-  the "Carrier Guide" section in the Reference Guides below covers per-carrier availability. Surface
+  assuming names**: see Label Purchase for the common added-service options
+  (signature, insurance, Saturday delivery) and
+  the "Carrier Guide" section in the Reference Guides below for per-carrier availability. Surface
   only what is actually present; omit the rest.
 - **`messages` noise:** a shipment's `messages` array often carries routine
   "carrier doesn't support option" / "out of service area" entries. These are
@@ -826,9 +825,11 @@ fill the matching section of the output. Skip branches that don't apply.
 - **`unused_label_refund`**: Was the label ever scanned? Re-check `GetTrack`: if
   there is a real carrier scan, the label is **used** (not eligible as an unused
   refund). Say so. Compute **label age** from `object_created` to now. Call
-  `ListRefunds` (and `GetRefund`) to report any existing refund object + its
-  `status`. Do **not** assert a specific eligibility window from memory; state
-  the facts (used/unused, age, existing refund) and let the queue apply policy.
+  `ListRefunds` (it takes no filters, so match each refund's `transaction` to
+  this label's transaction ID) and `GetRefund` to report any existing refund
+  object + its `status`. Do **not** assert a specific eligibility window from
+  memory; state the facts (used/unused, age, existing refund) and let the queue
+  apply policy.
 - **`billing_adjustment`**: `GetRate` for the purchased `amount`/`currency`;
   `GetParcel` (or shipment `parcels`) for **declared** dims/weight; compare the
   transaction's charged amount to the quoted rate. Flag the likely cause:
@@ -851,8 +852,8 @@ fill the matching section of the output. Skip branches that don't apply.
   `GetCarrierRegistrationStatus` for the relevant carrier. Report `active` and
   registration status; an incomplete registration is the usual "no rates" cause.
 - **`tracking_webhook`**: `listWebhooks` + `getWebhook`. Report whether an
-  `active` webhook exists for the relevant `track_updated`/tracking event and the
-  configured `url`.
+  `active` webhook exists with `event` `track_updated` or `all` (the catch-all
+  also delivers tracking events), and the configured `url`.
 
 ### Timeline to compute
 
@@ -1101,7 +1102,7 @@ dim_weight = (length x width x height) / divisor
 If the package is large but light (e.g., a pillow), dimensional weight will exceed actual weight and the carrier will charge the higher dim weight rate. This causes unexpected price jumps when dimensions increase.
 
 **Example:** A 24x18x12 inch box weighing 5 lbs:
-- Dim weight (UPS/FedEx): 24 x 18 x 12 / 139 = 37.3 lbs
+- Dim weight (UPS, FedEx, DHL Express, and USPS because the box is over 1,728 cubic inches): 24 x 18 x 12 / 139 = 37.3 lbs
 - Carrier charges for 38 lbs, not 5 lbs
 
 When a user reports surprisingly high rates, check if dimensional weight is the cause.
@@ -1141,7 +1142,7 @@ USPS flat-rate options bypass zone pricing entirely.
 
 ### Duplicate Rates
 
-When a user has multiple carrier accounts for the same carrier (e.g., their own FedEx account plus Shippo's managed FedEx rates), the shipment response may contain duplicate rates from both accounts.
+When a user has multiple carrier accounts for the same carrier (e.g., their own UPS account plus Shippo's UPS account), the shipment response may contain duplicate rates from both accounts.
 
 **Best practice:** When presenting rates to the user:
 1. Group rates by carrier and service level.
@@ -1157,7 +1158,7 @@ Use `ListShipmentRatesByCurrencyCode` to get rates in a specific currency:
 ListShipmentRatesByCurrencyCode ShipmentId="..." CurrencyCode="EUR"
 ```
 
-This is useful for international sellers who need to see rates in their local currency. Shippo converts rates automatically.
+This is useful for international sellers who need to see rates in their local currency. Shippo converts the rates, but the call re-queues the shipment: if the result is empty, poll `GetShipment` until `status` is `SUCCESS`, then call again. Each rate already includes `amount_local` in the destination country's currency.
 
 ---
 
@@ -1209,7 +1210,7 @@ Used by: `CreateShipment` (inline addresses), `CreateLiveRate`, `CreateBatch`, `
 | `company` | No | Company name |
 | `street1` | Yes | Street address line 1 |
 | `street2` | No | Apt, suite, unit, etc. |
-| `street3` | No | Additional address line |
+| `street3` | No | Third address line, accepted only for USPS international and UPS shipments. On the hosted MCP only `CreateOrder` addresses declare it; the inline address schemas for `CreateShipment`, `CreateLiveRate`, `CreateBatch`, and `CreateManifest` do not |
 | `city` | Yes | City |
 | `state` | Depends | State/province (required for US, CA, AU; optional for many other countries). On the hosted MCP the key is required for every operation above except `CreateOrder`; see Country-Specific Address Notes |
 | `zip` | Depends | Postal code (required for most countries; not used by some, e.g., IE, HK). On the hosted MCP the key is required for every operation above except `CreateOrder`; see Country-Specific Address Notes |
@@ -1246,7 +1247,7 @@ Returned by: `ParseAddress`
 
 | Field | Required | Description |
 |---|---|---|
-| `name` | Yes | Full name |
+| `name` | Depends | Full name. Required by `CreateAddress`; optional on `ValidateAddress`; not returned by `ParseAddress` |
 | `organization` | No | Company or organization name |
 | `address_line_1` | Yes | Street address line 1 |
 | `address_line_2` | No | Apt, suite, unit, etc. |
@@ -1254,8 +1255,8 @@ Returned by: `ParseAddress`
 | `state_province` | Depends | State/province |
 | `postal_code` | Depends | Postal code |
 | `country_code` | Yes | ISO 3166-1 alpha-2 country code |
-| `phone` | No* | Phone number |
-| `email` | No* | Email address |
+| `phone` | No | Phone number (`CreateAddress` only, not a `ValidateAddress` parameter; `ParseAddress` may return it) |
+| `email` | No | Email address (`CreateAddress` only, not a `ValidateAddress` parameter; `ParseAddress` may return it) |
 | `address_type` | No | One of `unknown`, `residential`, `commercial`, `po_box`, `military` (`CreateAddress` only) |
 
 #### V2 Address Example (for CreateAddress)
@@ -1743,7 +1744,7 @@ Pass `label_filetype` at the batch level (note: no underscore between "file" and
 
 ### Label URL Handling
 
-- Label URLs are **S3 signed URLs** with long query strings. They are temporary but valid for an extended period.
+- Label URLs are **S3 signed URLs** with long query strings. Each URL expires at the Unix time in its `Expires` query parameter. If that time has passed and the label is less than a year old, call `GetTransaction` (or `GetBatch` for batch files) to get a fresh `label_url`.
 - **Always display the complete URL** without truncation. Truncating the URL will break the signature and the link will not work.
 - The URL is returned in the `label_url` field of the transaction response (after status is `SUCCESS`).
 - For batches, the batch object's `label_url` is an array of URLs, each pointing to a merged file of up to 100 labels (PDF or ZIP). Each batch shipment carries a `transaction` object_id; call `GetTransaction` to get an individual label's `label_url`.
@@ -1754,7 +1755,7 @@ Pass `label_filetype` at the batch level (note: no underscore between "file" and
 
 - Not all carriers support all formats. If you request an unsupported format, Shippo will fall back to a supported one (usually PDF_4x6).
 - ZPLII is only useful for Zebra thermal printers. Do not use it unless the user specifically requests ZPL output.
-- Label URLs should be accessed promptly. While they remain valid for a long time, it is best practice to download or display them soon after purchase.
+- Label URLs expire, so download or display them soon after purchase. If a URL has expired, get a new one as described in Label URL Handling.
 
 
 ## Carrier Guide
@@ -1776,7 +1777,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 - **EEL/PFC required** for international shipments. USPS will warn/reject if `eel_pfc` is missing on customs declarations.
 - **Tracking number format:** 20-22 digits, or starts with `9` followed by 20+ digits (e.g., `9400111899223100001234`).
 - **Max weight:** 70 lbs domestic, 66 lbs international (varies by destination).
-- **Signature confirmation:** Available via `extra.signature_confirmation` (`STANDARD`, `ADULT`). Not available on all service levels.
+- **Signature confirmation:** Available via `extra.signature_confirmation` (`STANDARD`, `ADULT`, or `CERTIFIED` for Certified Mail, which is USPS only). Not available on all service levels.
 
 #### Common Service Levels
 | Token | Name |
@@ -1784,7 +1785,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 | `usps_priority` | Priority Mail |
 | `usps_priority_express` | Priority Mail Express |
 | `usps_ground_advantage` | Ground Advantage |
-| `usps_media_mail` | Media Mail |
+| `usps_media_mail` | Media Mail (only for Shippo accounts with the grandfathered Media Mail option) |
 
 ---
 
@@ -1818,7 +1819,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 
 #### Setup
 - Carrier token: `fedex`
-- Requires a FedEx account connected via the Shippo dashboard.
+- Connect your own FedEx account in the Shippo dashboard or with `CreateCarrierAccount`. Call `ListCarrierAccounts` to see which FedEx accounts are active on the Shippo account.
 
 #### Key Details
 - **Supports DDP** via `duties_payor` field and `incoterm` = `DDP`.
@@ -1828,7 +1829,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 - **Residential surcharge** applied automatically.
 - **Saturday delivery** available via `extra.saturday_delivery = true`.
 - **Signature options:** `STANDARD`, `ADULT`, `INDIRECT` (Indirect signature is FedEx only)
-- **Max weight:** 150 lbs per package (FedEx Ground), 2200 lbs (FedEx Freight).
+- **Max weight:** 150 lbs per package.
 - **HS codes** strongly recommended for international shipments.
 
 #### Common Service Levels
@@ -1857,7 +1858,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 - **Tracking number format:** 10 digits (e.g., `1234567890`).
 - **Max weight:** 150 lbs per package.
 - **Signature:** Included by default on most service levels.
-- **Volumetric weight** (dimensional weight) is calculated using a divisor of 5000 (cm) or 139 (inches), which is more aggressive than domestic carriers.
+- **Volumetric weight** (dimensional weight) is calculated using a divisor of 5000 (cm) or 139 (inches), the same divisor UPS and FedEx use; USPS also uses 139, but only for parcels over 1 cubic foot.
 
 #### Common Service Levels
 | Token | Name |
@@ -1902,7 +1903,7 @@ This document defines the CSV column format for batch shipment processing.
 
 ### Required Columns
 
-Every row must have non-empty values for all required columns, except `recipient_state` outside US, CA and AU and the sender email and phone cases noted in their rows. Rows missing required values should be skipped and reported to the user.
+Every row must have non-empty values for all required columns, except `sender_state` / `recipient_state` when that address's country is not US, CA or AU, and the sender email and phone cases noted in their rows. Rows missing required values should be skipped and reported to the user.
 
 | Column | Description | Example |
 |---|---|---|
@@ -1972,7 +1973,7 @@ Notes about the sample:
 
 #### Row Validation
 - Skip empty rows silently.
-- For each row, check that all required columns have non-empty values, with two exceptions: `recipient_state` may be empty when `recipient_country` is not US, CA or AU, and `sender_email` / `sender_phone` may be empty only where their column notes allow it (a domestic row whose carrier does not need them).
+- For each row, check that all required columns have non-empty values, with two exceptions: `sender_state` or `recipient_state` may be empty when the matching country (`sender_country` or `recipient_country`) is not US, CA or AU, and `sender_email` / `sender_phone` may be empty only where their column notes allow it (a domestic row whose carrier does not need them).
 - Collect invalid rows (with row number and the specific missing/invalid fields) and report them to the user before proceeding.
 - Do not include invalid rows in the batch.
 
@@ -2011,7 +2012,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Address Validation Failures
 
 #### Invalid street address
-- **Pattern:** `"Street address is invalid"` or validation result `is_valid: false`
+- **Pattern:** `"Street address is invalid"`, or `ValidateAddress` returns `analysis.validation_result.value` of `invalid` (the legacy `ValidateAddressByID` reports `validation_results.is_valid: false`)
 - **Cause:** Street name/number not found in carrier database, typo, or nonexistent address.
 - **Recovery:** Ask the user to double-check the street address. Try `ParseAddress` if they have a freeform string. Check for common issues: missing directional prefix (N, S, E, W), missing street suffix (St, Ave, Blvd), or transposed numbers.
 
@@ -2028,14 +2029,14 @@ Common Shippo API errors, their causes, and recovery steps.
 #### Missing apartment/unit number
 - **Pattern:** Validation returns suggestions with `"Apt"` or `"Unit"` appended
 - **Cause:** The address is a multi-unit building and the unit number was not provided.
-- **Recovery:** Ask the user for the apartment, suite, or unit number. Include it in `street2`.
+- **Recovery:** Ask the user for the apartment, suite, or unit number. Pass it as `address_line_2` to `ValidateAddress`, and as `street2` on the shipment's inline address.
 
 ---
 
 ### No Rates Returned
 
 #### Address not validated
-- **Pattern:** `CreateShipment` returns empty `rates` array
+- **Pattern:** `GetShipment` shows `status` `SUCCESS` and an empty `rates` array. (With `async` true, the default, an empty array before `SUCCESS` only means rates are still being generated, so poll first.)
 - **Cause:** One or both addresses failed validation. Carriers will not return rates for unverifiable addresses.
 - **Recovery:** Before creating the shipment, validate both the origin and the destination address with `ValidateAddress` (v2 fields: `address_line_1`, `city_locality`, `state_province`, `postal_code`, `country_code`). Then check `analysis.validation_result.value` and `analysis.validation_result.reasons` in the result.
 
@@ -2085,7 +2086,7 @@ Common Shippo API errors, their causes, and recovery steps.
 #### Invalid address in batch
 - **Pattern:** Batch status `INVALID` with per-shipment errors showing address issues
 - **Cause:** One or more shipments in the batch have invalid addresses.
-- **Recovery:** Call `GetBatch` to identify which shipments failed. Fix the addresses and either update the batch or create a new one with corrected data.
+- **Recovery:** Call `GetBatch` with `object_results` set to `creation_failed` to find the failed shipments. Remove them with `RemoveShipmentsFromBatch`, fix the addresses, and re-add them with `AddShipmentsToBatch`, or create a new batch with the corrected data.
 
 #### Missing required fields
 - **Pattern:** `"Missing required field"` on batch creation
@@ -2279,7 +2280,7 @@ Delete a stored address-book entry.
 #### `CreateShipment`
 Create a new shipment and retrieve available rates. **Async:** if `async` is true (default), returns immediately and rates must be polled via `GetShipment` or `ListShipmentRates`.
 - **Required:** `address_from` (inline object, v1 field names), `address_to` (inline object, v1 field names), `parcels` (array of inline parcel objects; object_id strings are not accepted)
-- **Optional:** `customs_declaration` (inline customs declaration object; the MCP schema validates it as an object, not an object_id string), `extra` (object, for signature, insurance, etc.), `metadata` (string), `async` (boolean, default true), `carrier_accounts` (array of carrier account IDs to filter rates)
+- **Optional:** `customs_declaration` (inline customs declaration object; the MCP schema validates it as an object, not an object_id string), `extra` (object, for signature, insurance, etc.), `metadata` (string), `async` (boolean, default true), `carrier_accounts` (array of carrier account IDs to filter rates), `address_return` (inline object, v1 field names), `shipment_date` (string, ISO 8601)
 - **Note:** Inline address objects use v1 names: `name`, `street1`, `city`, `state`, `zip`, `country`
 
 #### `GetShipment`
@@ -2288,7 +2289,7 @@ Retrieve a shipment by ID. Use to poll for rates after async creation.
 
 #### `ListShipments`
 List all shipments. Supports pagination.
-- **Optional:** `page` (integer), `results` (integer, page size)
+- **Optional:** `page` (integer), `results` (integer, page size), `page_token` (string), `object_created_gt` / `object_created_gte` / `object_created_lt` / `object_created_lte` (string, ISO 8601 UTC)
 
 #### `ListShipmentRates`
 Retrieve rates for an existing shipment by ID.
@@ -2320,7 +2321,7 @@ Clear the current default parcel template. No parameters.
 
 #### `UpdateDefaultParcelTemplate`
 Update the default parcel template for checkout rates.
-- **Required:** `object_id` (string, parcel template ID)
+- **Parameter:** `object_id` (string, the object_id of a user parcel template from `ListUserParcelTemplates`)
 
 ---
 
@@ -2329,7 +2330,7 @@ Update the default parcel template for checkout rates.
 #### `CreateTransaction`
 Purchase a shipping label from an existing rate. **Async:** returns immediately with status `QUEUED`; poll via `GetTransaction` until status is `SUCCESS` or `ERROR`.
 - **Required:** `rate` (string, rate object_id)
-- **Optional:** `label_file_type` (string, e.g., `PDF_4x6`, `PNG`, `ZPLII`), `async` (boolean, default true), `metadata` (string)
+- **Optional:** `label_file_type` (string, e.g., `PDF_4x6`, `PNG`, `ZPLII`), `async` (boolean, default true), `metadata` (string), `order` (string, order object_id)
 - **Response includes:** `label_url`, `tracking_number`, `tracking_url_provider` when status is `SUCCESS`
 
 #### `GetTransaction`
@@ -2338,7 +2339,7 @@ Retrieve a transaction (label) by ID. Use to poll async label purchases.
 
 #### `ListTransactions`
 List all transactions. Supports filtering and pagination.
-- **Optional:** `page` (integer), `results` (integer), `object_status` (string), `tracking_status` (string)
+- **Optional:** `page` (integer), `results` (integer), `object_status` (string), `tracking_status` (string), `rate` (string), `object_created_gt` / `object_created_gte` / `object_created_lt` / `object_created_lte` (string, ISO 8601 UTC). On large accounts, set one lower bound such as `object_created_gte`.
 
 ---
 
@@ -2362,12 +2363,13 @@ Create a new batch of shipments. **Async:** returns immediately with status `VAL
 - **Required:** `default_carrier_account` (string, carrier account ID), `default_servicelevel_token` (string), `batch_shipments` (array of batch shipment objects)
 - **Optional:** `label_filetype` (string), `metadata` (string)
 - **Each batch shipment object requires:** `shipment` (object with `address_from`, `address_to`, `parcels`, and optionally `customs_declaration`)
+- **Each batch shipment object optionally takes:** `carrier_account` (string) and `servicelevel_token` (string), which override the batch defaults, and `metadata` (string; set it to map each label back to its order)
 
 #### `GetBatch`
 Retrieve a batch by ID. Includes status and per-shipment results.
 - **Required:** `BatchId` (string)
-- **Optional:** `object_results` (string) filters `batch_shipments` by per-shipment result -- e.g. `creation_failed`, `creation_succeeded`, `purchase_failed`, `purchase_succeeded` -- to pull just the failed shipments out of a large batch.
-- On `INVALID`, the actionable validation errors are the per-shipment `batch_shipments[].messages`, not a batch-level message.
+- **Optional:** `object_results` (string) filters `batch_shipments` by per-shipment result -- e.g. `creation_failed`, `creation_succeeded`, `purchase_failed`, `purchase_succeeded` -- to pull just the failed shipments out of a large batch. `page` (integer) and `results` (integer, max 100, default 100) page through `batch_shipments`.
+- On `INVALID`, the actionable validation errors are the per-shipment `batch_shipments[].messages`; the batch-level `errors` array collects the same failures in one place.
 
 #### `PurchaseBatch`
 Purchase labels for all valid shipments in a batch. **Async:** triggers purchase; poll `GetBatch` until status is `PURCHASED`.
@@ -2376,7 +2378,7 @@ Purchase labels for all valid shipments in a batch. **Async:** triggers purchase
 
 #### `AddShipmentsToBatch`
 Add shipments to an existing batch (before purchase only).
-- **Required:** `BatchId` (string), `body` (array of batch shipment objects)
+- **Required:** `BatchId` (string), `body` (raw JSON array of batch shipment objects, at most 50 per call; do not wrap it in an object)
 
 #### `RemoveShipmentsFromBatch`
 Remove shipments from an existing batch (before purchase only).
@@ -2436,7 +2438,7 @@ List all manifests. Supports pagination.
 #### `CreateParcel`
 Create a new parcel object.
 - **Required:** `weight` (string), `mass_unit` (string: `lb`, `kg`, `g`, `oz`), plus EITHER `length`, `width`, `height` (strings) with `distance_unit` (string: `in`, `cm`, `ft`, `m`, `mm`, `yd`) OR a carrier `template` (string, carrier parcel template token)
-- **Optional:** `metadata` (string)
+- **Optional:** `metadata` (string), `extra` (object)
 
 #### `GetParcel`
 Retrieve an existing parcel by ID.
@@ -2486,11 +2488,12 @@ Delete a user parcel template.
 
 #### `ListCarrierAccounts`
 List all carrier accounts. Supports pagination and filtering.
-- **Optional:** `page` (integer), `results` (integer), `carrier` (string), `account_id` (string)
+- **Optional:** `page` (integer), `results` (integer), `carrier` (string), `account_id` (string), `service_levels` (boolean, adds each account's service levels)
 
 #### `CreateCarrierAccount`
 Create a new carrier account.
 - **Required:** `carrier` (string), `account_id` (string), `parameters` (object, carrier-specific)
+- **Optional:** `metadata` (string), `active` (boolean), `test` (boolean)
 
 #### `GetCarrierAccount`
 Retrieve a carrier account by ID.
@@ -2508,6 +2511,7 @@ Get carrier registration status.
 #### `InitiateOauth2Signin`
 Connect a carrier account using OAuth 2.0.
 - **Required:** `CarrierAccountObjectId` (string), `redirect_uri` (string)
+- **Optional:** `state` (string, a random value echoed back to guard against CSRF)
 
 ---
 
@@ -2516,7 +2520,7 @@ Connect a carrier account using OAuth 2.0.
 #### `CreateOrder`
 Create a new order.
 - **Required:** `to_address` (object), `placed_at` (string, ISO 8601)
-- **Optional:** `line_items` (array), `order_number` (string), `order_status` (string), `shipping_cost` (string), `shipping_cost_currency` (string), `from_address` (object), `weight` (string), `weight_unit` (string), `notes` (string), `shipping_method` (string)
+- **Optional:** `line_items` (array), `order_number` (string), `order_status` (string), `shipping_cost` (string), `shipping_cost_currency` (string), `from_address` (object), `weight` (string), `weight_unit` (string), `notes` (string), `shipping_method` (string), `subtotal_price` (string), `total_price` (string), `total_tax` (string), `currency` (string)
 
 #### `GetOrder`
 Retrieve an order by ID.
@@ -2524,10 +2528,10 @@ Retrieve an order by ID.
 
 #### `ListOrders`
 List all orders. Supports pagination.
-- **Optional:** `page` (integer), `results` (integer), `order_status` (array of strings), `shop_app` (string)
+- **Optional:** `page` (integer), `results` (integer), `order_status` (array of strings), `shop_app` (string), `start_date` / `end_date` (string, ISO 8601 UTC, filtered on `placed_at`)
 
 #### Packing slip (known gap)
-There is no packing-slip tool in the catalog. To retrieve a packing slip for an order, fall back to the REST API: `GET /orders/{order_id}/packingslip`.
+There is no packing-slip tool in the catalog. To retrieve a packing slip for an order, fall back to the REST API: `GET /orders/{order_id}/packingslip/` (returns a `slip_url` that expires after 24 hours).
 
 ---
 
@@ -2565,12 +2569,15 @@ List all service groups. No required parameters.
 Create a new service group.
 - **Required:** `name` (string), `description` (string), `type` (string: `LIVE_RATE`, `FLAT_RATE`, `FREE_SHIPPING`), `service_levels` (array)
 - **Conditionally required:** `flat_rate` and `flat_rate_currency` for `FLAT_RATE` and `LIVE_RATE`; `free_shipping_threshold_min` and `free_shipping_threshold_currency` for `FREE_SHIPPING`
+- **Optional:** `rate_adjustment` (integer)
+- **Each `service_levels` entry:** `service_level_token` and `account_object_id`, taken from `ListCarrierAccounts` with `service_levels` set to true. An entry with an unrecognized token is silently dropped, so check the response.
 
 #### `UpdateServiceGroup`
 Update an existing service group.
 - **Required:** `object_id` (string, in the request body, verbatim from `ListServiceGroups`), `name` (string), `description` (string), `type` (string: `LIVE_RATE`, `FLAT_RATE`, `FREE_SHIPPING`), `service_levels` (array, replaces the existing set), `is_active` (boolean; only `true` is accepted, use `DeleteServiceGroup` to remove a group)
 - **Conditionally required:** `flat_rate` and `flat_rate_currency` for `FLAT_RATE` and `LIVE_RATE`; `free_shipping_threshold_min` and `free_shipping_threshold_currency` for `FREE_SHIPPING`
 - **Optional:** `rate_adjustment` (integer)
+- **Each `service_levels` entry:** `service_level_token` and `account_object_id`, taken from `ListCarrierAccounts` with `service_levels` set to true. An entry with an unrecognized token is silently dropped, so check the response.
 
 #### `DeleteServiceGroup`
 Delete a service group.
@@ -2629,9 +2636,9 @@ These tools return immediately and require polling to get final results:
 
 | Tool | Initial Status | Poll With | Final Status |
 |---|---|---|---|
-| `CreateShipment` (async=true) | `QUEUED` | `GetShipment` | rates populated |
+| `CreateShipment` (async=true) | `WAITING` or `QUEUED` | `GetShipment` | `SUCCESS` (rates populated) |
 | `CreateTransaction` | `QUEUED` | `GetTransaction` | `SUCCESS` or `ERROR` |
 | `CreateBatch` | `VALIDATING` | `GetBatch` | `VALID` or `INVALID` |
 | `PurchaseBatch` | `PURCHASING` | `GetBatch` | `PURCHASED` |
 | `CreateManifest` | `QUEUED` | `GetManifest` | `SUCCESS` or `ERROR` |
-| `CreateRefund` (async=true) | `QUEUED` | `GetRefund` | `SUCCESS` or `ERROR` |
+| `CreateRefund` (async=true) | `QUEUED` | `GetRefund` | `SUCCESS` or `ERROR` (may sit in `PENDING` for up to 14 days) |

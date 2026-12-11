@@ -58,7 +58,7 @@ Pass `label_filetype` at the batch level (note: no underscore between "file" and
 
 ## Label URL Handling
 
-- Label URLs are **S3 signed URLs** with long query strings. They are temporary but valid for an extended period.
+- Label URLs are **S3 signed URLs** with long query strings. Each URL expires at the Unix time in its `Expires` query parameter. If that time has passed and the label is less than a year old, call `GetTransaction` (or `GetBatch` for batch files) to get a fresh `label_url`.
 - **Always display the complete URL** without truncation. Truncating the URL will break the signature and the link will not work.
 - The URL is returned in the `label_url` field of the transaction response (after status is `SUCCESS`).
 - For batches, the batch object's `label_url` is an array of URLs, each pointing to a merged file of up to 100 labels (PDF or ZIP). Each batch shipment carries a `transaction` object_id; call `GetTransaction` to get an individual label's `label_url`.
@@ -69,4 +69,4 @@ Pass `label_filetype` at the batch level (note: no underscore between "file" and
 
 - Not all carriers support all formats. If you request an unsupported format, Shippo will fall back to a supported one (usually PDF_4x6).
 - ZPLII is only useful for Zebra thermal printers. Do not use it unless the user specifically requests ZPL output.
-- Label URLs should be accessed promptly. While they remain valid for a long time, it is best practice to download or display them soon after purchase.
+- Label URLs expire, so download or display them soon after purchase. If a URL has expired, get a new one as described in Label URL Handling.

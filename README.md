@@ -149,7 +149,7 @@ See [`providers/antigravity/plugin/`](/providers/antigravity/plugin) for details
 openclaw skills install @shippo/shippo
 ```
 
-(Published as `@shippo/shippo` on the [ClawHub registry](https://clawhub.ai/shippo/shippo).)
+(Published as `@shippo/shippo` on the [ClawHub registry](https://clawhub.ai/shippo/skills/shippo).)
 
 ### Claude apps (claude.ai / Desktop / Cowork)
 
@@ -174,7 +174,7 @@ The skills teach the assistant *how* to ship across multiple API calls. The MCP 
 
 - `skills/`: canonical skill content (9 skills + 10 shared references). **Edit here; everything else flows from here.**
 - `providers/claude/plugin/`: Claude Code plugin distribution. 1:1 mirror of canonical via `scripts/sync.js`.
-- `providers/codex/plugin/`: OpenAI Codex plugin. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `.codex-plugin/plugin.json` + `.mcp.json` (hand-authored) carry the manifest and the OAuth MCP wiring. Cataloged from `.agents/plugins/marketplace.json` at the repo root.
+- `providers/codex/plugin/`: OpenAI Codex plugin. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `.codex-plugin/plugin.json` (version injected from `package.json`) and `.mcp.json` are hand-authored and carry the manifest and the OAuth MCP wiring. Cataloged from `.agents/plugins/marketplace.json` at the repo root.
 - `providers/antigravity/plugin/`: Google Antigravity plugin. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `plugin.json` (version injected from `package.json`), `mcp_config.json`, `assets/logo.svg`, and `README.md` are hand-authored. `scripts/check-antigravity-plugin.js` checks it against Antigravity's documented Marketplace rules.
 - `providers/clawhub/skills/shippo/`: ClawHub bundle distribution. The `SKILL.md` is auto-generated from `SKILL.md.template` (hand-curated framing) + canonical skill bodies via `scripts/compose-clawhub-digest.js`. References are auto-synced via `scripts/build-clawhub-bundle.js`.
 - `dist/app-plugin/`: the single `shippo-plugin.zip` for the Claude apps, built from `providers/claude/plugin/` by `scripts/build-app-plugin.js` (not committed; produced on demand and on release).

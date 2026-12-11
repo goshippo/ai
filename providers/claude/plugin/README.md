@@ -46,7 +46,7 @@ For local development against a checkout, point Claude Code at the plugin direct
 
 ### 2. Authorize Shippo
 
-On first use, run `/mcp` in Claude Code, select the `shippo-mcp` server, and complete the Shippo sign-in in your browser (the sign-in uses your Shippo account via the goshippo.com OAuth issuer). Claude Code stores the OAuth token and refreshes it automatically. You authorize once.
+On first use, run `/mcp` in Claude Code, select the `shippo-mcp` server, and complete the Shippo sign-in in your browser (the sign-in uses your Shippo account via the goshippo.com OAuth issuer). Claude Code stores the OAuth token. Shippo access tokens do not expire, so you authorize once.
 
 ### 3. Account and charges
 

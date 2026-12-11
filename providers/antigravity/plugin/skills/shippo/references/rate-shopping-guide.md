@@ -39,7 +39,7 @@ dim_weight = (length x width x height) / divisor
 If the package is large but light (e.g., a pillow), dimensional weight will exceed actual weight and the carrier will charge the higher dim weight rate. This causes unexpected price jumps when dimensions increase.
 
 **Example:** A 24x18x12 inch box weighing 5 lbs:
-- Dim weight (UPS/FedEx): 24 x 18 x 12 / 139 = 37.3 lbs
+- Dim weight (UPS, FedEx, DHL Express, and USPS because the box is over 1,728 cubic inches): 24 x 18 x 12 / 139 = 37.3 lbs
 - Carrier charges for 38 lbs, not 5 lbs
 
 When a user reports surprisingly high rates, check if dimensional weight is the cause.
@@ -79,7 +79,7 @@ USPS flat-rate options bypass zone pricing entirely.
 
 ## Duplicate Rates
 
-When a user has multiple carrier accounts for the same carrier (e.g., their own FedEx account plus Shippo's managed FedEx rates), the shipment response may contain duplicate rates from both accounts.
+When a user has multiple carrier accounts for the same carrier (e.g., their own UPS account plus Shippo's UPS account), the shipment response may contain duplicate rates from both accounts.
 
 **Best practice:** When presenting rates to the user:
 1. Group rates by carrier and service level.
@@ -95,7 +95,7 @@ Use `ListShipmentRatesByCurrencyCode` to get rates in a specific currency:
 ListShipmentRatesByCurrencyCode ShipmentId="..." CurrencyCode="EUR"
 ```
 
-This is useful for international sellers who need to see rates in their local currency. Shippo converts rates automatically.
+This is useful for international sellers who need to see rates in their local currency. Shippo converts the rates, but the call re-queues the shipment: if the result is empty, poll `GetShipment` until `status` is `SUCCESS`, then call again. Each rate already includes `amount_local` in the destination country's currency.
 
 ---
 
