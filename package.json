@@ -21,6 +21,9 @@
     "build:knowledge-pack": "node scripts/build-knowledge-pack.js",
     "build:app-plugin": "node scripts/build-app-plugin.js",
     "check:app-plugin": "node scripts/build-app-plugin.js --check",
+    "build:openai-plugin": "node scripts/build-openai-plugin.js",
+    "check:openai-plugin": "node scripts/build-openai-plugin.js --check",
+    "test:openai-plugin": "node --test tests/openai-plugin.test.js",
     "check-drift": "git diff --quiet -- providers/ '.claude-plugin/' ':(exclude)providers/README.md' ':(exclude)providers/clawhub/skills/shippo/SKILL.md.template' || (echo 'ERROR: providers/ differs from HEAD after sync. If you just edited canonical (skills/ or package.json), this is EXPECTED: commit the regenerated providers/ files with your canonical change. If you did not touch canonical, the committed mirrors were stale, run \"npm run sync\" and commit the result.' && exit 1)",
     "check-no-generated-edits": "scripts/check-no-generated-edits.sh",
     "check-clawhub-version-drift": "bash scripts/check-clawhub-version-drift.sh",
@@ -31,6 +34,6 @@
     "test:antigravity-plugin": "node --test tests/antigravity-plugin.test.js",
     "check:server-json": "node scripts/check-server-json.js",
     "test:server-json": "node --test tests/server-json.test.js",
-    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json"
+    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json && npm run check:openai-plugin && npm run test:openai-plugin"
   }
 }

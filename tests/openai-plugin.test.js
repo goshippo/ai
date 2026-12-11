@@ -1,0 +1,307 @@
+'use strict';
+
+// Behavior tests for scripts/build-openai-plugin.js: the shipped sources pass
+// and build a root-level ZIP of the canonical skills, and each OpenAI plugin
+// directory rule rejects a package that breaks it. Each failure case mutates a
+// throwaway copy of the real sources.
+// Run: node --test tests/openai-plugin.test.js (part of npm test).
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+const { spawnSync } = require('child_process');
+
+const {
+  checkPlugin, buildPlugin, run, parseOpenAIYaml, DEFAULTS, PLUGIN_NAME, ZIP_NAME,
+} = require('../scripts/build-openai-plugin.js');
+
+const SCRIPT = path.resolve(__dirname, '..', 'scripts', 'build-openai-plugin.js');
+const CANONICAL_SKILLS = fs.readdirSync(DEFAULTS.skillsDir, { withFileTypes: true })
+  .filter(e => e.isDirectory() && fs.existsSync(path.join(DEFAULTS.skillsDir, e.name, 'SKILL.md')))
+  .map(e => e.name)
+  .sort();
+const REFERENCES = fs.readdirSync(path.join(DEFAULTS.skillsDir, 'shippo', 'references'))
+  .filter(f => f.endsWith('.md'))
+  .sort();
+const SILENT = { log: () => {}, error: () => {} };
+
+function tmpDir(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+// Copy the plugin source, canonical skills and icon, apply `mutate`, and
+// return the check's errors.
+function withCopy(mutate) {
+  const dir = tmpDir('openai-plugin-');
+  const opts = {
+    sourceDir: path.join(dir, 'plugin'),
+    skillsDir: path.join(dir, 'skills'),
+    iconPath: path.join(dir, 'icon.png'),
+  };
+  fs.cpSync(DEFAULTS.sourceDir, opts.sourceDir, { recursive: true });
+  fs.cpSync(DEFAULTS.skillsDir, opts.skillsDir, { recursive: true });
+  fs.copyFileSync(DEFAULTS.iconPath, opts.iconPath);
+  try {
+    mutate(opts);
+    return checkPlugin(opts);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function editManifest(opts, fn) {
+  const p = path.join(opts.sourceDir, '.codex-plugin', 'plugin.json');
+  const doc = JSON.parse(fs.readFileSync(p, 'utf8'));
+  fn(doc);
+  fs.writeFileSync(p, JSON.stringify(doc, null, 2) + '\n');
+}
+
+function writeFile(root, rel, content) {
+  const p = path.join(root, ...rel.split('/'));
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, content);
+}
+
+function editFile(root, rel, fn) {
+  const p = path.join(root, ...rel.split('/'));
+  fs.writeFileSync(p, fn(fs.readFileSync(p, 'utf8')));
+}
+
+function assertRejects(errors, pattern) {
+  assert.ok(errors.some(e => pattern.test(e)), `expected an error matching ${pattern}, got: ${JSON.stringify(errors, null, 2)}`);
+}
+
+// Minimal ZIP reader: central directory -> { name: Buffer }.
+function readZip(buf) {
+  const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  assert.ok(eocd >= 0, 'end of central directory record not found');
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  const out = new Map();
+  for (let i = 0; i < count; i++) {
+    assert.equal(buf.readUInt32LE(p), 0x02014b50, 'bad central directory signature');
+    const method = buf.readUInt16LE(p + 10);
+    const csize = buf.readUInt32LE(p + 20);
+    const size = buf.readUInt32LE(p + 24);
+    const nlen = buf.readUInt16LE(p + 28);
+    const elen = buf.readUInt16LE(p + 30);
+    const clen = buf.readUInt16LE(p + 32);
+    const off = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nlen);
+    assert.equal(buf.readUInt32LE(off), 0x04034b50, `bad local header for ${name}`);
+    const start = off + 30 + buf.readUInt16LE(off + 26) + buf.readUInt16LE(off + 28);
+    const raw = buf.subarray(start, start + csize);
+    const data = method === 8 ? zlib.inflateRawSync(raw) : raw;
+    assert.equal(data.length, size, `size mismatch for ${name}`);
+    out.set(name, data);
+    p += 46 + nlen + elen + clen;
+  }
+  return out;
+}
+
+function expectedEntries() {
+  const names = ['.codex-plugin/plugin.json', 'assets/icon.png'];
+  for (const skill of CANONICAL_SKILLS) {
+    names.push(`skills/${skill}/SKILL.md`, `skills/${skill}/agents/openai.yaml`);
+    if (fs.readFileSync(path.join(DEFAULTS.skillsDir, skill, 'SKILL.md'), 'utf8').includes('shippo/references/')) {
+      for (const ref of REFERENCES) names.push(`skills/${skill}/shippo/references/${ref}`);
+    }
+  }
+  return names.sort();
+}
+
+// --- Happy path --------------------------------------------------------------
+
+test('the shipped OpenAI plugin sources pass every check', () => {
+  assert.deepEqual(checkPlugin(), []);
+});
+
+test('builds a deterministic root-level ZIP of the canonical skills, without READMEs or MCP config', () => {
+  const out = tmpDir('openai-plugin-out-');
+  try {
+    const first = buildPlugin({ outDir: out });
+    assert.deepEqual(first.errors, []);
+    assert.equal(first.zipPath, path.join(out, ZIP_NAME));
+    const zipBytes = fs.readFileSync(first.zipPath);
+    const files = readZip(zipBytes);
+    assert.deepEqual([...files.keys()].sort(), expectedEntries());
+
+    const manifestSrc = fs.readFileSync(path.join(DEFAULTS.sourceDir, '.codex-plugin', 'plugin.json'));
+    assert.ok(files.get('.codex-plugin/plugin.json').equals(manifestSrc), 'manifest must be packaged byte for byte at the archive root');
+    assert.equal(JSON.parse(manifestSrc).name, PLUGIN_NAME);
+    for (const skill of CANONICAL_SKILLS) {
+      const canonical = fs.readFileSync(path.join(DEFAULTS.skillsDir, skill, 'SKILL.md'));
+      assert.ok(files.get(`skills/${skill}/SKILL.md`).equals(canonical), `${skill}/SKILL.md must equal canonical`);
+    }
+    for (const name of files.keys()) {
+      assert.doesNotMatch(name, /(^|\/)(README\.md|\.mcp\.json|mcp\.json|\.app\.json|hooks\.json)$/);
+    }
+
+    // The unpacked copy matches the archive.
+    for (const [name, data] of files) {
+      assert.ok(fs.readFileSync(path.join(out, 'package', ...name.split('/'))).equals(data), `staged ${name} differs`);
+    }
+
+    // A second build produces the same bytes.
+    const second = buildPlugin({ outDir: out });
+    assert.ok(fs.readFileSync(second.zipPath).equals(zipBytes), 'build is not deterministic');
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('--check validates without writing anything', () => {
+  const parent = tmpDir('openai-plugin-check-');
+  const out = path.join(parent, 'out');
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT, '--check', '--out', out], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(fs.existsSync(out), false);
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test('a failing build exits non-zero and writes nothing', () => {
+  const dir = tmpDir('openai-plugin-fail-');
+  const out = path.join(dir, 'out');
+  const opts = { sourceDir: path.join(dir, 'plugin'), outDir: out, ...SILENT };
+  try {
+    fs.cpSync(DEFAULTS.sourceDir, opts.sourceDir, { recursive: true });
+    writeFile(opts.sourceDir, '.mcp.json', '{"mcpServers":{}}\n');
+    assert.equal(run(opts), 1);
+    assert.equal(run({ ...opts, check: true }), 1);
+    assert.equal(fs.existsSync(out), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// --- Manifest rules ----------------------------------------------------------
+
+test('rejects a displayName or shortDescription over 30 characters', () => {
+  assertRejects(withCopy(o => editManifest(o, m => { m.interface.displayName = 'Shippo Multi-Carrier Shipping Tools'; })), /displayName must be at most 30/);
+  assertRejects(withCopy(o => editManifest(o, m => { m.interface.shortDescription = 'Multi-carrier shipping: rates, labels, tracking.'; })), /shortDescription must be at most 30/);
+});
+
+test('rejects a missing or over-long longDescription', () => {
+  assertRejects(withCopy(o => editManifest(o, m => { delete m.interface.longDescription; })), /longDescription is required/);
+  assertRejects(withCopy(o => editManifest(o, m => { m.interface.longDescription = 'x'.repeat(4001); })), /longDescription must be at most 4000/);
+});
+
+test('rejects a missing category or capabilities', () => {
+  assertRejects(withCopy(o => editManifest(o, m => { delete m.interface.category; })), /category is required/);
+  assertRejects(withCopy(o => editManifest(o, m => { delete m.interface.capabilities; })), /capabilities is required/);
+});
+
+test('rejects listing URLs that are missing, not HTTPS, or carry credentials', () => {
+  assertRejects(withCopy(o => editManifest(o, m => { m.interface.websiteURL = 'http://goshippo.com'; })), /websiteURL must use https/);
+  assertRejects(withCopy(o => editManifest(o, m => { delete m.interface.supportURL; })), /supportURL is required/);
+  assertRejects(withCopy(o => editManifest(o, m => { m.interface.privacyPolicyURL = 'https://user:pass@goshippo.com/privacy'; })), /privacyPolicyURL must not embed credentials/);
+});
+
+test('rejects a version that is not a semantic version', () => {
+  for (const v of ['2.1', 'v2.1.0', '2.1.0.1']) {
+    assertRejects(withCopy(o => editManifest(o, m => { m.version = v; })), /version must be a semantic version/);
+  }
+});
+
+test('rejects a malformed name and a rename of the listing identifier', () => {
+  assertRejects(withCopy(o => editManifest(o, m => { m.name = 'Shippo_Plugin'; })), /lowercase letters, digits and single hyphens/);
+  assertRejects(withCopy(o => editManifest(o, m => { m.name = 'shippo--plugin'; })), /lowercase letters, digits and single hyphens/);
+  assertRejects(withCopy(o => editManifest(o, m => { m.name = 'shippo'; })), /must stay "app-/);
+});
+
+test('rejects more than 3, over-long, or repeated default prompts', () => {
+  assertRejects(withCopy(o => editManifest(o, m => { m.interface.defaultPrompt.push('Validate this address'); })), /at most 3 prompts/);
+  assertRejects(withCopy(o => editManifest(o, m => { m.interface.defaultPrompt[0] = 'Track '.repeat(30); })), /defaultPrompt\[0\] must be at most 128/);
+  assertRejects(withCopy(o => editManifest(o, m => { m.interface.defaultPrompt[1] = m.interface.defaultPrompt[0]; })), /must be unique/);
+});
+
+test('rejects a manifest that does not name the skills directory', () => {
+  assertRejects(withCopy(o => editManifest(o, m => { delete m.skills; })), /skills must be "\.\/skills\/"/);
+});
+
+test('rejects a missing, unresolved, or non-square listing icon', () => {
+  assertRejects(withCopy(o => editManifest(o, m => { delete m.interface.logo; })), /interface\.logo is required/);
+  assertRejects(withCopy(o => editManifest(o, m => { m.interface.composerIcon = './assets/missing.png'; })), /composerIcon points at \.\/assets\/missing\.png, which is not in the package/);
+  assertRejects(withCopy(o => {
+    const png = Buffer.from(fs.readFileSync(o.iconPath));
+    png.writeUInt32BE(512, 20); // height != width
+    fs.writeFileSync(o.iconPath, png);
+  }), /must be square/);
+});
+
+test('rejects MCP configuration in the package', () => {
+  assertRejects(withCopy(o => writeFile(o.sourceDir, '.mcp.json', '{"mcpServers":{}}\n')), /\.mcp\.json is not allowed: the MCP connection is configured in OpenAI's dashboard/);
+  assertRejects(withCopy(o => writeFile(o.sourceDir, 'mcp.json', '{"mcpServers":{}}\n')), /mcp\.json is not allowed/);
+  assertRejects(withCopy(o => editManifest(o, m => { m.mcpServers = './.mcp.json'; })), /mcpServers is not allowed/);
+});
+
+test('rejects lifecycle hooks and app references', () => {
+  assertRejects(withCopy(o => editManifest(o, m => { m.hooks = './hooks/hooks.json'; })), /hooks is not allowed: plugins with lifecycle hooks/);
+  assertRejects(withCopy(o => writeFile(o.sourceDir, 'hooks/hooks.json', '{}\n')), /hooks\.json is not allowed/);
+  assertRejects(withCopy(o => editManifest(o, m => { m.apps = './.app.json'; })), /apps is not allowed/);
+  assertRejects(withCopy(o => writeFile(o.sourceDir, '.app.json', '{"apps":{}}\n')), /\.app\.json is not allowed/);
+});
+
+test('rejects test_credentials and reviewer_instructions in ZIP metadata', () => {
+  assertRejects(withCopy(o => editManifest(o, m => {
+    m.extensions = { 'com.openai': { review: { test_credentials: { username: 'reviewer' } } } };
+  })), /review\.test_credentials is not allowed/);
+  assertRejects(withCopy(o => editManifest(o, m => {
+    m.extensions = { 'com.openai': { review: { reviewer_instructions: 'Sign in with the test account' } } };
+  })), /review\.reviewer_instructions is not allowed/);
+});
+
+test('rejects credential-like keys and secret-shaped values', () => {
+  assertRejects(withCopy(o => editManifest(o, m => {
+    m.extensions = { 'com.openai': { auth: { clientSecret: 'x' } } };
+  })), /auth\.clientSecret looks like a credential/);
+  // Built at runtime so this file never holds a token-shaped literal.
+  const fakeToken = 'shippo_' + 'live_' + 'a'.repeat(40);
+  assertRejects(withCopy(o => editFile(o.skillsDir, 'tracking/SKILL.md', s => `${s}\nExample key: ${fakeToken}\n`)), /tracking\/SKILL\.md: contains what looks like a Shippo API token/);
+});
+
+test('rejects unexpected files in providers/openai/plugin/', () => {
+  assertRejects(withCopy(o => writeFile(o.sourceDir, 'README.md', '# notes\n')), /README\.md is not allowed/);
+  assertRejects(withCopy(o => writeFile(o.sourceDir, 'plugin.json', '{}\n')), /root plugin\.json turns the package into the portable format/);
+  assertRejects(withCopy(o => writeFile(o.sourceDir, 'skills/tracking/SKILL.md', '---\nname: tracking\n---\n')), /unexpected file/);
+});
+
+// --- Skill rules -------------------------------------------------------------
+
+test('rejects a skill without name and description frontmatter', () => {
+  assertRejects(withCopy(o => editFile(o.skillsDir, 'tracking/SKILL.md', s => s.replace(/^description:.*\n/m, ''))), /tracking\/SKILL\.md: frontmatter description must be 1 to 1024/);
+  assertRejects(withCopy(o => editFile(o.skillsDir, 'tracking/SKILL.md', s => s.replace(/^name: tracking$/m, 'name: package-tracking'))), /must match its folder "tracking"/);
+  assertRejects(withCopy(o => editFile(o.skillsDir, 'tracking/SKILL.md', s => s.replace(/^---\n[\s\S]*?\n---\n/, ''))), /tracking\/SKILL\.md: missing YAML frontmatter/);
+});
+
+test('rejects a cited shared reference that does not exist', () => {
+  assertRejects(withCopy(o => editFile(o.skillsDir, 'tracking/SKILL.md', s => `${s}\nSee \`shippo/references/missing-guide.md\`.\n`)), /cites shippo\/references\/missing-guide\.md, which does not exist/);
+});
+
+test('rejects a relative Markdown link that does not resolve inside the package', () => {
+  assertRejects(withCopy(o => editFile(o.skillsDir, 'shippo/references/carrier-guide.md', s => `${s}\nSee [the guide](no-such-guide.md).\n`)), /carrier-guide\.md: link to no-such-guide\.md does not resolve/);
+});
+
+test('rejects a canonical skill without openai.yaml, and an openai.yaml without a skill', () => {
+  assertRejects(withCopy(o => fs.rmSync(path.join(o.sourceDir, 'skills', 'tracking'), { recursive: true })), /skills\/tracking: missing providers\/openai\/plugin\/skills\/tracking\/agents\/openai\.yaml/);
+  assertRejects(withCopy(o => writeFile(o.sourceDir, 'skills/no-such-skill/agents/openai.yaml', 'interface:\n  display_name: "X"\n')), /no canonical skill "no-such-skill"/);
+});
+
+test('rejects openai.yaml that is over the limits, wires an MCP dependency, or is not a flat map', () => {
+  const yaml = 'skills/tracking/agents/openai.yaml';
+  assertRejects(withCopy(o => editFile(o.sourceDir, yaml, s => s.replace(/display_name: ".*"/, `display_name: "${'Shippo '.repeat(10)}"`))), /interface\.display_name must be at most 64/);
+  assertRejects(withCopy(o => editFile(o.sourceDir, yaml, s => s.replace(/^ {2}short_description:.*\n/m, ''))), /interface\.short_description is required/);
+  assertRejects(withCopy(o => editFile(o.sourceDir, yaml, s => `${s}dependencies:\n  tools: "shippo"\n`)), /dependencies is not allowed/);
+  assertRejects(withCopy(o => editFile(o.sourceDir, yaml, s => `${s}  icons:\n    - "./a.png"\n`)), /unsupported YAML/);
+});
+
+test('reads quoted openai.yaml values', () => {
+  const parsed = parseOpenAIYaml('interface:\n  display_name: "Shippo \\"Tracking\\""\n  short_description: \'It\'\'s fast\'\n');
+  assert.deepEqual(parsed.value, { interface: { display_name: 'Shippo "Tracking"', short_description: 'It\'s fast' } });
+});

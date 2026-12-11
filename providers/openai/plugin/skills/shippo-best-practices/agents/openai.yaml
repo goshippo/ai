@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shippo Best Practices"
+  short_description: "Guide Shippo integration and workflow choices"
+  default_prompt: "Use Shippo best practices to choose the right APIs and workflow for this shipping task."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shippo Address Validation"
+  short_description: "Validate and standardize shipping addresses"
+  default_prompt: "Validate this shipping address with Shippo and tell me if it is deliverable."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shippo Batch Shipping"
+  short_description: "Create bulk shipping labels from CSV order files"
+  default_prompt: "Use Shippo to create shipping labels in bulk from my CSV of orders."

@@ -103,6 +103,10 @@ The root `server.json` `version` is the **registry listing's** version on the of
 
 The `packages` entry must name the bridge version that is on npm. `scripts/check-server-json.js` (part of `npm test`) fails when that version differs from `tools/modelcontextprotocol/package.json:version`, or when the listed remotes and the URL in the Claude plugin's `.mcp.json` are not the same set. The Validate workflow also checks `server.json` against the registry's published JSON-Schema. So a bridge release also means: set the `packages` version in `server.json`, bump the listing `version`, and re-publish once the npm release is live.
 
+### OpenAI plugin directory package version (decoupled)
+
+The `version` in `providers/openai/plugin/.codex-plugin/plugin.json` is the package version of Shippo's listing in OpenAI's plugin directory, independent of `package.json:version` (same decoupling as the ClawHub bundle). Bump it before every upload: each upload needs a version OpenAI has not seen for this plugin. See [Updating the OpenAI plugin directory listing](#updating-the-openai-plugin-directory-listing).
+
 ## Adding a new skill
 
 1. Create `skills/<new-skill-name>/SKILL.md` with valid frontmatter (`name`, `description` at minimum).
@@ -224,3 +228,23 @@ Before submitting: run `claude plugin validate --strict ./providers/claude/plugi
 Google lists partner plugins in the `antigravity-plugins-partners` catalog (users install with `agy plugin install <name>@antigravity-plugins-partners`). Our plugin is `providers/antigravity/plugin/`; see [Build plugins](https://antigravity.google/docs/build-plugins) for the rules it follows.
 
 Before submitting: run `agy plugin validate --strict ./providers/antigravity/plugin` with a current Antigravity CLI and resolve every finding (CI does not install the CLI; there, `scripts/check-antigravity-plugin.js` and Google's published JSON-Schema stand in for it). Confirm a fresh Shippo sign-in works from the Antigravity App or CLI; Antigravity registers its own OAuth client through Dynamic Client Registration with the redirect URIs `https://antigravity.google/oauth-callback` (local surfaces) and `https://antigravity.google.com/oauth/callback` (Remote Agents). Make sure the plugin is pushed public at the commit you intend to submit, and bump `package.json:version` for any change to the plugin so installed clients detect the update. Then submit through the [Antigravity Marketplace partner intake form](https://forms.gle/2EX5RFYPoJe1UgxR9).
+
+## Updating the OpenAI plugin directory listing
+
+OpenAI's plugin directory publishes one Shippo listing to both ChatGPT and Codex. The listing's metadata and bundled skills change only when a new package ZIP is uploaded; changes to the hosted MCP server's tools are picked up by OpenAI's scans and need no upload. See OpenAI's [Upload and submit your plugin](https://developers.openai.com/apps-sdk/deploy/submission) and [Build plugins](https://developers.openai.com/plugins/build/plugins). This is separate from `providers/codex/plugin/`, which Codex users install from this repo's marketplace.
+
+`scripts/build-openai-plugin.js` builds the ZIP from these sources:
+
+- `providers/openai/plugin/.codex-plugin/plugin.json` (hand-edited): the Codex-format manifest with the listing text, links and starter prompts. Its `name` is the existing listing's identifier; keep it unchanged.
+- `providers/openai/plugin/skills/<skill>/agents/openai.yaml` (hand-edited): each skill's display name, short description and default prompt.
+- At build time: each canonical `skills/<skill>/SKILL.md`, the shared references from `skills/shippo/references/` (copied into every skill that cites them, as `skills/<skill>/shippo/references/`), and the Shippo icon from `providers/claude/plugin/.claude-plugin/icon.png`. READMEs are left out.
+
+To update the listing:
+
+1. Bump `version` in `providers/openai/plugin/.codex-plugin/plugin.json` (see [Version discipline](#openai-plugin-directory-package-version-decoupled)).
+2. Run `npm run build:openai-plugin`. It writes `dist/openai-plugin/shippo-openai-plugin.zip` (files at the archive root) and an unpacked copy in `dist/openai-plugin/package/`. `npm run check:openai-plugin` runs the same checks without writing anything, and `npm test` runs it too. The checks enforce OpenAI's listing limits and fail on an MCP config file, `mcpServers`, hooks, app references, `test_credentials`, `reviewer_instructions`, or anything credential-like.
+3. In OpenAI's plugin dashboard, open the existing Shippo plugin and upload the ZIP with **Create draft from ZIP** (OpenAI's docs call this step **Upload plugin to make changes**). Upload to the existing plugin, never as a new one: OpenAI applies updates, including added or removed skills, through the same plugin.
+4. The upload becomes a draft package version with its own automated checks and review. Resolve the findings under **Metadata & Skills**, then submit the draft for review. Publishing the approved version replaces the previous package version.
+5. A current tool scan of the MCP server is required before the final submission. In the plugin's **MCPs** view, select **Rescan** under **Issues** and wait for the scan to finish.
+
+The MCP connection and the reviewer test credentials are managed in the dashboard (the **MCPs** view, and **Review information** then **Review details**). They never go in this repo or in the ZIP.

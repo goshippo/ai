@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shippo Rate Shopping"
+  short_description: "Compare shipping rates across carriers"
+  default_prompt: "Compare carrier rates for this package with Shippo and recommend the cheapest and fastest options."
