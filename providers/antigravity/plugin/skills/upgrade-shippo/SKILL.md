@@ -26,7 +26,7 @@ What backward-compatibility means in practice:
 - Breaking changes are rare and announced via release notes.
 - Because the server picks the version, you don't pin anything client-side. Your job is to handle new fields gracefully (see webhook versioning below) rather than to manage versions.
 
-Shippo API changes are tracked in [the API changelog](https://docs.goshippo.com/changelog). As of 2026-06, no recent breaking changes affect the workflows covered by this skill set.
+Shippo API changes are tracked in the [API release notes](https://docs.goshippo.com/api-concepts/api-change-log), listed by date under each API version. Read the entries added since your last integration change; this skill does not restate them.
 
 ## Webhook event versioning
 
@@ -34,7 +34,7 @@ Webhook events can include new fields without bumping the API version. To handle
 
 - Default to ignoring unknown fields in your webhook handler, never fail-closed on a field you don't recognize.
 - Subscribe only to the specific event types you need (`track_updated`, `transaction_created`, `transaction_updated`, etc.).
-- Verify webhook signatures using the `Shippo-Signature` header per [webhook docs](https://docs.goshippo.com/docs/tracking/webhooks).
+- Secure the endpoint per the [webhook security docs](https://docs.goshippo.com/tracking/webhook-security): an IP allowlist, a self-generated token in the webhook URL, HMAC, or a combination. HMAC is not on by default: request it from your Shippo account manager or Shippo sales (setup can take up to 10 business days). Once it is enabled, verify the `Shippo-Auth-Signature` header (`t=<timestamp>,v1=<signature>`, a hex HMAC-SHA256 of `<timestamp>.<raw body>` with the secret Shippo gives you).
 
 ## Troubleshooting the hosted MCP
 
@@ -56,5 +56,5 @@ Before making a change to a production integration:
 
 1. Don't pin anything client-side. The hosted server manages the API version, so there's nothing to pin.
 2. Verify webhook handlers ignore unknown fields.
-3. Review the [API changelog](https://docs.goshippo.com/changelog) for any breaking changes.
+3. Review the [API release notes](https://docs.goshippo.com/api-concepts/api-change-log) for any breaking changes.
 4. Re-list tools via `shippo_list_tools` after an update to catch renamed or added operations.

@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-`package.json:version` 1.5.5 -> 1.5.6. Ships the Claude plugin manifest and README changes below in the app-plugin release (`shippo-plugin.zip`).
+`package.json:version` 1.5.6 -> 1.5.7. Ships the Claude plugin manifest and README changes below in the app-plugin release (`shippo-plugin.zip`).
 
 ### Added
 - Claude plugin manifest (`providers/claude/plugin/.claude-plugin/plugin.json`): `displayName` plus the five fields Anthropic's plugin directory reads for a listing (`icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl`), and a 1024 px square icon at `providers/claude/plugin/assets/icon.png` rendered from the Shippo logo. `claude plugin validate` no longer reports a missing icon or privacy policy link.
@@ -17,6 +17,20 @@
 - Claude plugin README: the setup paragraph named an environment variable for an API key the plugin does not use. Anthropic's directory scan holds a version back for that ("May use a credential from the user's machine"), so the sentence now states that the plugin reads no credential and names no variable.
 - `server.json`: the local bridge package is listed at 3.0.4 (was 3.0.3, one release behind npm), `websiteUrl` points at the current docs page (`/guides/mcp-server`), and the listing version is 1.0.1 so the MCP Registry entry can be re-published. The live registry entry still dates from 2026-07-10 and carries no package entry until that re-publish happens.
 
+## 1.5.6
+
+`package.json:version` 1.5.5 -> 1.5.6 and ClawHub bundle 1.4.5 -> 1.4.6. Ships the corrections below to the Claude app-plugin release and the ClawHub digest.
+
+### Fixed
+- `upgrade-shippo`: the webhook line named a `Shippo-Signature` header and implied signing is always on. It now points at the webhook security docs (IP allowlist, URL token, HMAC, or a combination), says HMAC is requested from an account manager or Shippo sales, and names the `Shippo-Auth-Signature` header. The skill's README no longer sends readers to `tracking` for signature validation, which that skill does not cover.
+- `upgrade-shippo`: both links to `docs.goshippo.com/changelog` (HTTP 404) now go to the API release notes (`/api-concepts/api-change-log`), and the dated "As of 2026-06, no recent breaking changes" sentence is gone.
+- `shippo-best-practices`: three dead "Key documentation" links (address validation, customs, carrier accounts) replaced with the live pages; the two redirecting links use their current paths; link descriptions match what each page covers; a Webhook Security link is added; the "Once Mintlify migration completes" note is replaced with the fact that `.md` URLs and `llms.txt` are live.
+- `shippo-best-practices`: the API version line told the reader to send the `Shippo-API-Version` header, while `upgrade-shippo` says the hosted MCP sets the version. The hosted operations take no version parameter, so the line now says you do not set it through the hosted MCP and that the header applies to direct REST calls.
+- `README.md`, the Claude and Antigravity plugin READMEs and `shipping-analysis` (skill and README): these no longer state that rate requests and address validation are never charged, or that only `CreateTransaction` costs money (`PurchaseBatch` buys labels too). They point at Shippo's API pricing page instead.
+- `README.md` and `CONTRIBUTING.md`: the Stripe precedent linked `github.com/stripe/agents` (HTTP 404); it now links `github.com/stripe/ai`. The MCP server docs links use the current path (`/guides/mcp-server`).
+- `README.md` and `skills/README.md`: the shared reference count is 10, not 11.
+- This changelog had no entries for 1.5.3 and 1.5.4, and the 1.5.5 entries sat under "Unreleased" after that release was cut. The 1.5.5 entries now have their own heading and the two missing releases are added below.
+
 ## 1.5.5
 
 `package.json:version` 1.5.4 -> 1.5.5 and ClawHub bundle 1.4.4 -> 1.4.5.
@@ -28,6 +42,24 @@
 
 ### Changed
 - Sign-in and re-authorize guidance in the shared skills is now client-neutral: `shippo-best-practices`, `upgrade-shippo`, and `shippo/references/error-reference.md` no longer name Claude Code, so the text reads correctly in every channel, including the new Antigravity plugin. `package.json:version` 1.5.4 -> 1.5.5; ClawHub bundle 1.4.4 -> 1.4.5.
+
+## 1.5.4
+
+`package.json:version` 1.5.3 -> 1.5.4.
+
+### Added
+- `tools/modelcontextprotocol/`: `@shippo/shippo-mcp` v3, a local stdio bridge to the hosted server at `https://mcp.shippo.com`, published to npm separately from the plugin, with its test and publish workflows. `server.json` lists the npm package.
+
+### Changed
+- The Claude plugin description (`plugin.json` and the marketplace entry) uses the storefront blurb.
+
+## 1.5.3
+
+`package.json:version` 1.5.2 -> 1.5.3 and ClawHub bundle 1.4.3 -> 1.4.4.
+
+### Changed
+- `batch-shipping`: poll `GetBatch` until `VALID` or `INVALID`; new "Fixing an INVALID batch" section (find failures with `object_results=creation_failed`, then `RemoveShipmentsFromBatch` or `AddShipmentsToBatch`); documents how to get each shipment's label after purchase (`GetTransaction` on each `batch_shipments[].transaction`). `shippo/references/tool-reference.md` gains the matching `GetBatch` notes.
+- Skill-triggering eval: shows the activated skill when the model answers with no preamble text, and two flaky fixtures are reworded (repo tooling only).
 
 ## 1.5.2
 

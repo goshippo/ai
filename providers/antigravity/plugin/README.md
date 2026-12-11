@@ -42,7 +42,7 @@ Antigravity stores the token and reconnects automatically. You authorize once.
 
 ### 3. Account and charges
 
-Sign in with your Shippo account. Getting rates and validating addresses incur no charge; purchasing a label charges your account at Shippo's discounted carrier rates, and the skills ask you to confirm before any purchase. Manage your account at the [Shippo Dashboard](https://apps.goshippo.com/settings/api).
+Sign in with your Shippo account. Purchasing a label charges your account at Shippo's discounted carrier rates, and the skills ask you to confirm before any purchase. For what rate requests, tracking and address validation cost on your plan, see [Shippo API pricing](https://goshippo.com/pricing/api). Manage your account at the [Shippo Dashboard](https://apps.goshippo.com/settings/api).
 
 ## Usage
 

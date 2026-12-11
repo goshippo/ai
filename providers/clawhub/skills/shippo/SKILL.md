@@ -1,7 +1,7 @@
 ---
 name: shippo
 description: "A shipping and logistics skill for Shippo. Get multi-carrier rates (USPS, UPS, FedEx, DHL, 30+), buy domestic and international labels with customs, validate addresses, track packages with webhooks, and run bulk CSV batches, plus cost analysis, integration routing, and SDK-upgrade help. Runs through Shippo's hosted MCP with per-user OAuth (sign in once, nothing to copy or store). Uses Shippo's discounted carrier rates."
-version: 1.4.5
+version: 1.4.6
 license: MIT
 metadata:
   openclaw:
@@ -42,7 +42,7 @@ On first use, your client runs the Shippo OAuth sign-in (in OpenClaw, `openclaw 
 
 ## Best Practices
 
-Latest Shippo API version: **2018-02-08**. Send via the `Shippo-API-Version` header.
+Latest Shippo API version: **2018-02-08**. Through the hosted MCP you do not set it: its operations take no version parameter. For direct REST calls, send it in the `Shippo-API-Version` header; without the header the API uses your account's default version.
 
 ### Using the Shippo MCP
 
@@ -98,13 +98,14 @@ Label and batch purchases charge the authorized Shippo account for real money. B
 
 ### Key documentation
 
-- [API Concepts](https://docs.goshippo.com/docs/api_concepts/apiversioning): request shapes, versioning, auth
-- [Address Validation Guide](https://docs.goshippo.com/docs/addresses/address_validation): validation depth varies by country
-- [Customs Reference](https://docs.goshippo.com/docs/exporting/internationalshipments): incoterms, contents types, HS codes
-- [Carrier Accounts](https://docs.goshippo.com/docs/shipping/carrieraccounts): managed vs custom accounts
-- [Webhooks](https://docs.goshippo.com/docs/tracking/webhooks): event types, signature verification
+- [API Versions](https://docs.goshippo.com/api-concepts/api-versioning): how versioning works and how to set a version
+- [Address Validation Guide](https://docs.goshippo.com/addresses/address-validation): validation depth varies by country
+- [Customs Reference](https://docs.goshippo.com/international-shipping/international-shipping): customs declarations and items, incoterms, contents types
+- [Carrier Accounts](https://docs.goshippo.com/carriers/carrier-accounts): managed vs custom accounts
+- [Webhooks](https://docs.goshippo.com/tracking/webhooks): event types and payloads
+- [Webhook Security](https://docs.goshippo.com/tracking/webhook-security): IP allowlist, URL token, HMAC
 
-(Once Mintlify migration completes, `.md` URL suffixes will provide raw markdown access for AI agents.)
+Append `.md` to any docs URL for raw markdown (for example `https://docs.goshippo.com/tracking/webhooks.md`). The page index is at `https://docs.goshippo.com/llms.txt`.
 
 ---
 
@@ -557,7 +558,7 @@ Parse CSV -> `CreateCustomsDeclaration` (international rows) -> `CreateBatch` ->
 
 1. Confirm origin address, destination list (or use representative cities), and parcel details.
 2. Call `ListCarrierAccounts` to see configured carriers.
-3. Call `CreateShipment` per destination to collect rates. Creating shipments is free; only `CreateTransaction` costs money.
+3. Call `CreateShipment` per destination to collect rates. Creating a shipment does not buy a label; labels are bought with `CreateTransaction` (or `PurchaseBatch` for a batch). Check [Shippo API pricing](https://goshippo.com/pricing/api) for what rate requests cost on the user's plan, and keep the destination list deliberate.
 4. Write results to `analysis/` directory (markdown report + CSV). Columns: Route, Destination, Carrier, Service, Cost, Currency, EstimatedDays, Zone.
 
 ---
@@ -623,7 +624,7 @@ What backward-compatibility means in practice:
 - Breaking changes are rare and announced via release notes.
 - Because the server picks the version, you don't pin anything client-side. Your job is to handle new fields gracefully (see webhook versioning below) rather than to manage versions.
 
-Shippo API changes are tracked in [the API changelog](https://docs.goshippo.com/changelog). As of 2026-06, no recent breaking changes affect the workflows covered by this skill set.
+Shippo API changes are tracked in the [API release notes](https://docs.goshippo.com/api-concepts/api-change-log), listed by date under each API version. Read the entries added since your last integration change; this skill does not restate them.
 
 ### Webhook event versioning
 
@@ -631,7 +632,7 @@ Webhook events can include new fields without bumping the API version. To handle
 
 - Default to ignoring unknown fields in your webhook handler, never fail-closed on a field you don't recognize.
 - Subscribe only to the specific event types you need (`track_updated`, `transaction_created`, `transaction_updated`, etc.).
-- Verify webhook signatures using the `Shippo-Signature` header per [webhook docs](https://docs.goshippo.com/docs/tracking/webhooks).
+- Secure the endpoint per the [webhook security docs](https://docs.goshippo.com/tracking/webhook-security): an IP allowlist, a self-generated token in the webhook URL, HMAC, or a combination. HMAC is not on by default: request it from your Shippo account manager or Shippo sales (setup can take up to 10 business days). Once it is enabled, verify the `Shippo-Auth-Signature` header (`t=<timestamp>,v1=<signature>`, a hex HMAC-SHA256 of `<timestamp>.<raw body>` with the secret Shippo gives you).
 
 ### Troubleshooting the hosted MCP
 
@@ -653,7 +654,7 @@ Before making a change to a production integration:
 
 1. Don't pin anything client-side. The hosted server manages the API version, so there's nothing to pin.
 2. Verify webhook handlers ignore unknown fields.
-3. Review the [API changelog](https://docs.goshippo.com/changelog) for any breaking changes.
+3. Review the [API release notes](https://docs.goshippo.com/api-concepts/api-change-log) for any breaking changes.
 4. Re-list tools via `shippo_list_tools` after an update to catch renamed or added operations.
 
 ---

@@ -137,9 +137,9 @@ Pass thresholds: ≥80% overall pass rate AND ≤20% false-positive rate.
 
 ## Division of labor: skills vs MCP tool descriptions
 
-Workflow content lives **here** (skills). Per-tool semantics are maintained by Shippo and surfaced through the [MCP server docs](https://docs.goshippo.com/docs/Guides_general/MCPServer). The two surfaces are intentionally disjoint, raw MCP users (Cursor, Claude Desktop with no plugin) get terse but accurate per-tool truth; skill-installed users (ClawHub + Claude Code plugin) get the workflow narrative on skill activation.
+Workflow content lives **here** (skills). Per-tool semantics are maintained by Shippo and surfaced through the [MCP server docs](https://docs.goshippo.com/guides/mcp-server). The two surfaces are intentionally disjoint, raw MCP users (Cursor, Claude Desktop with no plugin) get terse but accurate per-tool truth; skill-installed users (ClawHub + Claude Code plugin) get the workflow narrative on skill activation.
 
-Precedent: Stripe ships the same split. Tool descriptions on `mcp.stripe.com` are single verb phrases ("Create payment link"); workflow narrative lives in [`stripe/agents`](https://github.com/stripe/agents) skills.
+Precedent: Stripe ships the same split. Tool descriptions on `mcp.stripe.com` are single verb phrases ("Create payment link"); workflow narrative lives in [`stripe/ai`](https://github.com/stripe/ai) skills.
 
 ### What lives in MCP tool descriptions
 
