@@ -49,7 +49,7 @@ On first use, run `/mcp` in Claude Code, select the `shippo-mcp` server, and com
 
 ### 3. Account and charges
 
-Authorize with your Shippo account via OAuth. Purchasing a label charges your account at Shippo's discounted carrier rates. API calls that are not tied to a label, such as rate requests, tracking and address validation, can be billed separately depending on your plan; see [Shippo pricing](https://goshippo.com/pricing). Manage your account at the [Shippo Dashboard](https://apps.goshippo.com/settings/api).
+Authorize with your Shippo account via OAuth. Purchasing a label charges your account at Shippo's discounted carrier rates. For what rate requests, tracking and address validation cost on your plan, see [Shippo API pricing](https://goshippo.com/pricing/api). Manage your account at the [Shippo Dashboard](https://apps.goshippo.com/settings/api).
 
 ## Issues / contributions
 

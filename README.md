@@ -152,7 +152,7 @@ To build the ZIP locally: `npm run build:app-plugin` (output in `dist/app-plugin
 
 ### Shippo account
 
-You'll need a [Shippo account][api-keys]. Purchasing a label uses Shippo's discounted carrier rates and charges your account. API calls that are not tied to a label, such as rate requests, tracking and address validation, can be billed separately depending on your plan; see [Shippo pricing](https://goshippo.com/pricing). The Claude Code, Codex, and Antigravity plugins authorize per-user via OAuth on first use, so there's no API key to copy.
+You'll need a [Shippo account][api-keys]. Purchasing a label uses Shippo's discounted carrier rates and charges your account. For what rate requests, tracking and address validation cost on your plan, see [Shippo API pricing](https://goshippo.com/pricing/api). The Claude Code, Codex, and Antigravity plugins authorize per-user via OAuth on first use, so there's no API key to copy.
 
 ## How it works
 

@@ -34,7 +34,7 @@ Webhook events can include new fields without bumping the API version. To handle
 
 - Default to ignoring unknown fields in your webhook handler, never fail-closed on a field you don't recognize.
 - Subscribe only to the specific event types you need (`track_updated`, `transaction_created`, `transaction_updated`, etc.).
-- Secure the endpoint per the [webhook security docs](https://docs.goshippo.com/tracking/webhook-security): an IP allowlist, a self-generated token in the webhook URL, or HMAC. HMAC signing is not on by default; it is set up through your Shippo account manager. Once it is enabled, verify the `Shippo-Auth-Signature` header (`t=<timestamp>,v1=<signature>`, an HMAC-SHA256 of `<timestamp>.<raw body>`).
+- Secure the endpoint per the [webhook security docs](https://docs.goshippo.com/tracking/webhook-security): an IP allowlist, a self-generated token in the webhook URL, HMAC, or a combination. HMAC is not on by default: request it from your Shippo account manager or Shippo sales (setup can take up to 10 business days). Once it is enabled, verify the `Shippo-Auth-Signature` header (`t=<timestamp>,v1=<signature>`, a hex HMAC-SHA256 of `<timestamp>.<raw body>` with the secret Shippo gives you).
 
 ## Troubleshooting the hosted MCP
 

@@ -38,7 +38,7 @@ Further down, this pack refers to four Shippo tools: `shippo_list_tools`, `shipp
 
 ## Best Practices
 
-Latest Shippo API version: **2018-02-08**. The hosted MCP sets it server-side, and its operations take no version parameter. For direct REST calls, send it in the `Shippo-API-Version` header.
+Latest Shippo API version: **2018-02-08**. Through the hosted MCP you do not set it: its operations take no version parameter. For direct REST calls, send it in the `Shippo-API-Version` header; without the header the API uses your account's default version.
 
 ### Using the Shippo MCP (only if you have added the connector)
 
@@ -96,9 +96,9 @@ Label and batch purchases charge the authorized Shippo account for real money. B
 
 ### Key documentation
 
-- [API Concepts](https://docs.goshippo.com/api-concepts/api-versioning): request shapes, versioning, auth
+- [API Versions](https://docs.goshippo.com/api-concepts/api-versioning): how versioning works and how to set a version
 - [Address Validation Guide](https://docs.goshippo.com/addresses/address-validation): validation depth varies by country
-- [Customs Reference](https://docs.goshippo.com/international-shipping/international-shipping): incoterms, contents types, HS codes
+- [Customs Reference](https://docs.goshippo.com/international-shipping/international-shipping): customs declarations and items, incoterms, contents types
 - [Carrier Accounts](https://docs.goshippo.com/carriers/carrier-accounts): managed vs custom accounts
 - [Webhooks](https://docs.goshippo.com/tracking/webhooks): event types and payloads
 - [Webhook Security](https://docs.goshippo.com/tracking/webhook-security): IP allowlist, URL token, HMAC
@@ -556,7 +556,7 @@ Parse CSV -> `CreateCustomsDeclaration` (international rows) -> `CreateBatch` ->
 
 1. Confirm origin address, destination list (or use representative cities), and parcel details.
 2. Call `ListCarrierAccounts` to see configured carriers.
-3. Call `CreateShipment` per destination to collect rates. A shipment does not buy postage; only `CreateTransaction` purchases a label. Rate requests can still be billed as API usage depending on the plan (see https://goshippo.com/pricing), so keep the destination list deliberate.
+3. Call `CreateShipment` per destination to collect rates. Creating a shipment does not buy a label; labels are bought with `CreateTransaction` (or `PurchaseBatch` for a batch). Check [Shippo API pricing](https://goshippo.com/pricing/api) for what rate requests cost on the user's plan, and keep the destination list deliberate.
 4. Write results to `analysis/` directory (markdown report + CSV). Columns: Route, Destination, Carrier, Service, Cost, Currency, EstimatedDays, Zone.
 
 ---
@@ -630,7 +630,7 @@ Webhook events can include new fields without bumping the API version. To handle
 
 - Default to ignoring unknown fields in your webhook handler, never fail-closed on a field you don't recognize.
 - Subscribe only to the specific event types you need (`track_updated`, `transaction_created`, `transaction_updated`, etc.).
-- Secure the endpoint per the [webhook security docs](https://docs.goshippo.com/tracking/webhook-security): an IP allowlist, a self-generated token in the webhook URL, or HMAC. HMAC signing is not on by default; it is set up through your Shippo account manager. Once it is enabled, verify the `Shippo-Auth-Signature` header (`t=<timestamp>,v1=<signature>`, an HMAC-SHA256 of `<timestamp>.<raw body>`).
+- Secure the endpoint per the [webhook security docs](https://docs.goshippo.com/tracking/webhook-security): an IP allowlist, a self-generated token in the webhook URL, HMAC, or a combination. HMAC is not on by default: request it from your Shippo account manager or Shippo sales (setup can take up to 10 business days). Once it is enabled, verify the `Shippo-Auth-Signature` header (`t=<timestamp>,v1=<signature>`, a hex HMAC-SHA256 of `<timestamp>.<raw body>` with the secret Shippo gives you).
 
 ### Troubleshooting the hosted MCP
 
