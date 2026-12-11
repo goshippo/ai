@@ -24,7 +24,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 
 ### Canada
 
-- **EEL/PFC:** Use `NOEEI_30_36` for most exports to Canada; items that need EEI at any value (such as licensed items) and goods moving through Canada to another country need an AES filing instead. The per-code $2,500 exemption and `NOEEI_30_37_a` apply to non-Canada destinations only. See customs-guide.md.
+- **EEL/PFC:** Use `NOEEI_30_36` by default. Goods sent to Canada only to be stored or moved on to another country, and goods that need an export license, need an AES filing instead (see customs-guide.md).
 - **B13A filing:** For exports from Canada to destinations other than the US, a Canada export declaration (B13A, filed through CERS) is required for commercial goods valued at CAD 2,000 or more and for restricted goods of any value. Goods exported for consumption in the US do not need one (restricted goods still need their permit or licence, and goods that move through the US in bond to a third country do need a declaration). Set `b13a_filing_option` (`FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, or `NOT_REQUIRED`) and the matching `b13a_number` on the customs declaration.
 - **De minimis:** CAD $20 for taxes, CAD $150 for duties on commercial goods. Shipments above these thresholds incur duties/taxes.
 - **Prohibited items:** Cannabis (even if legal in origin country), certain weapons, obscene material.
@@ -110,7 +110,7 @@ When a user mentions any of these categories, advise them to verify destination 
 1. **Always validate both addresses** before creating an international shipment.
 2. **Include HS codes** on all customs items. This reduces clearance delays.
 3. **Use DDP for better customer experience** when supported by the carrier and when the seller has tax registration.
-4. **Set EEL/PFC** on customs declarations for US-origin shipments: `NOEEI_30_36` for Canada and `NOEEI_30_37_a` for other destinations when no single Schedule B code is valued over $2,500; otherwise, or if the user is unsure, the user files EEI in AES and you set `AES_ITN` with the ITN in `aes_itn` (see customs-guide.md).
+4. **Set EEL/PFC** on customs declarations for US-origin shipments: `NOEEI_30_36` for Canada and `NOEEI_30_37_a` for other destinations by default. Raise an AES filing only in the cases listed under EEL/PFC for US Exports in customs-guide.md.
 5. **Declare accurate values.** Under-declaration risks fines and seizure.
 6. **Include sender and recipient phone.** International shipments need a phone number on both addresses; USPS also requires a sender email.
 7. **Check DHL Express for non-North-America routes.** DHL typically has the best coverage and speed for international shipments.

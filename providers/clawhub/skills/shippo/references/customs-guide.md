@@ -215,11 +215,19 @@ Most carriers require tariff_number for customs clearance. If omitted, the shipm
 Under-declaring item values is illegal and can result in fines or seizure. Ensure `value_amount` reflects the actual market value of the goods.
 
 ### EEL/PFC for US Exports
-Most US exports use an exemption code: `NOEEI_30_36` for Canada, and `NOEEI_30_37_a` for other destinations when no single Schedule B code in the shipment is valued over $2,500. The $2,500 test is per code, not per shipment: add up the items that share a code. Schedule B codes have 10 digits; if you only have shorter codes, group the items by the code you have, and if a group is over $2,500, ask the user for the full code or treat the shipment as needing EEI.
+Use `NOEEI_30_36` (Canada) or `NOEEI_30_37_a` (other destinations) by default, without asking the user about export filing. Raise it only when one of these applies:
 
-Some exports need EEI at any value, including items that need an export license and anything shipped to Cuba, Iran, North Korea or Syria. The full list (15 CFR 30.2(a)(1)(iv) and 758.1(b)) is longer and changes, and whether a shipment needs EEI is the exporter's call, so if the user is unsure, treat it as needing EEI.
+- A single Schedule B code is valued over $2,500. The test is per code, not per shipment: add up the items that share a code. Schedule B codes have 10 digits; if you only have shorter codes, group the items by the code you have, and if a group is over $2,500, ask the user for the full code or treat the shipment as needing EEI.
+- The destination is Cuba, Iran, North Korea or Syria.
+- The user says the goods need an export license, or the shipment goes to Canada only to be stored there or moved on to another country.
 
-When EEI is needed, the user files it in AES before shipping: ask for the ITN, set `eel_pfc` to `AES_ITN`, and put the ITN in the `aes_itn` field.
+Then explain that EEI must be filed in AES before shipping, ask the user for the ITN, set `eel_pfc` to `AES_ITN`, and put the ITN in `aes_itn`. Whether a shipment needs EEI is the exporter's responsibility, not Shippo's; the cases above are the common ones, not the full list.
+
+Sources (Foreign Trade Regulations and the EAR, official text on eCFR):
+- [15 CFR 30.37](https://www.ecfr.gov/current/title-15/part-30/section-30.37): the low-value exemption, per Schedule B or HTS code (`NOEEI_30_37_a`)
+- [15 CFR 30.36](https://www.ecfr.gov/current/title-15/part-30/section-30.36): the Canada exemption and its exceptions (`NOEEI_30_36`)
+- [15 CFR 30.2](https://www.ecfr.gov/current/title-15/part-30/section-30.2): exports that need EEI at any value (paragraph (a)(1)(iv))
+- [15 CFR 758.1](https://www.ecfr.gov/current/title-15/part-758/section-758.1): when the EAR requires EEI, including Country Groups E:1 and E:2
 
 ### Restricted and Prohibited Items
 The Shippo API does not enforce import/export restrictions. The user is responsible for ensuring their goods are legal to ship to the destination country. If the user mentions shipping batteries, liquids, food, plants, or weapons, advise them to check destination country import regulations.

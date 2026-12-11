@@ -1544,11 +1544,19 @@ Most carriers require tariff_number for customs clearance. If omitted, the shipm
 Under-declaring item values is illegal and can result in fines or seizure. Ensure `value_amount` reflects the actual market value of the goods.
 
 #### EEL/PFC for US Exports
-Most US exports use an exemption code: `NOEEI_30_36` for Canada, and `NOEEI_30_37_a` for other destinations when no single Schedule B code in the shipment is valued over $2,500. The $2,500 test is per code, not per shipment: add up the items that share a code. Schedule B codes have 10 digits; if you only have shorter codes, group the items by the code you have, and if a group is over $2,500, ask the user for the full code or treat the shipment as needing EEI.
+Use `NOEEI_30_36` (Canada) or `NOEEI_30_37_a` (other destinations) by default, without asking the user about export filing. Raise it only when one of these applies:
 
-Some exports need EEI at any value, including items that need an export license and anything shipped to Cuba, Iran, North Korea or Syria. The full list (15 CFR 30.2(a)(1)(iv) and 758.1(b)) is longer and changes, and whether a shipment needs EEI is the exporter's call, so if the user is unsure, treat it as needing EEI.
+- A single Schedule B code is valued over $2,500. The test is per code, not per shipment: add up the items that share a code. Schedule B codes have 10 digits; if you only have shorter codes, group the items by the code you have, and if a group is over $2,500, ask the user for the full code or treat the shipment as needing EEI.
+- The destination is Cuba, Iran, North Korea or Syria.
+- The user says the goods need an export license, or the shipment goes to Canada only to be stored there or moved on to another country.
 
-When EEI is needed, the user files it in AES before shipping: ask for the ITN, set `eel_pfc` to `AES_ITN`, and put the ITN in the `aes_itn` field.
+Then explain that EEI must be filed in AES before shipping, ask the user for the ITN, set `eel_pfc` to `AES_ITN`, and put the ITN in `aes_itn`. Whether a shipment needs EEI is the exporter's responsibility, not Shippo's; the cases above are the common ones, not the full list.
+
+Sources (Foreign Trade Regulations and the EAR, official text on eCFR):
+- [15 CFR 30.37](https://www.ecfr.gov/current/title-15/part-30/section-30.37): the low-value exemption, per Schedule B or HTS code (`NOEEI_30_37_a`)
+- [15 CFR 30.36](https://www.ecfr.gov/current/title-15/part-30/section-30.36): the Canada exemption and its exceptions (`NOEEI_30_36`)
+- [15 CFR 30.2](https://www.ecfr.gov/current/title-15/part-30/section-30.2): exports that need EEI at any value (paragraph (a)(1)(iv))
+- [15 CFR 758.1](https://www.ecfr.gov/current/title-15/part-758/section-758.1): when the EAR requires EEI, including Country Groups E:1 and E:2
 
 #### Restricted and Prohibited Items
 The Shippo API does not enforce import/export restrictions. The user is responsible for ensuring their goods are legal to ship to the destination country. If the user mentions shipping batteries, liquids, food, plants, or weapons, advise them to check destination country import regulations.
@@ -1603,7 +1611,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 
 #### Canada
 
-- **EEL/PFC:** Use `NOEEI_30_36` for most exports to Canada; items that need EEI at any value (such as licensed items) and goods moving through Canada to another country need an AES filing instead. The per-code $2,500 exemption and `NOEEI_30_37_a` apply to non-Canada destinations only. See customs-guide.md.
+- **EEL/PFC:** Use `NOEEI_30_36` by default. Goods sent to Canada only to be stored or moved on to another country, and goods that need an export license, need an AES filing instead (see customs-guide.md).
 - **B13A filing:** For exports from Canada to destinations other than the US, a Canada export declaration (B13A, filed through CERS) is required for commercial goods valued at CAD 2,000 or more and for restricted goods of any value. Goods exported for consumption in the US do not need one (restricted goods still need their permit or licence, and goods that move through the US in bond to a third country do need a declaration). Set `b13a_filing_option` (`FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, or `NOT_REQUIRED`) and the matching `b13a_number` on the customs declaration.
 - **De minimis:** CAD $20 for taxes, CAD $150 for duties on commercial goods. Shipments above these thresholds incur duties/taxes.
 - **Prohibited items:** Cannabis (even if legal in origin country), certain weapons, obscene material.
@@ -1689,7 +1697,7 @@ When a user mentions any of these categories, advise them to verify destination 
 1. **Always validate both addresses** before creating an international shipment.
 2. **Include HS codes** on all customs items. This reduces clearance delays.
 3. **Use DDP for better customer experience** when supported by the carrier and when the seller has tax registration.
-4. **Set EEL/PFC** on customs declarations for US-origin shipments: `NOEEI_30_36` for Canada and `NOEEI_30_37_a` for other destinations when no single Schedule B code is valued over $2,500; otherwise, or if the user is unsure, the user files EEI in AES and you set `AES_ITN` with the ITN in `aes_itn` (see customs-guide.md).
+4. **Set EEL/PFC** on customs declarations for US-origin shipments: `NOEEI_30_36` for Canada and `NOEEI_30_37_a` for other destinations by default. Raise an AES filing only in the cases listed under EEL/PFC for US Exports in customs-guide.md.
 5. **Declare accurate values.** Under-declaration risks fines and seizure.
 6. **Include sender and recipient phone.** International shipments need a phone number on both addresses; USPS also requires a sender email.
 7. **Check DHL Express for non-North-America routes.** DHL typically has the best coverage and speed for international shipments.
