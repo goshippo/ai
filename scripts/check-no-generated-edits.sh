@@ -34,6 +34,7 @@ ALLOWED_PATTERNS=(
   '^providers/README\.md$'
   '^providers/claude/plugin/README\.md$'
   '^providers/claude/plugin/LICENSE$'
+  '^providers/claude/plugin/assets/icon\.png$'
   '^providers/codex/plugin/README\.md$'
   '^providers/codex/plugin/LICENSE$'
   '^providers/codex/plugin/\.mcp\.json$'

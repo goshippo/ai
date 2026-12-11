@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+`package.json:version` 1.5.5 -> 1.5.6. Ships the Claude plugin manifest and README changes below in the app-plugin release (`shippo-plugin.zip`).
+
+### Added
+- Claude plugin manifest (`providers/claude/plugin/.claude-plugin/plugin.json`): `displayName` plus the five fields Anthropic's plugin directory reads for a listing (`icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl`), and a 1024 px square icon at `providers/claude/plugin/assets/icon.png` rendered from the Shippo logo. `claude plugin validate` no longer reports a missing icon or privacy policy link.
+- `scripts/check-server-json.js` (in `npm test`), with a `node:test` suite (`tests/server-json.test.js`): fails when the bridge version in `server.json` differs from `tools/modelcontextprotocol/package.json`, or when the listed remotes and the URL in the Claude plugin's `.mcp.json` are not the same set. The Validate workflow also checks `server.json` against the MCP Registry's published JSON-Schema.
+
+### Changed
+- Install instructions in `README.md` and the Claude plugin README now lead with the command Anthropic's plugin directory listing shows (`claude plugin install shippo@claude-plugins-official`) and link that listing. `README.md` keeps the repo marketplace (`shippo@shippo`) as the way to get releases from `main` early, with the update commands. The plugin README no longer points at the community marketplace, whose repository Anthropic has marked deprecated.
+- `CONTRIBUTING.md`: the Anthropic section now covers the directory and its developer portal (the old submission forms are no longer supported), the official marketplace (being phased out for third-party plugins) and the deprecated community marketplace, and describes the directory listing fields; the MCP Registry section covers the `packages` entry and the new check.
+- Validate workflow: `claude plugin validate` now runs with `--strict` on Claude Code 2.1.341 (was 2.1.163 without `--strict`), and the step fails if the CLI's plugin directory checks report anything. The older CLI warns on the directory listing fields and does not check the plugin's MCP server entries.
+
+### Fixed
+- `server.json`: the local bridge package is listed at 3.0.4 (was 3.0.3, one release behind npm), `websiteUrl` points at the current docs page (`/guides/mcp-server`), and the listing version is 1.0.1 so the MCP Registry entry can be re-published. The live registry entry still dates from 2026-07-10 and carries no package entry until that re-publish happens.
+
+## 1.5.5
+
+`package.json:version` 1.5.4 -> 1.5.5 and ClawHub bundle 1.4.4 -> 1.4.5.
+
 ### Added
 - Google Antigravity plugin channel (`providers/antigravity/plugin/`), ready for the Antigravity Marketplace partner catalog: `plugin.json` manifest (name, displayName, description, version, logo, three suggested prompts, author), `mcp_config.json` pointing at the hosted Shippo MCP (`https://mcp.shippo.com`, Streamable HTTP, per-user OAuth, no API key or headers), a bundled square logo (`assets/logo.svg`, Shippo's official mark with transparent padding), a Marketplace README, and the 9 skills mirrored from canonical by `scripts/sync.js`. `scripts/inject-version.js` keeps its `version` equal to `package.json:version`.
 - `scripts/check-antigravity-plugin.js` (in `npm test`) checks the plugin against Antigravity's documented Marketplace rules, with a `node:test` suite (`tests/antigravity-plugin.test.js`) proving each rule rejects a plugin that breaks it. The Validate workflow also checks `plugin.json` against Google's published JSON-Schema, runs the skills-ref validator on the new mirror, and extends the version match to five fields.

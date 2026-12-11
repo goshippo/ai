@@ -99,7 +99,9 @@ Bump it manually when the ClawHub-published content changes (whether the change 
 
 ### MCP Registry server.json version (decoupled)
 
-The root `server.json` `version` is the **registry listing's** version on the official MCP Registry (registry.modelcontextprotocol.io), independent of `package.json:version` (same decoupling as the ClawHub bundle). Bump it only when the listing content itself changes (server name, description, icon, websiteUrl, remotes), then re-publish with `mcp-publisher publish`. Skill and plugin releases do not require a registry republish, and bumping `package.json:version` must not touch `server.json`.
+The root `server.json` `version` is the **registry listing's** version on the official MCP Registry (registry.modelcontextprotocol.io), independent of `package.json:version` (same decoupling as the ClawHub bundle). Bump it only when the listing content itself changes (server name, description, icon, websiteUrl, remotes, or the `packages` entry for the local bridge), then re-publish with `mcp-publisher publish`. The registry rejects a re-publish under a version it already has, so every listing change needs a bump. Skill and plugin releases do not require a registry republish, and bumping `package.json:version` must not touch `server.json`.
+
+The `packages` entry must name the bridge version that is on npm. `scripts/check-server-json.js` (part of `npm test`) fails when that version differs from `tools/modelcontextprotocol/package.json:version`, or when the listed remotes and the URL in the Claude plugin's `.mcp.json` are not the same set. The Validate workflow also checks `server.json` against the registry's published JSON-Schema. So a bridge release also means: set the `packages` version in `server.json`, bump the listing `version`, and re-publish once the npm release is live.
 
 ## Adding a new skill
 
@@ -201,14 +203,17 @@ npm run check:app-plugin    # validate the plugin source only
 
 No manual tagging or asset upload is needed.
 
-## Submitting to the Anthropic plugin directory
+## Anthropic's plugin directory and marketplaces
 
-There are two Anthropic marketplaces, and only one accepts submissions:
+Anthropic lists plugins in three places. They are not the same thing, and two of them are being wound down for third-party plugins:
 
-- **Community directory** (`claude-plugins-community`) is open to third parties. Submit via the form at [clau.de/plugin-directory-submission](https://clau.de/plugin-directory-submission) (also reachable from `claude.ai/settings/plugins/submit`). Submissions go through an automated security and safety review; do NOT open a PR against `anthropics/claude-plugins-community` (those are auto-closed). Approved plugins are pinned to a commit SHA and the public catalog syncs nightly, so listing lags approval by about a day.
-- **Official marketplace** (`anthropics/claude-plugins-official`) is curated by Anthropic at its discretion. There is no application process and the submission form does not add plugins there, so we do not target it.
+- **Anthropic's directory** (the catalog at claude.ai/plugins; our public listing is [claude.com/marketplace/plugins/shippo](https://claude.com/marketplace/plugins/shippo)) is where third-party plugins are now submitted and served from. Listings are submitted and maintained in the developer portal at [claude.ai/directory/manage](https://claude.ai/directory/manage); see [Publish to the directory](https://claude.com/docs/directory/publish). The earlier submission forms are no longer supported. After the first submission, the directory picks up each commit merged to the tracked branch, scans it, and serves it once it is published. A plugin added from the directory on claude.ai loads in Claude Code as `shippo@synced`.
+- **Official marketplace** (`anthropics/claude-plugins-official`, marketplace name `claude-plugins-official`). Its `shippo` entry points at `providers/claude/plugin` in this repo and pins a commit SHA, so its users get a change only after Anthropic moves the pin. It takes no submissions, and its README (December 2026) says the catalog "is being phased out for third-party plugins". The READMEs lead with this install command because Anthropic's Shippo listing shows it; if the entry is dropped, change the READMEs to the command the listing shows then.
+- **Community marketplace** (`anthropics/claude-plugins-community`, marketplace name `claude-community`) still lists the plugin, but its README (December 2026) says the repository is deprecated and "will be archived and then deleted". Do not point users at it.
 
-Before submitting: run `claude plugin validate ./providers/claude/plugin` (CI runs this in the validate workflow; add `--strict` with a current Claude Code CLI to also catch unrecognized-field warnings, which the older pinned CI version does not support), make sure the plugin is pushed public at the commit you intend to submit, and bump `package.json:version` for the release (users only get updates when the version bumps). Once OAuth is the chosen auth, that ships as a follow-up version that the catalog picks up on the next SHA bump.
+Anthropic's directory reads five listing fields from `providers/claude/plugin/.claude-plugin/plugin.json`: `icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, and `termsOfServiceUrl`. Claude Code ignores those five at load time. The icon (`providers/claude/plugin/assets/icon.png`) must be a square PNG or JPEG, 512 to 2048 px on each side and under 2 MB. The validator warns that the file may become the listing icon only once, the first time the plugin is saved or submitted in the developer portal; adding or changing it later does not change the icon.
+
+Before submitting: run `claude plugin validate --strict ./providers/claude/plugin` (CI runs the same command in the validate workflow, and also requires its plugin directory checks to report nothing), make sure the plugin is pushed public at the commit you intend to submit, and bump `package.json:version` for the release (users only get updates when the version bumps).
 
 ## Submitting to the Antigravity Marketplace
 
