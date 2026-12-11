@@ -3,9 +3,10 @@ name: upgrade-shippo
 description: >-
   Guide for Shippo API version changes, webhook payload versioning, and how the
   hosted MCP server handles updates. Use when reasoning about backward
-  compatibility, handling new fields in webhook payloads or API responses,
-  troubleshooting OAuth/version-mismatch errors against the hosted MCP, or
-  auditing an existing Shippo integration before a change.
+  compatibility or which Shippo API version applies, handling new fields in
+  webhook payloads or API responses, troubleshooting OAuth, 403 ownership, or
+  missing-tool errors against the hosted MCP, or auditing an existing Shippo
+  integration before a change.
 ---
 <!--
   ⚠️  DO NOT EDIT. Auto-generated from skills/upgrade-shippo/SKILL.md by scripts/sync.js
@@ -38,9 +39,13 @@ Webhook events can include new fields without bumping the API version. To handle
 
 ## Troubleshooting the hosted MCP
 
-### `401` or `403` errors
+### `401` errors
 
 The OAuth session has expired or is not authorized. Re-authorize the Shippo OAuth session from your client's MCP server settings (many agent CLIs open them with `/mcp`), then sign in again.
+
+### `403` errors
+
+A 403 means the object belongs to another account or a platform sub-account, so it is not a session problem. Do not retry the identical call. Verify the ID with the matching `List*` operation and confirm you are signed in to the owning account.
 
 ### Tools changed or missing after a server update
 

@@ -6,8 +6,9 @@ Country-specific requirements, duty/tax considerations, and international shippi
 
 ## General Requirements for All International Shipments
 
-1. **Customs declaration required.** Attach via `customs_declaration` field on the shipment. See customs-guide.md for full details.
-2. **Sender email and phone required.** All major carriers require these on `address_from` for customs processing.
+1. **Customs declaration required.** Pass it as an inline object, with its items inline, in the shipment's `customs_declaration` field. See customs-guide.md for full details.
+   Shippo does not check export or import compliance: the shipper certifies the declaration (`certify_signer`), the importer handles import rules and duties, and the carrier can refuse a shipment. For customs or trade questions, point the user to a trade attorney or a customs broker (see Who is responsible in customs-guide.md).
+2. **Sender and recipient phone required.** International shipments need a phone number on both `address_from` and `address_to`; USPS also requires a sender `email`.
 3. **HS/tariff codes strongly recommended.** USPS requires them (6+ digits) as of September 2025. FedEx and DHL strongly recommend them.
 4. **Commercial invoice auto-generated.** Shippo generates 3 copies automatically. The URL is in the transaction response.
 5. **Declared values must be accurate.** Under-declaration is illegal and may result in fines, seizure, or shipment refusal.
@@ -18,15 +19,15 @@ Country-specific requirements, duty/tax considerations, and international shippi
 
 ### Canada
 
-- **EEL/PFC:** Use `NOEEI_30_36` regardless of shipment value. The $2,500 threshold and `NOEEI_30_37_a` apply to non-Canada destinations only.
-- **B13A filing:** Required for exports from Canada exceeding CAD $2,000. Set `b13a_filing_option` to `FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, or `NOT_REQUIRED` on the customs declaration.
+- **EEL/PFC:** Use `NOEEI_30_36` by default. Goods sent to Canada only to be stored or moved on to another country, and goods that need an export license, need an AES filing instead (see customs-guide.md).
+- **B13A filing:** For exports from Canada to destinations other than the US, a Canada export declaration (B13A, filed through CERS) is required for commercial goods valued at CAD 2,000 or more and for restricted goods of any value. Goods exported for consumption in the US do not need one (restricted goods still need their permit or licence, and goods that move through the US in bond to a third country do need a declaration). Set `b13a_filing_option` (`FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, or `NOT_REQUIRED`) and the matching `b13a_number` on the customs declaration.
 - **De minimis:** CAD $20 for taxes, CAD $150 for duties on commercial goods. Shipments above these thresholds incur duties/taxes.
 - **Prohibited items:** Cannabis (even if legal in origin country), certain weapons, obscene material.
 - **State field:** Use 2-letter province codes (e.g., `ON`, `BC`, `QC`).
 
 ### European Union (EU)
 
-- **VAT / IOSS:** As of July 2021, all goods imported into the EU are subject to VAT. For shipments valued under EUR 150, sellers can register for IOSS (Import One-Stop Shop) to pre-collect VAT at checkout. Include the IOSS number in the `exporter_reference` field on the customs declaration.
+- **VAT / IOSS:** As of July 2021, all goods imported into the EU are subject to VAT. For shipments valued under EUR 150, sellers can register for IOSS (Import One-Stop Shop) to pre-collect VAT at checkout. Pass the IOSS number in `exporter_identification.tax_id` on the customs declaration, with `type` set to `IOSS` and the number in `number`.
 - **Without IOSS:** The carrier collects VAT from the recipient on delivery, which causes delivery delays and poor customer experience. DDP with IOSS is strongly preferred for B2C e-commerce.
 - **De minimis:** EUR 150 for customs duties (below this, only VAT applies). No duty-free threshold for VAT (applies from EUR 0).
 - **Country codes for EU members:** AT, BE, BG, HR, CY, CZ, DK, EE, FI, FR, DE, GR, HU, IE, IT, LV, LT, LU, MT, NL, PL, PT, RO, SK, SI, ES, SE.
@@ -35,7 +36,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 
 - **Separate customs territory** from the EU since January 2021. Shipments from the EU to the UK (and vice versa) require full customs declarations.
 - **VAT:** 20% standard rate. For shipments valued under GBP 135, the seller must register for UK VAT and collect it at the point of sale. For shipments over GBP 135, VAT is collected at import.
-- **De minimis:** GBP 135 for simplified VAT treatment. No duty-free threshold -- customs duties apply based on tariff classification.
+- **De minimis:** GBP 135. Non-excise goods worth GBP 135 or less are not charged Customs Duty in Great Britain; above GBP 135, duty depends on tariff classification.
 - **EORI number:** UK importers need an EORI number. Include in `importer_reference` if the recipient provides one.
 
 ### Australia
@@ -68,7 +69,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 |---|---|---|
 | `DDU` | Recipient | Default for most B2C. Recipient pays on delivery. |
 | `DDP` | Sender | Sender prepays all duties/taxes. Better customer experience. Not supported by USPS. |
-| `DAP` | Recipient | Similar to DDU. Supported by DHL. |
+| `DAP` | Recipient | Similar to DDU. Available for DHL Express, FedEx, and DPD UK; if expecting DAP for other carriers, use `DDU`. |
 | `FCA` | Varies | Seller delivers to carrier. B2B / drop-ship scenarios. |
 
 ### When to Use DDP
@@ -104,7 +105,7 @@ When a user mentions any of these categories, advise them to verify destination 
 1. **Always validate both addresses** before creating an international shipment.
 2. **Include HS codes** on all customs items. This reduces clearance delays.
 3. **Use DDP for better customer experience** when supported by the carrier and when the seller has tax registration.
-4. **Set EEL/PFC** on customs declarations for US-origin shipments. Use `NOEEI_30_36` for Canada, `NOEEI_30_37_a` for other destinations under $2,500.
+4. **Set EEL/PFC** on customs declarations for US-origin shipments: `NOEEI_30_36` for Canada and `NOEEI_30_37_a` for other destinations by default. Raise an AES filing only in the cases listed under EEL/PFC for US Exports in customs-guide.md.
 5. **Declare accurate values.** Under-declaration risks fines and seizure.
-6. **Include sender email and phone.** All carriers require this for international shipments.
+6. **Include sender and recipient phone.** International shipments need a phone number on both addresses; USPS also requires a sender email.
 7. **Check DHL Express for non-North-America routes.** DHL typically has the best coverage and speed for international shipments.

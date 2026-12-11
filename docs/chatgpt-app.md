@@ -19,12 +19,17 @@ You authorize once with your Shippo account. There is no API key to copy or past
 
 ## Connect Shippo to ChatGPT
 
-1. Open **Settings** in ChatGPT and go to **Connectors** (labeled **Apps & Connectors** on some clients).
-2. Enable **Developer Mode** (under Advanced settings) to add a custom connector.
-3. Choose **Create**, give it a name (`Shippo`) and a short description, and paste the connector URL `https://mcp.shippo.com`.
-4. Create the connector. ChatGPT detects that the server requires sign-in and opens the Shippo authorization popup. Complete the Shippo sign-in to authorize.
+Shippo is listed in the ChatGPT directory: open **Settings > Plugins** (very old versions of the iOS and Android apps show **Apps** instead), select **Shippo**, choose **Install plugin** or **Connect** if shown, and complete the Shippo sign-in. Use the custom MCP server steps below only if your workspace does not show Shippo. The connection model is the same.
 
-Once Shippo is published to the ChatGPT App Directory, you can add it from the directory without Developer Mode. The connection model is the same.
+To add Shippo as a custom MCP server:
+
+1. Open ChatGPT **Plugins**.
+2. Select the **+** button, then **Add custom MCP server**.
+3. Give it a name (`Shippo`) and a short description, and enter the server URL `https://mcp.shippo.com`.
+4. Configure authentication (Shippo uses OAuth), review the risk warning, select **I understand and want to continue**, then select **Create as a plugin**.
+5. Install the resulting plugin and complete the Shippo sign-in when prompted.
+
+OpenAI offers custom MCP servers on ChatGPT web for Business and Enterprise/Edu workspaces, where admins and owners (or members they allow) add them.
 
 ## Use Shippo in a chat
 
@@ -37,11 +42,11 @@ Start a conversation, click the **+** near the composer, choose **More**, and se
 
 ## Permissions and data
 
-Actions run against your live Shippo account; authorizing the connector signs you in to your live account. Read actions like comparing rates, validating addresses, and tracking do not incur charges, and purchasing a label is a live action that asks for confirmation first. To disconnect, remove the Shippo connector from your ChatGPT **Apps & Connectors** settings, and revoke access from your Shippo account if desired.
+Actions run against your live Shippo account; authorizing the connector signs you in to your live account. Purchasing a label is a live action that asks for confirmation first. For what rate requests, address validation and tracking cost on your plan, see [Shippo API pricing](https://goshippo.com/pricing/api). To disconnect, remove Shippo under ChatGPT **Settings > Plugins**, and revoke access from your Shippo account if desired.
 
 ## Troubleshooting
 
-- **Shippo does not appear in the app picker:** confirm the connector was added and the OAuth sign-in completed. Re-open **Apps & Connectors** to check its status.
+- **Shippo does not appear in the app picker:** confirm the connector was added and the OAuth sign-in completed. Re-open **Settings > Plugins** to check its status.
 - **You are asked to sign in again:** the OAuth session expired. Re-authorize from the connector settings.
 - **The sign-in popup is blocked:** allow popups for ChatGPT and retry.
 

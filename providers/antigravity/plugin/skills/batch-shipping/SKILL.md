@@ -35,23 +35,23 @@ See `shippo/references/csv-format.md` for the column specification.
 
 1. Read and parse the CSV. Validate required columns are present. Report row count.
 2. Validate each row for non-empty required fields. Report invalid rows with reasons.
-3. Detect international rows (sender_country != recipient_country). Create customs declarations for those rows. See `shippo/references/customs-guide.md`. Use correct customs enum values: `RETURN_MERCHANDISE` (not `RETURN`) for returned goods, `HUMANITARIAN_DONATION` (not `HUMANITARIAN`) for charitable donations.
+3. Detect international rows (sender_country != recipient_country). For those rows, build the customs declaration inline in each row's `shipment.customs_declaration`; the hosted MCP accepts only an inline object there, not a declaration object_id. See `shippo/references/customs-guide.md`. Use correct customs enum values: `RETURN_MERCHANDISE` (not `RETURN`) for returned goods, `HUMANITARIAN_DONATION` (not `HUMANITARIAN`) for charitable donations.
 4. Build the `batch_shipments` array with inline address and parcel objects per row.
-5. Call `CreateBatch` with the array.
+5. Call `CreateBatch` with the array plus the required batch defaults `default_carrier_account` (a carrier account object_id) and `default_servicelevel_token` (for example `usps_ground_advantage`). A per-shipment `carrier_account` or `servicelevel_token` overrides the default.
 6. Poll `GetBatch` until status is `VALID` or `INVALID`. See Polling Intervals below.
 7. If the status is `INVALID`, some batch shipments failed validation: see "Fixing an INVALID batch" below, fix them, and re-poll until `VALID`. Report per-shipment failures either way before proceeding.
 8. **Confirm purchase** (see Purchase Confirmation Gate above).
 9. Call `PurchaseBatch` to buy labels for all valid shipments.
-10. Poll `GetBatch` until status changes from `PURCHASING` to `PURCHASED`. See Polling Intervals below.
+10. Poll `GetBatch` until status is `PURCHASED` (or `INVALID`). See Polling Intervals below. To list the labels that failed to purchase, call `GetBatch` with `object_results=purchase_failed`.
 11. Report: total attempted, succeeded, failed. For successes: tracking_number and label_url (complete URL). For failures: error messages.
 
 ### Retrieving batch labels
 
-A purchased batch does not put each label URL inline on the batch object. Each entry in `batch_shipments[]` carries a `transaction` field, which is a Transaction object_id. Call `GetTransaction` on it to get that shipment's `label_url` and `tracking_number`. The batch-level `label_url` is a merged multi-label PDF (up to 100 labels per file) and cannot be split per order.
+A purchased batch does not put each label URL inline on the batch object. Each entry in `batch_shipments[]` carries a `transaction` field, which is a Transaction object_id. Call `GetTransaction` on it to get that shipment's `label_url` and `tracking_number`. The batch-level `label_url` is an array of URLs, each pointing to a merged file of up to 100 labels: a PDF, or a ZIP for `PNG`, `PNG_2.3x7.5`, `PDF_A5`, `ZPLII`, or any ZPL labels. These files cannot be split per order. Each URL expires (see its `Expires` query parameter); call `GetBatch` again for new URLs while the batch is less than a year old.
 
 ### Batch Size Guidance
 
-For batches over 500 shipments, consider splitting into multiple batches. Large batches take longer to validate and purchase, and a single failure can be harder to diagnose.
+A batch holds at most 10,000 shipments (the API limit). For batches over 500 shipments, consider splitting into multiple batches. Large batches take longer to validate and purchase, and a single failure can be harder to diagnose.
 
 ---
 
@@ -68,7 +68,7 @@ For batches over 500 shipments, consider splitting into multiple batches. Large 
 
 1. Call `CreateShipment` per shipment to get rate quotes (see Rate Shopping).
 2. Present rates. User picks a service level rule (e.g., "cheapest for each" or a specific carrier/service).
-3. Build `batch_shipments` with `servicelevel_token` per item.
+3. Build `batch_shipments` with `carrier_account` and `servicelevel_token` on each item, taken from the chosen rate (its `carrier_account` and `servicelevel.token`). An item without its own `carrier_account` uses the batch `default_carrier_account`, which does not match a token from another carrier.
 4. Create, validate, **confirm purchase**, purchase, report as above.
 
 ---
@@ -84,10 +84,8 @@ For batches over 500 shipments, consider splitting into multiple batches. Large 
 
 If `GetBatch` returns status `INVALID`, one or more batch shipments failed validation and the batch cannot be purchased until they are fixed.
 
-1. **Find the failures.** Call `GetBatch` with `object_results=creation_failed` to return only the failed shipments (paginate with `?page=` if there are many), or read each `batch_shipments[].status` (`VALID` / `INVALID` / `INCOMPLETE` / `TRANSACTION_FAILED`) and its `messages` for the reason. The batch-level `errors` array collects the same per-shipment failures in one place.
-2. **Fix them,** either:
-   - Remove: `RemoveShipmentsFromBatch` with the failed batch-shipment `object_id`s (from `batch_shipments[].object_id`, not the shipment object_id) to drop them, or
-   - Correct and re-add: `AddShipmentsToBatch` with corrected shipment objects (fixed address, parcel, or servicelevel).
+1. **Find the failures.** Call `GetBatch` with `object_results=creation_failed` to return only the failed shipments (paginate with the `page` argument if there are many), or read each `batch_shipments[].status` (`VALID` / `INVALID` / `INCOMPLETE` / `TRANSACTION_FAILED`) and its `messages` for the reason. The batch-level `errors` array collects the same per-shipment failures in one place.
+2. **Fix them.** First remove the failed batch shipments with `RemoveShipmentsFromBatch`, using their batch-shipment `object_id`s (from `batch_shipments[].object_id`, not the shipment object_id). To keep those orders in this batch, then add corrected versions with `AddShipmentsToBatch` (fixed address, parcel, or servicelevel). Adding corrected copies without removing the failed ones does not help: the batch cannot be purchased while `INVALID` batch shipments remain in it.
 3. **Re-poll `GetBatch`** until status is `VALID`.
 4. Then **confirm purchase** (see Purchase Confirmation Gate) and `PurchaseBatch`.
 
@@ -95,8 +93,8 @@ If `GetBatch` returns status `INVALID`, one or more batch shipments failed valid
 
 ## End-of-Day Manifest
 
-1. Collect: `carrier_account` (object_id), `shipment_date` (YYYY-MM-DD, default today), `address_from` (pickup address).
-2. Optionally collect specific transaction object_ids to scope the manifest. You must pass specific transaction object_ids -- there is no auto-include for a date range.
+1. Collect: `carrier_account` (object_id), `shipment_date` (ISO 8601 date-time in the form `YYYY-MM-DDTHH:MM:SSZ`, default today), `address_from` (pickup address).
+2. Optionally collect specific transaction object_ids to scope the manifest. If you omit `transactions` (or send null), Shippo automatically assigns all applicable transactions.
 3. Call `CreateManifest`.
 4. Poll `GetManifest` until status is `SUCCESS` or `ERROR`.
 5. Return the manifest PDF URL(s) and shipment count.
@@ -106,7 +104,7 @@ If `GetBatch` returns status `INVALID`, one or more batch shipments failed valid
 ## Quick Reference
 
 **CSV batch:**
-Parse CSV -> `CreateCustomsDeclaration` (international rows) -> `CreateBatch` -> poll `GetBatch` -> confirm -> `PurchaseBatch` -> poll `GetBatch`
+Parse CSV -> build inline customs declarations (international rows) -> `CreateBatch` -> poll `GetBatch` -> confirm -> `PurchaseBatch` -> poll `GetBatch`
 
 **Manifest:**
-`CreateManifest` (with transaction object_ids) -> poll `GetManifest`
+`CreateManifest` (transaction object_ids optional) -> poll `GetManifest`

@@ -113,4 +113,6 @@ plus the why. Mark nits clearly so they do not read as blockers.
 
 If a manual finding could be a lint rule, a test, or a checklist line, add it.
 Reviews should shrink as the automation grows. Example: the tool-name catalog
-check and the no-em-dash rule started as manual review notes and are now CI checks.
+check started as a manual review note and is now a CI check
+(`check-tool-references`); the no-em-dash rule is still a manual PR-template
+checkbox.

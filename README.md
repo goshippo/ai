@@ -6,12 +6,12 @@ This repo is the one-stop shop for building AI-powered shipping integrations wit
 
 It contains:
 
-* **9 Agent Skills**: Workflow knowledge for AI assistants covering rate shopping, address validation, label purchase (with customs), package tracking, batch shipping, shipping cost analysis, support-ticket drafting, integration best practices, and SDK/API upgrades. Authored once and distributed across multiple AI surfaces.
+* **9 Agent Skills**: Workflow knowledge for AI assistants covering rate shopping, address validation, label purchase (with customs), package tracking, batch shipping, shipping cost analysis, support-ticket drafting, integration best practices, and API-version change guidance. Authored once and distributed across multiple AI surfaces.
 * **Claude Code Plugin** ([`providers/claude/plugin/`](/providers/claude/plugin)): Install from Anthropic's plugin directory (`claude plugin install shippo@claude-plugins-official`).
 * **OpenAI Codex Plugin** ([`providers/codex/plugin/`](/providers/codex/plugin)): Install via the Codex plugin marketplace; bundles the skills plus the OAuth MCP server.
 * **Google Antigravity Plugin** ([`providers/antigravity/plugin/`](/providers/antigravity/plugin)): Install with `agy plugin install`; bundles the skills plus the OAuth MCP server.
 * **ClawHub Skill** ([`providers/clawhub/skills/shippo/`](/providers/clawhub/skills/shippo)): Install via `openclaw skills install @shippo/shippo`.
-* **Claude apps (claude.ai / Desktop / Cowork)**: The whole plugin is packaged as a single upload-ready ZIP (`shippo-plugin.zip`), attached to every GitHub Release. One upload provisions all the skills.
+* **Claude apps (claude.ai / Desktop / Cowork)**: The whole plugin is packaged as a single upload-ready ZIP (`shippo-plugin.zip`), attached to every plugin release (`v<version>`; the latest is at https://github.com/goshippo/ai/releases/latest/download/shippo-plugin.zip). One upload provisions all the skills.
 * **Knowledge Pack (ChatGPT and other chat assistants)** ([`providers/knowledge-pack/shippo-knowledge-pack.md`](/providers/knowledge-pack/shippo-knowledge-pack.md)): A single consolidated markdown for assistants that do **not** load `SKILL.md` folders. A user drops it into a chat, a Custom GPT's Knowledge, or a Project as context. It provides the shipping knowledge; live actions still use the hosted MCP connector.
 
 ## What is a skill?
@@ -54,7 +54,7 @@ The 9 skills in this repo are organized by **mode of engagement**: what the user
 
 | Skill | What it does |
 |---|---|
-| `shippo-best-practices` | Decision-router for Shippo integrations, which API to use, test vs. live mode discipline, response handling, critical rules |
+| `shippo-best-practices` | Decision-router for Shippo integrations, which API to use, live-purchase confirmation, response handling, critical rules |
 
 ### Do, "execute this workflow"
 
@@ -72,7 +72,7 @@ The 9 skills in this repo are organized by **mode of engagement**: what the user
 
 | Skill | What it does |
 |---|---|
-| `upgrade-shippo` | Guide for upgrading SDK versions, MCP server updates, breaking-change migration |
+| `upgrade-shippo` | Guide for Shippo API version changes, webhook payload versioning, and hosted MCP update and OAuth troubleshooting |
 
 A user who already knows the workflow they need ("buy a label", "track this package") jumps straight to a Do skill. A user starting fresh ("I'm building a checkout flow with shipping, where do I start?") hits the Decide skill, which routes them to the right Do skill. Maintenance gets its own skill so production-readiness questions don't compete with workflow content.
 
@@ -149,11 +149,11 @@ See [`providers/antigravity/plugin/`](/providers/antigravity/plugin) for details
 openclaw skills install @shippo/shippo
 ```
 
-(Published as `@shippo/shippo` on the [ClawHub registry](https://clawhub.ai/shippo/shippo).)
+(Published as `@shippo/shippo` on the [ClawHub registry](https://clawhub.ai/shippo/skills/shippo).)
 
 ### Claude apps (claude.ai / Desktop / Cowork)
 
-The Claude apps load the plugin as a single ZIP. `shippo-plugin.zip` (the whole plugin: manifest, OAuth MCP config, and all skills) is attached to every [GitHub Release](https://github.com/goshippo/ai/releases). Download it and add it via the app's Plugins UI. A Team/Enterprise admin can provision it org-wide in one step: Organization settings → Plugins → upload `shippo-plugin.zip` → set "Installed by default" (or assign to a group), and all skills become available to members. (Code execution must be enabled in Organization settings.)
+The Claude apps load the plugin as a single ZIP. `shippo-plugin.zip` (the whole plugin: manifest, OAuth MCP config, and all skills) is attached to every plugin release (`v<version>`) on [GitHub Releases](https://github.com/goshippo/ai/releases). Download it and add it via the app's Plugins UI. A Team/Enterprise admin can provision it org-wide in one step: Organization settings → Plugins → upload `shippo-plugin.zip` → set "Installed by default" (or assign to a group), and all skills become available to members. (Code execution must be enabled in Organization settings.)
 
 To build the ZIP locally: `npm run build:app-plugin` (output in `dist/app-plugin/`).
 
@@ -165,7 +165,7 @@ You'll need a [Shippo account][api-keys]. Purchasing a label uses Shippo's disco
 
 This plugin bundles two things, with a deliberate division of labor between them:
 
-- **Skills** (this repo): Cross-tool **workflow narrative**: routing decisions (checkout vs single label vs batch), UX gates ("ask before purchasing a live-mode label"), CSV ingestion, validation sequencing, test/live mode discipline, response-handling rules. Loaded on activation when the user's request matches a skill's description.
+- **Skills** (this repo): Cross-tool **workflow narrative**: routing decisions (checkout vs single label vs batch), UX gates ("ask before purchasing a live-mode label"), CSV ingestion, validation sequencing, response-handling rules. Loaded on activation when the user's request matches a skill's description.
 - **MCP server** ([docs](https://docs.goshippo.com/guides/mcp-server)): Per-tool **semantics**: tool name, parameters, return shape, single-call constraints. Each tool description is terse, one verb phrase, one tool. Workflow guidance is intentionally NOT duplicated here.
 
 The skills teach the assistant *how* to ship across multiple API calls. The MCP server gives the assistant the *per-call* truth about each tool. The two surfaces are disjoint by design, same precedent Stripe uses (terse `mcp.stripe.com` tool descriptions, rich [`stripe/ai`](https://github.com/stripe/ai) skills): so raw MCP users get accurate per-tool semantics and skill-installed users additionally get the workflow narrative, without contradiction.
@@ -174,7 +174,7 @@ The skills teach the assistant *how* to ship across multiple API calls. The MCP 
 
 - `skills/`: canonical skill content (9 skills + 10 shared references). **Edit here; everything else flows from here.**
 - `providers/claude/plugin/`: Claude Code plugin distribution. 1:1 mirror of canonical via `scripts/sync.js`.
-- `providers/codex/plugin/`: OpenAI Codex plugin. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `.codex-plugin/plugin.json` + `.mcp.json` (hand-authored) carry the manifest and the OAuth MCP wiring. Cataloged from `.agents/plugins/marketplace.json` at the repo root.
+- `providers/codex/plugin/`: OpenAI Codex plugin. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `.codex-plugin/plugin.json` (version injected from `package.json`) and `.mcp.json` are hand-authored and carry the manifest and the OAuth MCP wiring. Cataloged from `.agents/plugins/marketplace.json` at the repo root.
 - `providers/antigravity/plugin/`: Google Antigravity plugin. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `plugin.json` (version injected from `package.json`), `mcp_config.json`, `assets/logo.svg`, and `README.md` are hand-authored. `scripts/check-antigravity-plugin.js` checks it against Antigravity's documented Marketplace rules.
 - `providers/clawhub/skills/shippo/`: ClawHub bundle distribution. The `SKILL.md` is auto-generated from `SKILL.md.template` (hand-curated framing) + canonical skill bodies via `scripts/compose-clawhub-digest.js`. References are auto-synced via `scripts/build-clawhub-bundle.js`.
 - `dist/app-plugin/`: the single `shippo-plugin.zip` for the Claude apps, built from `providers/claude/plugin/` by `scripts/build-app-plugin.js` (not committed; produced on demand and on release).
@@ -195,7 +195,7 @@ npm test
 git add -A && git commit -m "..."
 ```
 
-`npm test` runs all the sync steps (Claude Code + Codex + Antigravity mirrors, ClawHub digest compose, ClawHub references sync) and verifies the result is internally consistent. CI runs the same command. No `npm install` needed, the repo has no third-party dependencies, just scripts.
+`npm test` runs all the sync steps (version injection, Claude Code + Codex + Antigravity mirrors, ClawHub digest compose, ClawHub references sync, knowledge pack build) and verifies the result is internally consistent. CI runs the same command. No `npm install` needed, the repo has no third-party dependencies, just scripts.
 
 ### Preview your edit
 
