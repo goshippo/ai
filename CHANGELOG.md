@@ -5,7 +5,7 @@
 `package.json:version` 1.5.6 -> 1.5.7. Ships the Claude plugin manifest and README changes below in the app-plugin release (`shippo-plugin.zip`).
 
 ### Added
-- Claude plugin manifest (`providers/claude/plugin/.claude-plugin/plugin.json`): `displayName` plus the five fields Anthropic's plugin directory reads for a listing (`icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl`), and a 1024 px square icon at `providers/claude/plugin/assets/icon.png` rendered from the Shippo logo. `claude plugin validate` no longer reports a missing icon or privacy policy link.
+- Claude plugin manifest (`providers/claude/plugin/.claude-plugin/plugin.json`): `displayName` plus the five fields Anthropic's plugin directory reads for a listing (`icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl`, `termsOfServiceUrl`), and a 1024 px square icon at `providers/claude/plugin/.claude-plugin/icon.png` (the path the directory's validator asks for), rendered from the Shippo logo. `claude plugin validate` no longer reports a missing icon or privacy policy link.
 - `scripts/check-server-json.js` (in `npm test`), with a `node:test` suite (`tests/server-json.test.js`): fails when the bridge version in `server.json` differs from `tools/modelcontextprotocol/package.json`, or when the listed remotes and the URL in the Claude plugin's `.mcp.json` are not the same set. The Validate workflow also checks `server.json` against the MCP Registry's published JSON-Schema.
 
 ### Changed

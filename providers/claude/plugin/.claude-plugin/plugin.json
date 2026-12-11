@@ -9,7 +9,7 @@
     "url": "https://goshippo.com"
   },
   "homepage": "https://docs.goshippo.com",
-  "icon": "./assets/icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://docs.goshippo.com/guides/mcp-server",
   "supportUrl": "https://support.goshippo.com",
   "privacyPolicyUrl": "https://goshippo.com/privacy",
