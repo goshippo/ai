@@ -7,7 +7,7 @@ This repo is the one-stop shop for building AI-powered shipping integrations wit
 It contains:
 
 * **9 Agent Skills**: Workflow knowledge for AI assistants covering rate shopping, address validation, label purchase (with customs), package tracking, batch shipping, shipping cost analysis, support-ticket drafting, integration best practices, and API-version change guidance. Authored once and distributed across multiple AI surfaces.
-* **Claude Code Plugin** ([`providers/claude/plugin/`](/providers/claude/plugin)): Install via `--plugin-dir` or the plugin marketplace (`/plugin marketplace add goshippo/ai`).
+* **Claude Code Plugin** ([`providers/claude/plugin/`](/providers/claude/plugin)): Install from Anthropic's plugin directory (`claude plugin install shippo@claude-plugins-official`).
 * **OpenAI Codex Plugin** ([`providers/codex/plugin/`](/providers/codex/plugin)): Install via the Codex plugin marketplace; bundles the skills plus the OAuth MCP server.
 * **Google Antigravity Plugin** ([`providers/antigravity/plugin/`](/providers/antigravity/plugin)): Install with `agy plugin install`; bundles the skills plus the OAuth MCP server.
 * **ClawHub Skill** ([`providers/clawhub/skills/shippo/`](/providers/clawhub/skills/shippo)): Install via `openclaw skills install @shippo/shippo`.
@@ -82,17 +82,24 @@ The 9 skills lean on **10 shared reference docs** under `skills/shippo/reference
 
 ### Claude Code
 
-```bash
-git clone https://github.com/goshippo/ai.git
-claude --plugin-dir ./ai/providers/claude/plugin
-```
-
-Or install from the plugin marketplace:
+Shippo is listed in [Anthropic's plugin directory](https://claude.com/marketplace/plugins/shippo). Install it with the command that listing shows:
 
 ```bash
-/plugin marketplace add goshippo/ai
-/plugin install shippo@shippo
+claude plugin install shippo@claude-plugins-official
 ```
+
+(Inside a session, `/plugin install shippo@claude-plugins-official` does the same. Claude Code registers that marketplace the first time you start an interactive session; in a setup script on a fresh machine, run `claude plugin marketplace add anthropics/claude-plugins-official` first.)
+
+To get releases from this repo's `main` before the directory copy updates, add the repo as a marketplace instead. Install from one source only, so two copies of the plugin are not enabled at once:
+
+```bash
+claude plugin marketplace add goshippo/ai
+claude plugin install shippo@shippo
+```
+
+Auto-update is off by default for a marketplace you add yourself. To update, run `claude plugin marketplace update shippo`, then `claude plugin update shippo@shippo`.
+
+For local development against a checkout, load the plugin for one session: `claude --plugin-dir ./providers/claude/plugin`.
 
 On first use, run `/mcp`, select the Shippo server, and sign in to authorize the MCP over OAuth (no API key to copy).
 

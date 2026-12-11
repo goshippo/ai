@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-`package.json:version` 1.5.6 -> 1.5.7 and ClawHub bundle 1.4.6 -> 1.4.7. Ships the corrections below to the Claude app-plugin release and the ClawHub digest. They come from a line-by-line check of every skill, shared reference and repo doc against the live hosted MCP operation schemas, the public API spec and the live docs.
+`package.json:version` 1.5.7 -> 1.5.8 and ClawHub bundle 1.4.6 -> 1.4.7. Ships the corrections below to the Claude app-plugin release and the ClawHub digest. They come from a line-by-line check of every skill, shared reference and repo doc against the live hosted MCP operation schemas, the public API spec and the live docs.
 
 ### Fixed
 - Hosted MCP parameter names: `tracking` and the `tool-reference` now give `GetTrack` its real parameters (`Carrier`, `TrackingNumber`); `rate-shopping-guide` uses `ShipmentId` / `CurrencyCode` for `ListShipmentRatesByCurrencyCode`; `ParseAddress` takes `address`, not `address_string`.
@@ -17,6 +17,23 @@
 - `upgrade-shippo`, `error-reference`, `shippo-support-ticket`: a 403 is an ownership error, not an expired session; rate-limit recovery no longer contradicts the do-not-retry rule; the 390-day limit applies to shipments and rates only; the shipment ID for a transaction comes from its rate.
 - `international-shipping`: phone requirements for both addresses, and the UK duty threshold wording.
 - Repo docs: `CONTRIBUTING.md` (the skill-triggering eval is a required check that runs on every PR, with 73 prompts; what the CI secret scan covers), `CODE_REVIEW.md` (the no-em-dash rule is a manual check), the READMEs (no test-mode or SDK-upgrade wording; the full list of sync steps; the plugin ZIP is attached to plugin releases only), `SECURITY.md` (dead link), `docs/` (Shippo is in the ChatGPT app directory; redirecting links; cost sentences now point at Shippo's API pricing page), and the ClawHub template (`ListCarrierAccounts`, not-found guidance, the hosted validation error shape).
+
+## 1.5.7
+
+`package.json:version` 1.5.6 -> 1.5.7. Ships the Claude plugin manifest and README changes below in the app-plugin release (`shippo-plugin.zip`).
+
+### Added
+- Claude plugin listing assets: a 1024 px square icon at `providers/claude/plugin/.claude-plugin/icon.png` (found by its location), rendered from the Shippo logo; a "Privacy, terms and support" section in the plugin README with the privacy policy, terms, support and documentation links; and `displayName` in the manifest. The listing fields are deliberately not set in `plugin.json`: Anthropic's directory validator reports each of them as a warning, and with them left out its report has no warnings.
+- `scripts/check-server-json.js` (in `npm test`), with a `node:test` suite (`tests/server-json.test.js`): fails when the bridge version in `server.json` differs from `tools/modelcontextprotocol/package.json`, or when the listed remotes and the URL in the Claude plugin's `.mcp.json` are not the same set. The Validate workflow also checks `server.json` against the MCP Registry's published JSON-Schema.
+
+### Changed
+- Install instructions in `README.md` and the Claude plugin README now lead with the command Anthropic's plugin directory listing shows (`claude plugin install shippo@claude-plugins-official`) and link that listing. `README.md` keeps the repo marketplace (`shippo@shippo`) as the way to get releases from `main` early, with the update commands. The plugin README no longer points at the community marketplace, whose repository Anthropic has marked deprecated.
+- `CONTRIBUTING.md`: the Anthropic section now covers the directory and its developer portal (the old submission forms are no longer supported), the official marketplace (being phased out for third-party plugins) and the deprecated community marketplace, and describes the directory listing fields; the MCP Registry section covers the `packages` entry and the new check.
+- Validate workflow: `claude plugin validate` now runs with `--strict` on Claude Code 2.1.341 (was 2.1.163 without `--strict`), and the step fails on any plugin directory warning (a missing icon or a missing privacy link). The older CLI warns on the directory listing fields and does not check the plugin's MCP server entries.
+
+### Fixed
+- Claude plugin README: the setup paragraph named an environment variable for an API key the plugin does not use. Anthropic's directory scan holds a version back for that ("May use a credential from the user's machine"), so the sentence now states that the plugin reads no credential and names no variable.
+- `server.json`: the local bridge package is listed at 3.0.4 (was 3.0.3, one release behind npm), `websiteUrl` points at the current docs page (`/guides/mcp-server`), and the listing version is 1.0.1 so the MCP Registry entry can be re-published. The live registry entry still dates from 2026-07-10 and carries no package entry until that re-publish happens.
 
 ## 1.5.6
 

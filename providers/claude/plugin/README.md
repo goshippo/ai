@@ -30,16 +30,17 @@ Or just describe what you're doing in natural language and Claude will pick the 
 
 ## Setup
 
-The plugin's `.mcp.json` points at the hosted Shippo MCP server at `https://mcp.shippo.com` over Streamable HTTP with per-user Shippo OAuth. There is no API key to copy and no `SHIPPO_API_KEY` to set.
+The plugin's `.mcp.json` points at the hosted Shippo MCP server at `https://mcp.shippo.com` over Streamable HTTP with per-user Shippo OAuth. The file declares no `env`, no `headers` and no key of any kind: there is no API key to copy, nothing to set in your environment, and the plugin never reads a credential from your machine.
 
 ### 1. Install the plugin
 
-Add the community marketplace, then install:
+Shippo is listed in [Anthropic's plugin directory](https://claude.com/marketplace/plugins/shippo). Install it with the command that listing shows:
 
 ```
-claude plugin marketplace add anthropics/claude-plugins-community
-claude plugin install shippo@claude-community
+claude plugin install shippo@claude-plugins-official
 ```
+
+Inside a session, `/plugin install shippo@claude-plugins-official` does the same. On a machine that has never run an interactive Claude Code session, run `claude plugin marketplace add anthropics/claude-plugins-official` first.
 
 For local development against a checkout, point Claude Code at the plugin directory instead: `claude --plugin-dir providers/claude/plugin`.
 
@@ -50,6 +51,13 @@ On first use, run `/mcp` in Claude Code, select the `shippo-mcp` server, and com
 ### 3. Account and charges
 
 Authorize with your Shippo account via OAuth. Purchasing a label charges your account at Shippo's discounted carrier rates. For what rate requests, tracking and address validation cost on your plan, see [Shippo API pricing](https://goshippo.com/pricing/api). Manage your account at the [Shippo Dashboard](https://apps.goshippo.com/settings/api).
+
+## Privacy, terms and support
+
+- [Privacy policy](https://goshippo.com/privacy)
+- [Terms of service](https://goshippo.com/terms)
+- [Support](https://support.goshippo.com)
+- [Documentation](https://docs.goshippo.com/guides/mcp-server)
 
 ## Issues / contributions
 
