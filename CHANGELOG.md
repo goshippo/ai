@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+`package.json:version` 1.5.5 -> 1.5.6 and ClawHub bundle 1.4.5 -> 1.4.6. Ships the corrections below to the Claude app-plugin release and the ClawHub digest.
+
+### Fixed
+- `upgrade-shippo`: the webhook line named a `Shippo-Signature` header and implied signing is always on. It now points at the webhook security docs (IP allowlist, URL token, or HMAC), says HMAC is set up through an account manager, and names the `Shippo-Auth-Signature` header. The skill's README no longer sends readers to `tracking` for signature validation, which that skill does not cover.
+- `upgrade-shippo`: both links to `docs.goshippo.com/changelog` (HTTP 404) now go to the API release notes (`/api-concepts/api-change-log`), and the dated "As of 2026-06, no recent breaking changes" sentence is gone.
+- `shippo-best-practices`: three dead "Key documentation" links (address validation, customs, carrier accounts) replaced with the live pages; the two redirecting links use their current paths; a Webhook Security link is added; the "Once Mintlify migration completes" note is replaced with the fact that `.md` URLs and `llms.txt` are live.
+- `shippo-best-practices`: the API version line told the reader to send the `Shippo-API-Version` header, while `upgrade-shippo` says the hosted MCP sets the version. The hosted operations take no version parameter, so the line now says the hosted MCP sets it and the header applies to direct REST calls.
+- `README.md`, the Claude plugin README and `shipping-analysis`: removed the claim that rate requests and address validation are never charged. Shippo's pricing page bills API calls that are not tied to a label (rating, tracking, address validation) separately on some plans.
+- `README.md` and `CONTRIBUTING.md`: the Stripe precedent linked `github.com/stripe/agents` (HTTP 404); it now links `github.com/stripe/ai`. The MCP server docs links use the current path (`/guides/mcp-server`).
+- `README.md` and `skills/README.md`: the shared reference count is 10, not 11.
+- This changelog had no entries for 1.5.3 and 1.5.4, and the 1.5.5 entries sat under "Unreleased" after that release was cut. The 1.5.5 entries now have their own heading and the two missing releases are added below.
+
+## 1.5.5
+
+`package.json:version` 1.5.4 -> 1.5.5 and ClawHub bundle 1.4.4 -> 1.4.5.
+
 ### Added
 - Google Antigravity plugin channel (`providers/antigravity/plugin/`), ready for the Antigravity Marketplace partner catalog: `plugin.json` manifest (name, displayName, description, version, logo, three suggested prompts, author), `mcp_config.json` pointing at the hosted Shippo MCP (`https://mcp.shippo.com`, Streamable HTTP, per-user OAuth, no API key or headers), a bundled square logo (`assets/logo.svg`, Shippo's official mark with transparent padding), a Marketplace README, and the 9 skills mirrored from canonical by `scripts/sync.js`. `scripts/inject-version.js` keeps its `version` equal to `package.json:version`.
 - `scripts/check-antigravity-plugin.js` (in `npm test`) checks the plugin against Antigravity's documented Marketplace rules, with a `node:test` suite (`tests/antigravity-plugin.test.js`) proving each rule rejects a plugin that breaks it. The Validate workflow also checks `plugin.json` against Google's published JSON-Schema, runs the skills-ref validator on the new mirror, and extends the version match to five fields.
@@ -9,6 +25,20 @@
 
 ### Changed
 - Sign-in and re-authorize guidance in the shared skills is now client-neutral: `shippo-best-practices`, `upgrade-shippo`, and `shippo/references/error-reference.md` no longer name Claude Code, so the text reads correctly in every channel, including the new Antigravity plugin. `package.json:version` 1.5.4 -> 1.5.5; ClawHub bundle 1.4.4 -> 1.4.5.
+
+## 1.5.4
+
+`package.json:version` 1.5.3 -> 1.5.4.
+
+### Changed
+- The Claude plugin description (`plugin.json` and the marketplace entry) uses the storefront blurb.
+
+## 1.5.3
+
+`package.json:version` 1.5.2 -> 1.5.3 and ClawHub bundle 1.4.3 -> 1.4.4.
+
+### Changed
+- `batch-shipping`: documents how to get each shipment's label after a batch purchase (`GetTransaction` on each `batch_shipments[].transaction`), with a matching note in `shippo/references/tool-reference.md`.
 
 ## 1.5.2
 

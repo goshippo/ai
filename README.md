@@ -42,7 +42,7 @@ Shippo hosts a remote MCP server with per-user OAuth. Each user authorizes once 
 |---|---|---|
 | `https://mcp.shippo.com` | Streamable HTTP | Per-user Shippo OAuth |
 
-For per-tool semantics and usage, see the [Shippo MCP server docs](https://docs.goshippo.com/docs/Guides_general/MCPServer).
+For per-tool semantics and usage, see the [Shippo MCP server docs](https://docs.goshippo.com/guides/mcp-server).
 
 Building on OpenAI? See [Using the Shippo MCP from the OpenAI Responses API / Agents SDK](docs/openai-responses-mcp.md) for the developer config (no submission required).
 
@@ -76,7 +76,7 @@ The 9 skills in this repo are organized by **mode of engagement**: what the user
 
 A user who already knows the workflow they need ("buy a label", "track this package") jumps straight to a Do skill. A user starting fresh ("I'm building a checkout flow with shipping, where do I start?") hits the Decide skill, which routes them to the right Do skill. Maintenance gets its own skill so production-readiness questions don't compete with workflow content.
 
-The 9 skills lean on **11 shared reference docs** under `skills/shippo/references/` (carriers, customs, CSV format, error reference, etc.). Skills load references on demand, the AI doesn't pull all 11 into context, just the ones a given workflow needs.
+The 9 skills lean on **10 shared reference docs** under `skills/shippo/references/` (carriers, customs, CSV format, error reference, etc.). Skills load references on demand, the AI doesn't pull all 10 into context, just the ones a given workflow needs.
 
 ## Install
 
@@ -152,20 +152,20 @@ To build the ZIP locally: `npm run build:app-plugin` (output in `dist/app-plugin
 
 ### Shippo account
 
-You'll need a [Shippo account][api-keys]. Getting rates and validating addresses incur no charge; purchasing a label uses Shippo's discounted carrier rates and charges your account. The Claude Code, Codex, and Antigravity plugins authorize per-user via OAuth on first use, so there's no API key to copy.
+You'll need a [Shippo account][api-keys]. Purchasing a label uses Shippo's discounted carrier rates and charges your account. API calls that are not tied to a label, such as rate requests, tracking and address validation, can be billed separately depending on your plan; see [Shippo pricing](https://goshippo.com/pricing). The Claude Code, Codex, and Antigravity plugins authorize per-user via OAuth on first use, so there's no API key to copy.
 
 ## How it works
 
 This plugin bundles two things, with a deliberate division of labor between them:
 
 - **Skills** (this repo): Cross-tool **workflow narrative**: routing decisions (checkout vs single label vs batch), UX gates ("ask before purchasing a live-mode label"), CSV ingestion, validation sequencing, test/live mode discipline, response-handling rules. Loaded on activation when the user's request matches a skill's description.
-- **MCP server** ([docs](https://docs.goshippo.com/docs/Guides_general/MCPServer)): Per-tool **semantics**: tool name, parameters, return shape, single-call constraints. Each tool description is terse, one verb phrase, one tool. Workflow guidance is intentionally NOT duplicated here.
+- **MCP server** ([docs](https://docs.goshippo.com/guides/mcp-server)): Per-tool **semantics**: tool name, parameters, return shape, single-call constraints. Each tool description is terse, one verb phrase, one tool. Workflow guidance is intentionally NOT duplicated here.
 
-The skills teach the assistant *how* to ship across multiple API calls. The MCP server gives the assistant the *per-call* truth about each tool. The two surfaces are disjoint by design, same precedent Stripe uses (terse `mcp.stripe.com` tool descriptions, rich [`stripe/agents`](https://github.com/stripe/agents) skills): so raw MCP users get accurate per-tool semantics and skill-installed users additionally get the workflow narrative, without contradiction.
+The skills teach the assistant *how* to ship across multiple API calls. The MCP server gives the assistant the *per-call* truth about each tool. The two surfaces are disjoint by design, same precedent Stripe uses (terse `mcp.stripe.com` tool descriptions, rich [`stripe/ai`](https://github.com/stripe/ai) skills): so raw MCP users get accurate per-tool semantics and skill-installed users additionally get the workflow narrative, without contradiction.
 
 ## Repo layout
 
-- `skills/`: canonical skill content (9 skills + 11 shared references). **Edit here; everything else flows from here.**
+- `skills/`: canonical skill content (9 skills + 10 shared references). **Edit here; everything else flows from here.**
 - `providers/claude/plugin/`: Claude Code plugin distribution. 1:1 mirror of canonical via `scripts/sync.js`.
 - `providers/codex/plugin/`: OpenAI Codex plugin. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `.codex-plugin/plugin.json` + `.mcp.json` (hand-authored) carry the manifest and the OAuth MCP wiring. Cataloged from `.agents/plugins/marketplace.json` at the repo root.
 - `providers/antigravity/plugin/`: Google Antigravity plugin. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `plugin.json` (version injected from `package.json`), `mcp_config.json`, `assets/logo.svg`, and `README.md` are hand-authored. `scripts/check-antigravity-plugin.js` checks it against Antigravity's documented Marketplace rules.

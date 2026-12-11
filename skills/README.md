@@ -70,6 +70,6 @@ The Decide skill (`shippo-best-practices`) is the front door for users who don't
 ## In this folder
 
 - **9 skills** organized as 1 Decide / 7 Do / 1 Maintain (above)
-- **11 shared reference docs** under `shippo/references/`
+- **10 shared reference docs** under `shippo/references/`
 
 See the top-level [README.md](../README.md) for the capabilities table and install instructions, and [CONTRIBUTING.md](../CONTRIBUTING.md) for the full authoring discipline.
