@@ -14,6 +14,7 @@ Files under `providers/` are auto-generated from canonical sources by `scripts/s
 
 - **`claude/plugin/`**: Claude Code plugin distribution. 9 skills under `skills/` are 1:1 mirrors of canonical, produced by `scripts/sync.js`.
 - **`codex/plugin/`**: OpenAI Codex plugin. `skills/` is a 1:1 mirror of canonical, produced by the same `scripts/sync.js` target list. `.codex-plugin/plugin.json` + `.mcp.json` + `README.md` (hand-written, editable) carry the manifest, the OAuth MCP wiring, and install instructions. The Codex marketplace catalog is `.agents/plugins/marketplace.json` at the repo root.
+- **`antigravity/plugin/`**: Google Antigravity plugin. `skills/` is a 1:1 mirror of canonical, produced by the same `scripts/sync.js` target list. `plugin.json` (its `version` is injected from `package.json` by `scripts/inject-version.js`), `mcp_config.json`, `assets/logo.svg`, and `README.md` (hand-written, editable) carry the manifest, the OAuth MCP wiring, the Marketplace logo, and install instructions. `scripts/check-antigravity-plugin.js` (run by `npm test`) checks them against Antigravity's documented Marketplace rules.
 - **`clawhub/skills/shippo/`**: ClawHub bundle distribution. Single consolidated skill:
   - `SKILL.md.template` (editable) → hand-curated framing + workflow placeholders.
   - `SKILL.md` (auto-generated) → composed by `scripts/compose-clawhub-digest.js` from template + canonical bodies.

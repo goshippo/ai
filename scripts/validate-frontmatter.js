@@ -8,6 +8,7 @@ const ROOT = path.resolve(__dirname, '..');
 const SKILL_DIRS = [
   'skills',
   'providers/claude/plugin/skills',
+  'providers/antigravity/plugin/skills',
   'providers/clawhub/skills',
 ];
 

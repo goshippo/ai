@@ -9,6 +9,7 @@ It contains:
 * **9 Agent Skills**: Workflow knowledge for AI assistants covering rate shopping, address validation, label purchase (with customs), package tracking, batch shipping, shipping cost analysis, support-ticket drafting, integration best practices, and SDK/API upgrades. Authored once and distributed across multiple AI surfaces.
 * **Claude Code Plugin** ([`providers/claude/plugin/`](/providers/claude/plugin)): Install via `--plugin-dir` or the plugin marketplace (`/plugin marketplace add goshippo/ai`).
 * **OpenAI Codex Plugin** ([`providers/codex/plugin/`](/providers/codex/plugin)): Install via the Codex plugin marketplace; bundles the skills plus the OAuth MCP server.
+* **Google Antigravity Plugin** ([`providers/antigravity/plugin/`](/providers/antigravity/plugin)): Install with `agy plugin install`; bundles the skills plus the OAuth MCP server.
 * **ClawHub Skill** ([`providers/clawhub/skills/shippo/`](/providers/clawhub/skills/shippo)): Install via `openclaw skills install @shippo/shippo`.
 * **Claude apps (claude.ai / Desktop / Cowork)**: The whole plugin is packaged as a single upload-ready ZIP (`shippo-plugin.zip`), attached to every GitHub Release. One upload provisions all the skills.
 * **Knowledge Pack (ChatGPT and other chat assistants)** ([`providers/knowledge-pack/shippo-knowledge-pack.md`](/providers/knowledge-pack/shippo-knowledge-pack.md)): A single consolidated markdown for assistants that do **not** load `SKILL.md` folders. A user drops it into a chat, a Custom GPT's Knowledge, or a Project as context. It provides the shipping knowledge; live actions still use the hosted MCP connector.
@@ -31,11 +32,11 @@ Agents load skills by **progressive disclosure** in three stages:
 
 [Agent Skills](https://agentskills.io) is an open standard originally developed by Anthropic. The same `SKILL.md` works in Claude Code, Cursor, OpenAI Codex, GitHub Copilot, VS Code, and 30+ other agents.
 
-In this repo, the 9 skills under `skills/` are the **canonical source**. They're propagated into `providers/claude/plugin/skills/` and `providers/codex/plugin/skills/` (1:1 mirrors), `providers/clawhub/skills/shippo/` (consolidated digest), and `providers/knowledge-pack/shippo-knowledge-pack.md` (a single upload-ready knowledge pack for ChatGPT and other non-skill-loading assistants) automatically by the sync scripts.
+In this repo, the 9 skills under `skills/` are the **canonical source**. They're propagated into `providers/claude/plugin/skills/`, `providers/codex/plugin/skills/`, and `providers/antigravity/plugin/skills/` (1:1 mirrors), `providers/clawhub/skills/shippo/` (consolidated digest), and `providers/knowledge-pack/shippo-knowledge-pack.md` (a single upload-ready knowledge pack for ChatGPT and other non-skill-loading assistants) automatically by the sync scripts.
 
 ## Model Context Protocol (MCP)
 
-Shippo hosts a remote MCP server with per-user OAuth. Each user authorizes once through Shippo, there is no API key to copy. The Claude Code and OpenAI Codex plugins point at this endpoint and trigger the sign-in on first use.
+Shippo hosts a remote MCP server with per-user OAuth. Each user authorizes once through Shippo, there is no API key to copy. The Claude Code, OpenAI Codex, and Google Antigravity plugins point at this endpoint and trigger the sign-in on first use.
 
 | URL | Transport | Auth |
 |---|---|---|
@@ -109,6 +110,32 @@ codex mcp login shippo           # authorize the remote MCP over OAuth
 
 See [`providers/codex/plugin/`](/providers/codex/plugin) for details. (To pull just the skill content without the plugin, Codex's `skill-installer` can also install a single `providers/codex/plugin/skills/<name>` directory.)
 
+### Google Antigravity
+
+Antigravity installs the Shippo plugin (skills + OAuth MCP) from a local clone:
+
+```bash
+git clone https://github.com/goshippo/ai.git
+agy plugin install ./ai/providers/antigravity/plugin   # install the "shippo" plugin
+agy plugin list                                         # confirm it is installed and enabled
+```
+
+The Shippo server then waits for a one-time sign-in, which you start: in the App, click Authenticate next to the Shippo server under Customizations > Installed > MCP Servers; in the CLI, run `/mcp`, select the Shippo server marked `[Auth Needed]`, and choose Authenticate. Complete the sign-in in your browser, then paste the authorization code back into Antigravity. No API key to copy.
+
+To add only the MCP server without the skills, run `agy mcp add --type http shippo https://mcp.shippo.com`, or add it to `~/.gemini/config/mcp_config.json` (or a workspace's `.agents/mcp_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "shippo": {
+      "serverUrl": "https://mcp.shippo.com"
+    }
+  }
+}
+```
+
+See [`providers/antigravity/plugin/`](/providers/antigravity/plugin) for details.
+
 ### ClawHub
 
 ```bash
@@ -125,7 +152,7 @@ To build the ZIP locally: `npm run build:app-plugin` (output in `dist/app-plugin
 
 ### Shippo account
 
-You'll need a [Shippo account][api-keys]. Getting rates and validating addresses incur no charge; purchasing a label uses Shippo's discounted carrier rates and charges your account. The Claude Code and Codex plugins authorize per-user via OAuth on first use, so there's no API key to copy.
+You'll need a [Shippo account][api-keys]. Getting rates and validating addresses incur no charge; purchasing a label uses Shippo's discounted carrier rates and charges your account. The Claude Code, Codex, and Antigravity plugins authorize per-user via OAuth on first use, so there's no API key to copy.
 
 ## How it works
 
@@ -141,6 +168,7 @@ The skills teach the assistant *how* to ship across multiple API calls. The MCP 
 - `skills/`: canonical skill content (9 skills + 11 shared references). **Edit here; everything else flows from here.**
 - `providers/claude/plugin/`: Claude Code plugin distribution. 1:1 mirror of canonical via `scripts/sync.js`.
 - `providers/codex/plugin/`: OpenAI Codex plugin. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `.codex-plugin/plugin.json` + `.mcp.json` (hand-authored) carry the manifest and the OAuth MCP wiring. Cataloged from `.agents/plugins/marketplace.json` at the repo root.
+- `providers/antigravity/plugin/`: Google Antigravity plugin. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `plugin.json` (version injected from `package.json`), `mcp_config.json`, `assets/logo.svg`, and `README.md` are hand-authored. `scripts/check-antigravity-plugin.js` checks it against Antigravity's documented Marketplace rules.
 - `providers/clawhub/skills/shippo/`: ClawHub bundle distribution. The `SKILL.md` is auto-generated from `SKILL.md.template` (hand-curated framing) + canonical skill bodies via `scripts/compose-clawhub-digest.js`. References are auto-synced via `scripts/build-clawhub-bundle.js`.
 - `dist/app-plugin/`: the single `shippo-plugin.zip` for the Claude apps, built from `providers/claude/plugin/` by `scripts/build-app-plugin.js` (not committed; produced on demand and on release).
 - `scripts/`: sync, compose, and build helpers.
@@ -160,7 +188,7 @@ npm test
 git add -A && git commit -m "..."
 ```
 
-`npm test` runs all the sync steps (Claude Code + Codex mirrors, ClawHub digest compose, ClawHub references sync) and verifies the result is internally consistent. CI runs the same command. No `npm install` needed, the repo has no third-party dependencies, just scripts.
+`npm test` runs all the sync steps (Claude Code + Codex + Antigravity mirrors, ClawHub digest compose, ClawHub references sync) and verifies the result is internally consistent. CI runs the same command. No `npm install` needed, the repo has no third-party dependencies, just scripts.
 
 ### Preview your edit
 

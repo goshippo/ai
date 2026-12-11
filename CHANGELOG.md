@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+- Google Antigravity plugin channel (`providers/antigravity/plugin/`), ready for the Antigravity Marketplace partner catalog: `plugin.json` manifest (name, displayName, description, version, logo, three suggested prompts, author), `mcp_config.json` pointing at the hosted Shippo MCP (`https://mcp.shippo.com`, Streamable HTTP, per-user OAuth, no API key or headers), a bundled square logo (`assets/logo.svg`, Shippo's official mark with transparent padding), a Marketplace README, and the 9 skills mirrored from canonical by `scripts/sync.js`. `scripts/inject-version.js` keeps its `version` equal to `package.json:version`.
+- `scripts/check-antigravity-plugin.js` (in `npm test`) checks the plugin against Antigravity's documented Marketplace rules, with a `node:test` suite (`tests/antigravity-plugin.test.js`) proving each rule rejects a plugin that breaks it. The Validate workflow also checks `plugin.json` against Google's published JSON-Schema, runs the skills-ref validator on the new mirror, and extends the version match to five fields.
+- README install section for Antigravity (`agy plugin install`, plus `agy mcp add` / `~/.gemini/config/mcp_config.json` for the MCP server alone), and a CONTRIBUTING section on submitting to the Antigravity Marketplace.
+
+### Changed
+- Sign-in and re-authorize guidance in the shared skills is now client-neutral: `shippo-best-practices`, `upgrade-shippo`, and `shippo/references/error-reference.md` no longer name Claude Code, so the text reads correctly in every channel, including the new Antigravity plugin. `package.json:version` 1.5.4 -> 1.5.5; ClawHub bundle 1.4.4 -> 1.4.5.
+
 ## 1.5.2
 
 `package.json:version` 1.5.1 -> 1.5.2. Ships the parameter-casing and error-guidance corrections below to the Claude app-plugin release (`shippo-plugin.zip`).

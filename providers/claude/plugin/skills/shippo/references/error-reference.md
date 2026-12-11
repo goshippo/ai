@@ -129,7 +129,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Authentication failure
 - **Pattern:** HTTP 401, `"Invalid API token"`, `"Token does not exist"`, or `"Authentication credentials were not provided"`.
 - **Cause:** No valid OAuth token reached Shippo. Either the Shippo MCP OAuth session has not been authorized yet, or the token has expired or been revoked.
-- **Recovery:** Re-authorize the Shippo MCP OAuth session. In Claude Code, run `/mcp` and sign in. Confirm the authorized account has access to the resource.
+- **Recovery:** Re-authorize the Shippo MCP OAuth session from your client's MCP server settings (many agent CLIs open them with `/mcp`) and sign in. Confirm the authorized account has access to the resource.
 
 ### Object not found
 - **Pattern:** A valid-looking object ID returns a not-found error, e.g. `API request failed with status: 404 - {"detail":"Not found."}`.

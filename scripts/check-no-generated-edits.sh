@@ -9,7 +9,8 @@
 #   2. For each providers/ file changed, check if the change is "explained" by
 #      one of:
 #        (a) the file is on the editable-providers allowlist (LICENSE, README,
-#            .mcp.json, plugin.json, SKILL.md.template, .clawhubignore)
+#            .mcp.json, mcp_config.json, plugin.json, logo, SKILL.md.template,
+#            .clawhubignore)
 #        (b) a corresponding canonical source under skills/ also changed
 #            (e.g., providers/claude/plugin/skills/<name>/SKILL.md is
 #            explained by skills/<name>/SKILL.md changing)
@@ -37,6 +38,11 @@ ALLOWED_PATTERNS=(
   '^providers/codex/plugin/LICENSE$'
   '^providers/codex/plugin/\.mcp\.json$'
   '^providers/codex/plugin/\.codex-plugin/plugin\.json$'
+  '^providers/antigravity/plugin/README\.md$'
+  '^providers/antigravity/plugin/LICENSE$'
+  '^providers/antigravity/plugin/plugin\.json$'
+  '^providers/antigravity/plugin/mcp_config\.json$'
+  '^providers/antigravity/plugin/assets/logo\.svg$'
   '^providers/claude/plugin/\.mcp\.json$'
   '^providers/claude/plugin/\.claude-plugin/plugin\.json$'
   '^providers/clawhub/skills/shippo/SKILL\.md\.template$'
@@ -159,6 +165,25 @@ for file in $CHANGED_PROVIDERS; do
 
   # (c-codex) Codex shared references, explained by canonical references or a new-file add
   if echo "$file" | grep -qE '^providers/codex/plugin/skills/shippo/references/'; then
+    if canonical_reference_changed || is_added "$file"; then
+      continue
+    fi
+  fi
+
+  # (b-antigravity) Antigravity skills mirror, same rule as Codex: explained by
+  # a matching canonical skill change or by being a newly-added mirror file.
+  if echo "$file" | grep -qE '^providers/antigravity/plugin/skills/[^/]+/(SKILL|README)\.md$'; then
+    name=$(echo "$file" | sed -E 's|^providers/antigravity/plugin/skills/([^/]+)/.*$|\1|')
+    if [ -n "$name" ] && echo "$CHANGED_ALL" | grep -qE "^skills/${name}/(SKILL|README)\.md$"; then
+      continue
+    fi
+    if is_added "$file"; then
+      continue
+    fi
+  fi
+
+  # (c-antigravity) Antigravity shared references, explained by canonical references or a new-file add
+  if echo "$file" | grep -qE '^providers/antigravity/plugin/skills/shippo/references/'; then
     if canonical_reference_changed || is_added "$file"; then
       continue
     fi
