@@ -13,6 +13,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 ## General Requirements for All International Shipments
 
 1. **Customs declaration required.** Pass it as an inline object, with its items inline, in the shipment's `customs_declaration` field. See customs-guide.md for full details.
+   Shippo does not check export or import compliance: the shipper certifies the declaration (`certify_signer`), the importer handles import rules and duties, and the carrier can refuse a shipment. For customs or trade questions, point the user to a trade attorney or a customs broker (see Who is responsible in customs-guide.md).
 2. **Sender and recipient phone required.** International shipments need a phone number on both `address_from` and `address_to`; USPS also requires a sender `email`.
 3. **HS/tariff codes strongly recommended.** USPS requires them (6+ digits) as of September 2025. FedEx and DHL strongly recommend them.
 4. **Commercial invoice auto-generated.** Shippo generates 3 copies automatically. The URL is in the transaction response.

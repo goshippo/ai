@@ -14,6 +14,8 @@ International labels require customs documentation before the shipment can be cr
 
 `CreateCustomsItem` and `CreateCustomsDeclaration` exist and store reusable objects, but the hosted MCP cannot use their object_ids: the declaration's `items`, `CreateShipment.customs_declaration`, and each `CreateBatch` shipment's `customs_declaration` accept inline objects only. Do not call them as part of a label or batch workflow.
 
+**Who is responsible.** Shippo passes the customs data to the carrier; it does not check that a shipment meets export or import rules. The shipper, through the person named in `certify_signer`, certifies that the declaration is accurate and that export filing requirements are met (the commercial invoice prints that statement over their name). The importer is responsible for import rules, duties and taxes, and the carrier can require more details or refuse a shipment. Tell the user this once, when you build their first customs declaration. Do not give legal advice: for customs or trade questions, point the user to a trade attorney or a customs broker.
+
 ---
 
 ## Step 1: Build Customs Items
@@ -225,7 +227,7 @@ Sources (official text on eCFR; Cornell's LII at law.cornell.edu/cfr/text/15 has
 - [15 CFR Part 30](https://www.ecfr.gov/current/title-15/part-30): the full Foreign Trade Regulations
 
 ### Restricted and Prohibited Items
-The Shippo API does not enforce import/export restrictions. The user is responsible for ensuring their goods are legal to ship to the destination country. If the user mentions shipping batteries, liquids, food, plants, or weapons, advise them to check destination country import regulations.
+The Shippo API does not enforce import/export restrictions (see Who is responsible above). The user is responsible for ensuring their goods are legal to ship to the destination country. If the user mentions shipping batteries, liquids, food, plants, or weapons, advise them to check destination country import regulations.
 
 ---
 
