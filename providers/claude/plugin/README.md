@@ -30,7 +30,7 @@ Or just describe what you're doing in natural language and Claude will pick the 
 
 ## Setup
 
-The plugin's `.mcp.json` points at the hosted Shippo MCP server at `https://mcp.shippo.com` over Streamable HTTP with per-user Shippo OAuth. There is no API key to copy and no `SHIPPO_API_KEY` to set.
+The plugin's `.mcp.json` points at the hosted Shippo MCP server at `https://mcp.shippo.com` over Streamable HTTP with per-user Shippo OAuth. The file declares no `env`, no `headers` and no key of any kind: there is no API key to copy, nothing to set in your environment, and the plugin never reads a credential from your machine.
 
 ### 1. Install the plugin
 

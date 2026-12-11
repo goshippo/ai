@@ -14,6 +14,7 @@
 - Validate workflow: `claude plugin validate` now runs with `--strict` on Claude Code 2.1.341 (was 2.1.163 without `--strict`), and the step fails if the CLI's plugin directory checks report anything. The older CLI warns on the directory listing fields and does not check the plugin's MCP server entries.
 
 ### Fixed
+- Claude plugin README: the setup paragraph named an environment variable for an API key the plugin does not use. Anthropic's directory scan holds a version back for that ("May use a credential from the user's machine"), so the sentence now states that the plugin reads no credential and names no variable.
 - `server.json`: the local bridge package is listed at 3.0.4 (was 3.0.3, one release behind npm), `websiteUrl` points at the current docs page (`/guides/mcp-server`), and the listing version is 1.0.1 so the MCP Registry entry can be re-published. The live registry entry still dates from 2026-07-10 and carries no package entry until that re-publish happens.
 
 ## 1.5.5
