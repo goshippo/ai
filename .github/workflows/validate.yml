@@ -247,6 +247,10 @@ jobs:
                "https://json.schemastore.org/claude-code-marketplace.json"),
               ("providers/claude/plugin/.claude-plugin/plugin.json",
                "https://json.schemastore.org/claude-code-plugin-manifest.json"),
+              # MCP Registry listing source; the registry validates against
+              # this schema at publish time (for example description length).
+              ("server.json",
+               "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"),
           ]
 
           failed = False
@@ -321,16 +325,42 @@ jobs:
       - name: Smoke-test plugin loader (claude plugin validate)
         run: |
           set -e
+          set -o pipefail
           # First-party loader smoke test. Runs the actual Claude Code CLI's
           # plugin validator against our bundle to catch loader-rejected
           # cases the JSON/YAML schema checks miss (missing required fields,
           # frontmatter that the agent-skills spec accepts but the Claude
           # Code loader rejects, malformed .mcp.json, etc.). No API key
           # needed, validate runs offline against local files.
-          bash scripts/retry.sh 3 npm install -g @anthropic-ai/claude-code@2.1.163
+          #
+          # --strict turns warnings into failures (unknown manifest fields, a
+          # missing version/description/author). The pin must stay at 2.1.281
+          # or later: older CLIs do not check the plugin's MCP server entries
+          # and do not run the plugin directory checks gated below.
+          bash scripts/retry.sh 3 npm install -g @anthropic-ai/claude-code@2.1.341
+          # The CLI ships as a native binary that its postinstall script puts
+          # in place. npm versions that hold install scripts for approval skip
+          # it, which leaves `claude` unable to start, so run it explicitly
+          # (harmless when npm already ran it: it re-links the same binary).
+          node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
           claude --version
-          claude plugin validate .claude-plugin/marketplace.json
-          claude plugin validate providers/claude/plugin
+          claude plugin validate --strict .claude-plugin/marketplace.json
+          claude plugin validate --strict providers/claude/plugin | tee /tmp/plugin-validate.txt
+          # --strict does not fail on the "plugin directory checks" (missing
+          # icon, missing privacy policy link, ...): the CLI prints them and
+          # still exits 0. Fail on any directory WARNING so a later edit cannot
+          # drop the icon file or the README privacy link unnoticed. A directory
+          # NOTE is expected and allowed: the privacy policy link lives in the
+          # plugin README, not in plugin.json, because the directory's own
+          # validator reports listing fields in plugin.json as warnings. The
+          # wording belongs to the pinned CLI version above; re-check it when
+          # the pin moves.
+          if grep -q 'plugin directory warning' /tmp/plugin-validate.txt; then
+            echo "::error::claude plugin validate reported plugin directory warnings for providers/claude/plugin (see the output above)"
+            exit 1
+          fi
+          grep -q 'Plugin directory checks' /tmp/plugin-validate.txt \
+            || (echo "::error::claude plugin validate did not run its plugin directory checks; the gate above cannot be trusted"; exit 1)
 
       - name: Smoke-test plugin install (end-to-end install flow)
         run: |
