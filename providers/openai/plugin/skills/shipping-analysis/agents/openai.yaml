@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shippo Shipping Analysis"
+  short_description: "Analyze shipping costs and optimize carrier mix"
+  default_prompt: "Analyze my recent Shippo shipping spend and suggest savings."

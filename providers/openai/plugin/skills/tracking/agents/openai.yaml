@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shippo Tracking"
+  short_description: "Track packages across carriers"
+  default_prompt: "Track this package with Shippo and summarize its delivery status."
