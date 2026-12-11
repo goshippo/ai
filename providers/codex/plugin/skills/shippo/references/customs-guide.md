@@ -223,11 +223,12 @@ Use `NOEEI_30_36` (Canada) or `NOEEI_30_37_a` (other destinations) by default, w
 
 Then explain that EEI must be filed in AES before shipping, ask the user for the ITN, set `eel_pfc` to `AES_ITN`, and put the ITN in `aes_itn`. Whether a shipment needs EEI is the exporter's responsibility, not Shippo's; the cases above are the common ones, not the full list.
 
-Sources (Foreign Trade Regulations and the EAR, official text on eCFR):
-- [15 CFR 30.37](https://www.ecfr.gov/current/title-15/part-30/section-30.37): the low-value exemption, per Schedule B or HTS code (`NOEEI_30_37_a`)
-- [15 CFR 30.36](https://www.ecfr.gov/current/title-15/part-30/section-30.36): the Canada exemption and its exceptions (`NOEEI_30_36`)
-- [15 CFR 30.2](https://www.ecfr.gov/current/title-15/part-30/section-30.2): exports that need EEI at any value (paragraph (a)(1)(iv))
-- [15 CFR 758.1](https://www.ecfr.gov/current/title-15/part-758/section-758.1): when the EAR requires EEI, including Country Groups E:1 and E:2
+Sources (official text on eCFR; Cornell's LII at law.cornell.edu/cfr/text/15 has the same text in an easier layout):
+- [15 CFR 30.37(a)](https://www.ecfr.gov/current/title-15/part-30/section-30.37#p-30.37(a)): the low-value exemption, per Schedule B or HTS code, whatever the shipment's total (`NOEEI_30_37_a`)
+- [15 CFR 30.36](https://www.ecfr.gov/current/title-15/part-30/section-30.36): the Canada exemption, which does not cover goods stored in or passing through Canada to a third country (`NOEEI_30_36`)
+- [15 CFR 30.2(a)(1)(iv)](https://www.ecfr.gov/current/title-15/part-30/section-30.2#p-30.2(a)(1)(iv)): exports that need EEI at any value; its note covers Country Groups E:1 and E:2
+- [15 CFR 758.1(b)](https://www.ecfr.gov/current/title-15/part-758/section-758.1#p-758.1(b)): when the EAR requires EEI
+- [15 CFR Part 30](https://www.ecfr.gov/current/title-15/part-30): the full Foreign Trade Regulations
 
 ### Restricted and Prohibited Items
 The Shippo API does not enforce import/export restrictions. The user is responsible for ensuring their goods are legal to ship to the destination country. If the user mentions shipping batteries, liquids, food, plants, or weapons, advise them to check destination country import regulations.
