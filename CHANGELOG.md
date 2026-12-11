@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+No `package.json:version` bump: nothing the Claude plugin or the other channels ship changes.
+
+### Added
+- OpenAI plugin directory package. `scripts/build-openai-plugin.js` (`npm run build:openai-plugin`) builds `dist/openai-plugin/shippo-openai-plugin.zip`, the upload that updates Shippo's listing in OpenAI's plugin directory (ChatGPT and Codex), from the canonical skills and shared references, the Shippo icon, a hand-edited Codex-format manifest (`providers/openai/plugin/.codex-plugin/plugin.json`) and per-skill `agents/openai.yaml` metadata. The manifest carries the live listing's values with package version 2.1.0 (independent of `package.json:version`), `websiteURL` set to `https://goshippo.com`, the `skills` path, and the icon as `logo` and `composerIcon`. The `upgrade-shippo` short description now describes API version change guidance. `--check` (`npm run check:openai-plugin`, in `npm test`) enforces OpenAI's listing limits, HTTPS links, a semantic version, the listing's identifier, at most three starter prompts, skill frontmatter and resolvable references, and rejects MCP config, hooks, app references and credentials. A `node:test` suite (`tests/openai-plugin.test.js`) covers each rule. CONTRIBUTING describes the upload steps.
+
+## 1.5.11
+
 `package.json:version` 1.5.10 -> 1.5.11. Ships a new icon in the Claude app-plugin release.
 
 ### Changed

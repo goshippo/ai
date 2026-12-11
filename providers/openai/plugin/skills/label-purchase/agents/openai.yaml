@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shippo Label Purchase"
+  short_description: "Buy domestic and international shipping labels"
+  default_prompt: "Buy the best shipping label for this package with Shippo."
