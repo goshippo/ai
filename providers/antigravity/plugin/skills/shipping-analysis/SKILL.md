@@ -15,7 +15,7 @@ description: Analyze shipping costs, compare carriers, optimize package dimensio
 
 1. Confirm origin address, destination list (or use representative cities), and parcel details.
 2. Call `ListCarrierAccounts` to see configured carriers.
-3. Call `CreateShipment` per destination to collect rates. Creating shipments is free; only `CreateTransaction` costs money.
+3. Call `CreateShipment` per destination to collect rates. Creating a shipment does not buy a label; labels are bought with `CreateTransaction` (or `PurchaseBatch` for a batch). Check [Shippo API pricing](https://goshippo.com/pricing/api) for what rate requests cost on the user's plan, and keep the destination list deliberate.
 4. Write results to `analysis/` directory (markdown report + CSV). Columns: Route, Destination, Carrier, Service, Cost, Currency, EstimatedDays, Zone.
 
 ---

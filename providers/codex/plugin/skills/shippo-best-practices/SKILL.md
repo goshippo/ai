@@ -16,7 +16,7 @@ description: >-
 -->
 
 
-Latest Shippo API version: **2018-02-08**. Send via the `Shippo-API-Version` header.
+Latest Shippo API version: **2018-02-08**. Through the hosted MCP you do not set it: its operations take no version parameter. For direct REST calls, send it in the `Shippo-API-Version` header; without the header the API uses your account's default version.
 
 ## Using the Shippo MCP
 
@@ -72,10 +72,11 @@ Label and batch purchases charge the authorized Shippo account for real money. B
 
 ## Key documentation
 
-- [API Concepts](https://docs.goshippo.com/docs/api_concepts/apiversioning): request shapes, versioning, auth
-- [Address Validation Guide](https://docs.goshippo.com/docs/addresses/address_validation): validation depth varies by country
-- [Customs Reference](https://docs.goshippo.com/docs/exporting/internationalshipments): incoterms, contents types, HS codes
-- [Carrier Accounts](https://docs.goshippo.com/docs/shipping/carrieraccounts): managed vs custom accounts
-- [Webhooks](https://docs.goshippo.com/docs/tracking/webhooks): event types, signature verification
+- [API Versions](https://docs.goshippo.com/api-concepts/api-versioning): how versioning works and how to set a version
+- [Address Validation Guide](https://docs.goshippo.com/addresses/address-validation): validation depth varies by country
+- [Customs Reference](https://docs.goshippo.com/international-shipping/international-shipping): customs declarations and items, incoterms, contents types
+- [Carrier Accounts](https://docs.goshippo.com/carriers/carrier-accounts): managed vs custom accounts
+- [Webhooks](https://docs.goshippo.com/tracking/webhooks): event types and payloads
+- [Webhook Security](https://docs.goshippo.com/tracking/webhook-security): IP allowlist, URL token, HMAC
 
-(Once Mintlify migration completes, `.md` URL suffixes will provide raw markdown access for AI agents.)
+Append `.md` to any docs URL for raw markdown (for example `https://docs.goshippo.com/tracking/webhooks.md`). The page index is at `https://docs.goshippo.com/llms.txt`.
