@@ -32,18 +32,16 @@ function tmpDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-// Copy the plugin source, canonical skills and icon, apply `mutate`, and
-// return the check's errors.
+// Copy the plugin source and canonical skills, apply `mutate`, and return the
+// check's errors.
 function withCopy(mutate) {
   const dir = tmpDir('openai-plugin-');
   const opts = {
     sourceDir: path.join(dir, 'plugin'),
     skillsDir: path.join(dir, 'skills'),
-    iconPath: path.join(dir, 'icon.png'),
   };
   fs.cpSync(DEFAULTS.sourceDir, opts.sourceDir, { recursive: true });
   fs.cpSync(DEFAULTS.skillsDir, opts.skillsDir, { recursive: true });
-  fs.copyFileSync(DEFAULTS.iconPath, opts.iconPath);
   try {
     mutate(opts);
     return checkPlugin(opts);
@@ -131,6 +129,7 @@ test('builds a deterministic root-level ZIP of the canonical skills, without REA
 
     const manifestSrc = fs.readFileSync(path.join(DEFAULTS.sourceDir, '.codex-plugin', 'plugin.json'));
     assert.ok(files.get('.codex-plugin/plugin.json').equals(manifestSrc), 'manifest must be packaged byte for byte at the archive root');
+    assert.ok(files.get('assets/icon.png').equals(fs.readFileSync(path.join(DEFAULTS.sourceDir, 'assets', 'icon.png'))), 'icon must be the committed listing icon');
     assert.equal(JSON.parse(manifestSrc).name, PLUGIN_NAME);
     for (const skill of CANONICAL_SKILLS) {
       const canonical = fs.readFileSync(path.join(DEFAULTS.skillsDir, skill, 'SKILL.md'));
@@ -225,14 +224,62 @@ test('rejects a manifest that does not name the skills directory', () => {
   assertRejects(withCopy(o => editManifest(o, m => { delete m.skills; })), /skills must be "\.\/skills\/"/);
 });
 
-test('rejects a missing, unresolved, or non-square listing icon', () => {
+function iconPath(o) {
+  return path.join(o.sourceDir, 'assets', 'icon.png');
+}
+
+// Rewrite the committed PNG's IHDR width and height.
+function resizePng(o, width, height) {
+  const png = Buffer.from(fs.readFileSync(iconPath(o)));
+  png.writeUInt32BE(width, 16);
+  png.writeUInt32BE(height, 20);
+  fs.writeFileSync(iconPath(o), png);
+}
+
+test('rejects a missing or unresolved listing icon', () => {
   assertRejects(withCopy(o => editManifest(o, m => { delete m.interface.logo; })), /interface\.logo is required/);
+  assertRejects(withCopy(o => editManifest(o, m => { delete m.interface.composerIcon; })), /interface\.composerIcon is required/);
+  assertRejects(withCopy(o => fs.rmSync(iconPath(o))), /logo points at \.\/assets\/icon\.png, which is not in the package/);
   assertRejects(withCopy(o => editManifest(o, m => { m.interface.composerIcon = './assets/missing.png'; })), /composerIcon points at \.\/assets\/missing\.png, which is not in the package/);
+});
+
+test('rejects an icon that is not square, under 48x48, over 5 MiB, or not an image type OpenAI accepts', () => {
+  assertRejects(withCopy(o => resizePng(o, 256, 128)), /must be square \(got 256x128\)/);
+  assertRejects(withCopy(o => resizePng(o, 32, 32)), /must be at least 48x48/);
+  assertRejects(withCopy(o => fs.appendFileSync(iconPath(o), Buffer.alloc(5 * 1024 * 1024))), /larger than 5 MiB/);
   assertRejects(withCopy(o => {
-    const png = Buffer.from(fs.readFileSync(o.iconPath));
-    png.writeUInt32BE(512, 20); // height != width
-    fs.writeFileSync(o.iconPath, png);
-  }), /must be square/);
+    fs.renameSync(iconPath(o), path.join(o.sourceDir, 'assets', 'icon.gif'));
+    editManifest(o, m => { m.interface.logo = './assets/icon.gif'; m.interface.composerIcon = './assets/icon.gif'; });
+  }), /must be a PNG, JPEG, WebP or SVG/);
+  assertRejects(withCopy(o => fs.writeFileSync(iconPath(o), 'not an image')), /not a readable PNG image/);
+});
+
+test('measures JPEG and WebP icons', () => {
+  // Minimal headers: JPEG SOI + SOF0 (height, width); WebP RIFF + VP8X canvas (width-1, height-1).
+  const jpeg = (w, h) => Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, h >> 8, h & 0xff, w >> 8, w & 0xff, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const webp = (w, h) => {
+    const b = Buffer.alloc(30);
+    b.write('RIFF', 0, 'ascii');
+    b.writeUInt32LE(22, 4);
+    b.write('WEBPVP8X', 8, 'ascii');
+    b.writeUInt32LE(10, 16);
+    b.writeUIntLE(w - 1, 24, 3);
+    b.writeUIntLE(h - 1, 27, 3);
+    return b;
+  };
+  const useIcon = (o, name, data) => {
+    fs.rmSync(iconPath(o));
+    fs.writeFileSync(path.join(o.sourceDir, 'assets', name), data);
+    editManifest(o, m => { m.interface.logo = `./assets/${name}`; m.interface.composerIcon = `./assets/${name}`; });
+  };
+  assert.deepEqual(withCopy(o => useIcon(o, 'icon.jpg', jpeg(256, 256))), []);
+  assertRejects(withCopy(o => useIcon(o, 'icon.jpg', jpeg(300, 200))), /icon\.jpg must be square \(got 300x200\)/);
+  assert.deepEqual(withCopy(o => useIcon(o, 'icon.webp', webp(512, 512))), []);
+  assertRejects(withCopy(o => useIcon(o, 'icon.webp', webp(40, 40))), /icon\.webp must be at least 48x48/);
+});
+
+test('rejects an asset the manifest does not name', () => {
+  assertRejects(withCopy(o => fs.copyFileSync(iconPath(o), path.join(o.sourceDir, 'assets', 'old-icon.png'))), /assets\/old-icon\.png: not named by any icon field/);
 });
 
 test('rejects MCP configuration in the package', () => {

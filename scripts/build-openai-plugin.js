@@ -11,17 +11,19 @@
  * for inspection:
  *
  *   .codex-plugin/plugin.json                  manifest (Codex format)
- *   assets/icon.png                            listing icon (logo, composerIcon)
+ *   assets/icon.png                            listing icon (logo and composerIcon)
  *   skills/<skill>/SKILL.md                    canonical skills/<skill>/SKILL.md
  *   skills/<skill>/agents/openai.yaml          per-skill interface metadata
  *   skills/<skill>/shippo/references/*.md      canonical skills/shippo/references/,
  *                                              only in skills that cite them
  *
  * Sources:
- *   providers/openai/plugin/.codex-plugin/plugin.json      hand-edited manifest
+ *   providers/openai/plugin/.codex-plugin/plugin.json          hand-edited manifest
+ *   providers/openai/plugin/assets/icon.png                    the listing icon
+ *                                                              (Shippo's logo, as
+ *                                                              the listing shows it)
  *   providers/openai/plugin/skills/<skill>/agents/openai.yaml  hand-edited
  *   skills/<skill>/ (every file but README.md) and skills/shippo/references/*.md
- *   providers/claude/plugin/.claude-plugin/icon.png       (the one Shippo icon)
  *
  * The manifest `version` is the listing's package version. It is independent
  * of package.json:version, and every upload must use a version OpenAI has not
@@ -42,7 +44,9 @@
  *              most 80), category, capabilities (an array), four HTTPS listing
  *              URLs with no embedded credentials, at most 3 unique default
  *              prompts of at most 128 characters, and logo + composerIcon that
- *              resolve to a square image in the package. No mcpServers, hooks,
+ *              resolve to a square PNG, JPEG, WebP or SVG in the package, at
+ *              least 48x48 (raster at most 4096 a side) and at most 5 MiB. No
+ *              mcpServers, hooks,
  *              apps, $schema, test_credentials, reviewer_instructions, or
  *              credential-like keys anywhere.
  *   skills     the canonical skill set, each with an openai.yaml; SKILL.md
@@ -55,7 +59,8 @@
  *   package    files at the archive root only; no README.md, .mcp.json,
  *              mcp.json, .app.json, hooks, or root plugin.json; nothing that
  *              looks like a live secret; no unexpected files in
- *              providers/openai/plugin/.
+ *              providers/openai/plugin/ (assets must be referenced by the
+ *              manifest).
  *
  * Zero dependencies: the ZIP writer (deflate via Node's zlib + a small CRC-32)
  * mirrors scripts/build-app-plugin.js, duplicated so this build does not touch
@@ -83,7 +88,6 @@ const ROOT = path.resolve(__dirname, '..');
 const DEFAULTS = {
   sourceDir: path.join(ROOT, 'providers', 'openai', 'plugin'),
   skillsDir: path.join(ROOT, 'skills'),
-  iconPath: path.join(ROOT, 'providers', 'claude', 'plugin', '.claude-plugin', 'icon.png'),
   outDir: path.join(ROOT, 'dist', 'openai-plugin'),
 };
 const ZIP_NAME = 'shippo-openai-plugin.zip';
@@ -93,7 +97,6 @@ const STAGE_NAME = 'package';
 // Shippo listing.
 const PLUGIN_NAME = 'app-6a3be8ce7d0c81918cb8bcc8f6d0008e';
 const MANIFEST_REL = '.codex-plugin/plugin.json';
-const ICON_REL = 'assets/icon.png';
 const SKILLS_FIELD = './skills/';
 const OPENAI_YAML_REL = 'agents/openai.yaml';
 const REFS_REL = 'shippo/references';
@@ -435,7 +438,40 @@ function imageSize(name, data) {
     if (vb.length === 4 && vb.every(Number.isFinite)) return { width: vb[2], height: vb[3] };
     return null;
   }
-  return undefined; // JPEG / WebP: not measured here.
+  if (ext === '.jpg' || ext === '.jpeg') {
+    if (data.length < 4 || data[0] !== 0xff || data[1] !== 0xd8) return null;
+    let p = 2;
+    while (p + 9 < data.length) {
+      if (data[p] !== 0xff) return null;
+      const marker = data[p + 1];
+      if (marker === 0xff) {
+        p += 1; // fill byte
+        continue;
+      }
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+        p += 2; // standalone marker, no length
+        continue;
+      }
+      // Start-of-frame markers (C0 to CF, except DHT C4, JPG C8, DAC CC) carry the size.
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+        return { width: data.readUInt16BE(p + 7), height: data.readUInt16BE(p + 5) };
+      }
+      p += 2 + data.readUInt16BE(p + 2);
+    }
+    return null;
+  }
+  if (ext === '.webp') {
+    if (data.length < 30 || data.toString('ascii', 0, 4) !== 'RIFF' || data.toString('ascii', 8, 12) !== 'WEBP') return null;
+    const chunk = data.toString('ascii', 12, 16);
+    if (chunk === 'VP8 ') return { width: data.readUInt16LE(26) & 0x3fff, height: data.readUInt16LE(28) & 0x3fff };
+    if (chunk === 'VP8L') {
+      const bits = data.readUInt32LE(21);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+    }
+    if (chunk === 'VP8X') return { width: data.readUIntLE(24, 3) + 1, height: data.readUIntLE(27, 3) + 1 };
+    return null;
+  }
+  return null;
 }
 
 function checkIcons(errors, manifest, files) {
@@ -460,9 +496,9 @@ function checkIcons(errors, manifest, files) {
     }
     if (data.length > MAX_ICON_BYTES) errors.push(`${where}: ${v} is larger than 5 MiB`);
     const size = imageSize(rel, data);
-    if (size === null) {
-      errors.push(`${where}: could not read the dimensions of ${v}`);
-    } else if (size) {
+    if (!size) {
+      errors.push(`${where}: ${v} is not a readable ${path.extname(rel).slice(1).toUpperCase()} image (could not read its dimensions)`);
+    } else {
       if (size.width !== size.height) errors.push(`${where}: ${v} must be square (got ${size.width}x${size.height})`);
       if (Math.min(size.width, size.height) < 48) errors.push(`${where}: ${v} must be at least 48x48 (got ${size.width}x${size.height})`);
       if (path.extname(rel).toLowerCase() !== '.svg' && Math.max(size.width, size.height) > 4096) {
@@ -499,25 +535,28 @@ function checkSource(errors, sourceDir, canonical) {
     return [];
   }
   const yamls = [];
+  const assets = [];
   for (const { rel } of walk(sourceDir)) {
     const where = `providers/openai/plugin/${rel}`;
+    const base = path.posix.basename(rel);
+    if (Object.prototype.hasOwnProperty.call(FORBIDDEN_FILES, base)) {
+      errors.push(`${where} is not allowed: ${FORBIDDEN_FILES[base]}`);
+      continue;
+    }
     if (rel === MANIFEST_REL) continue;
     const m = rel.match(/^skills\/([^/]+)\/agents\/openai\.yaml$/);
     if (m) {
       if (canonical.includes(m[1])) yamls.push(m[1]);
       else errors.push(`${where}: no canonical skill "${m[1]}" in skills/ (remove the file or add the skill)`);
-      continue;
-    }
-    const base = path.posix.basename(rel);
-    if (Object.prototype.hasOwnProperty.call(FORBIDDEN_FILES, base)) {
-      errors.push(`${where} is not allowed: ${FORBIDDEN_FILES[base]}`);
+    } else if (rel.startsWith('assets/')) {
+      assets.push(rel);
     } else if (rel === 'plugin.json') {
       errors.push(`${where} is not allowed: a root plugin.json turns the package into the portable format, and OpenAI then ignores .codex-plugin/plugin.json`);
     } else {
-      errors.push(`${where}: unexpected file (only ${MANIFEST_REL} and skills/<skill>/${OPENAI_YAML_REL} live here; skill content comes from skills/)`);
+      errors.push(`${where}: unexpected file (only ${MANIFEST_REL}, the icons it names under assets/, and skills/<skill>/${OPENAI_YAML_REL} live here; skill content comes from skills/)`);
     }
   }
-  return yamls;
+  return { yamls, assets };
 }
 
 /**
@@ -526,7 +565,7 @@ function checkSource(errors, sourceDir, canonical) {
  * Nothing is written.
  */
 function collectPackage(opts = {}) {
-  const { sourceDir, skillsDir, iconPath } = { ...DEFAULTS, ...opts };
+  const { sourceDir, skillsDir } = { ...DEFAULTS, ...opts };
   const errors = [];
   const files = new Map();
   const add = (name, data) => {
@@ -536,7 +575,7 @@ function collectPackage(opts = {}) {
 
   const canonical = canonicalSkillNames(skillsDir);
   if (canonical.length === 0) errors.push('skills/: no canonical skills found (expected skills/<name>/SKILL.md)');
-  const yamls = checkSource(errors, sourceDir, canonical);
+  const { yamls, assets } = checkSource(errors, sourceDir, canonical);
 
   // Manifest.
   let manifest = null;
@@ -554,9 +593,16 @@ function collectPackage(opts = {}) {
     add(MANIFEST_REL, raw);
   }
 
-  // Icon.
-  if (!fs.existsSync(iconPath)) errors.push(`${ICON_REL}: icon source not found: ${path.relative(ROOT, iconPath)}`);
-  else add(ICON_REL, fs.readFileSync(iconPath));
+  // Icons: every file under assets/ must be one the manifest names.
+  const named = new Set();
+  const iface = isObject(manifest) && isObject(manifest.interface) ? manifest.interface : {};
+  for (const key of Object.keys(ICON_FIELDS)) {
+    if (typeof iface[key] === 'string' && iface[key].startsWith('./')) named.add(path.posix.normalize(iface[key].slice(2)));
+  }
+  for (const rel of assets) {
+    if (manifest && !named.has(rel)) errors.push(`providers/openai/plugin/${rel}: not named by any icon field in the manifest (remove it)`);
+    add(rel, fs.readFileSync(path.join(sourceDir, ...rel.split('/'))));
+  }
 
   // Skills.
   const refFiles = walk(path.join(skillsDir, ...REFS_REL.split('/'))).filter(f => f.rel.endsWith('.md'));
@@ -780,7 +826,7 @@ function run(opts = {}) {
     return 1;
   }
   log(`  ✓ ${path.relative(ROOT, result.zipPath) || result.zipPath} (v${result.version}, ${result.entries.length} files, ${result.bytes} bytes)`);
-  log(`Upload it to the existing Shippo plugin in OpenAI's plugin dashboard. Every upload needs a manifest version OpenAI has not seen for this plugin.`);
+  log(`Upload it with "Create draft from ZIP" on the existing Shippo plugin in OpenAI's plugin dashboard. Every upload needs a manifest version OpenAI has not seen for this plugin.`);
   return 0;
 }
 

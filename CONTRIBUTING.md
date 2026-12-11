@@ -236,14 +236,15 @@ OpenAI's plugin directory publishes one Shippo listing to both ChatGPT and Codex
 `scripts/build-openai-plugin.js` builds the ZIP from these sources:
 
 - `providers/openai/plugin/.codex-plugin/plugin.json` (hand-edited): the Codex-format manifest with the listing text, links and starter prompts. Its `name` is the existing listing's identifier; keep it unchanged.
+- `providers/openai/plugin/assets/icon.png`: the listing icon (`logo` and `composerIcon`), the Shippo logo the listing already shows. It is not the Claude plugin's icon; replacing it changes the icon ChatGPT and Codex users see.
 - `providers/openai/plugin/skills/<skill>/agents/openai.yaml` (hand-edited): each skill's display name, short description and default prompt.
-- At build time: each canonical `skills/<skill>/SKILL.md`, the shared references from `skills/shippo/references/` (copied into every skill that cites them, as `skills/<skill>/shippo/references/`), and the Shippo icon from `providers/claude/plugin/.claude-plugin/icon.png`. READMEs are left out.
+- At build time: each canonical `skills/<skill>/SKILL.md` and the shared references from `skills/shippo/references/` (copied into every skill that cites them, as `skills/<skill>/shippo/references/`). READMEs are left out.
 
 To update the listing:
 
 1. Bump `version` in `providers/openai/plugin/.codex-plugin/plugin.json` (see [Version discipline](#openai-plugin-directory-package-version-decoupled)).
-2. Run `npm run build:openai-plugin`. It writes `dist/openai-plugin/shippo-openai-plugin.zip` (files at the archive root) and an unpacked copy in `dist/openai-plugin/package/`. `npm run check:openai-plugin` runs the same checks without writing anything, and `npm test` runs it too. The checks enforce OpenAI's listing limits and fail on an MCP config file, `mcpServers`, hooks, app references, `test_credentials`, `reviewer_instructions`, or anything credential-like.
-3. In OpenAI's plugin dashboard, open the existing Shippo plugin and upload the ZIP with **Create draft from ZIP** (OpenAI's docs call this step **Upload plugin to make changes**). Upload to the existing plugin, never as a new one: OpenAI applies updates, including added or removed skills, through the same plugin.
+2. Run `npm run build:openai-plugin`. It writes `dist/openai-plugin/shippo-openai-plugin.zip` (files at the archive root) and an unpacked copy in `dist/openai-plugin/package/`. `npm run check:openai-plugin` runs the same checks without writing anything, and `npm test` runs it too. The checks enforce OpenAI's listing limits (including a square PNG, JPEG, WebP or SVG icon of at least 48x48 and at most 5 MiB) and fail on an MCP config file, `mcpServers`, hooks, app references, `test_credentials`, `reviewer_instructions`, or anything credential-like.
+3. In OpenAI's plugin dashboard, open the existing Shippo plugin and select **Create draft from ZIP** in the version bar, next to the version picker (OpenAI's docs call this step **Upload plugin to make changes**). Do not use **Upload plugin** on the Plugins list page: that starts a new plugin, and OpenAI applies updates, including added or removed skills, through the existing one.
 4. The upload becomes a draft package version with its own automated checks and review. Resolve the findings under **Metadata & Skills**, then submit the draft for review. Publishing the approved version replaces the previous package version.
 5. A current tool scan of the MCP server is required before the final submission. In the plugin's **MCPs** view, select **Rescan** under **Issues** and wait for the scan to finish.
 

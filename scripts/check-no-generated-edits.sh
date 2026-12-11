@@ -10,7 +10,7 @@
 #      one of:
 #        (a) the file is on the editable-providers allowlist (LICENSE, README,
 #            .mcp.json, mcp_config.json, plugin.json, logo, SKILL.md.template,
-#            .clawhubignore, the OpenAI package's openai.yaml files)
+#            .clawhubignore, the OpenAI package's icon and openai.yaml files)
 #        (b) a corresponding canonical source under skills/ also changed
 #            (e.g., providers/claude/plugin/skills/<name>/SKILL.md is
 #            explained by skills/<name>/SKILL.md changing)
@@ -51,6 +51,7 @@ ALLOWED_PATTERNS=(
   # OpenAI plugin directory package sources (scripts/build-openai-plugin.js
   # reads the skill content itself from canonical skills/ at build time).
   '^providers/openai/plugin/\.codex-plugin/plugin\.json$'
+  '^providers/openai/plugin/assets/icon\.png$'
   '^providers/openai/plugin/skills/[^/]+/agents/openai\.yaml$'
 )
 
