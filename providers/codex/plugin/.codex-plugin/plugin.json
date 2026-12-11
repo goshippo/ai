@@ -1,6 +1,6 @@
 {
   "name": "shippo",
-  "version": "1.5.8",
+  "version": "1.5.9",
   "description": "Ship packages with Shippo. Multi-carrier rate shopping, label generation, package tracking, address validation, customs declarations, and batch processing from CSV files.",
   "author": {
     "name": "Shippo",
@@ -26,7 +26,7 @@
   "interface": {
     "displayName": "Shippo",
     "shortDescription": "Multi-carrier shipping: rates, labels, tracking, address validation.",
-    "longDescription": "Bundles Shippo's shipping skills (rate shopping, label purchase, tracking, address validation, batch shipping, shipping analysis, best-practices, SDK upgrades) and wires the remote Shippo MCP server over Streamable HTTP with per-user Shippo OAuth.",
+    "longDescription": "Bundles Shippo's shipping skills (rate shopping, label purchase, tracking, address validation, batch shipping, shipping analysis, best-practices, API-version change guidance) and wires the remote Shippo MCP server over Streamable HTTP with per-user Shippo OAuth.",
     "developerName": "Shippo",
     "category": "Productivity",
     "websiteURL": "https://goshippo.com",

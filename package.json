@@ -1,6 +1,6 @@
 {
   "name": "@goshippo/ai",
-  "version": "1.5.8",
+  "version": "1.5.9",
   "description": "Shippo's AI distribution surfaces: Claude Code plugin, ClawHub skill, and future provider channels.",
   "private": true,
   "homepage": "https://github.com/goshippo/ai",
@@ -31,6 +31,8 @@
     "test:antigravity-plugin": "node --test tests/antigravity-plugin.test.js",
     "check:server-json": "node scripts/check-server-json.js",
     "test:server-json": "node --test tests/server-json.test.js",
-    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json"
+    "check:codex-plugin": "node scripts/check-codex-plugin.js",
+    "test:codex-plugin": "node --test tests/codex-plugin.test.js",
+    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json && npm run check:codex-plugin && npm run test:codex-plugin"
   }
 }
