@@ -1433,7 +1433,7 @@ Build the declaration as an inline object with the items from step 1 inline in `
 | `license` | string | Export license number |
 | `certificate` | string | Certificate number |
 | `notes` | string | Additional notes |
-| `eel_pfc` | string | Electronic Export License or Post Office Filing Citation. Values: `NOEEI_30_37_a`, `NOEEI_30_37_h`, `NOEEI_30_37_f`, `NOEEI_30_36`, `AES_ITN` (when `AES_ITN` is used, put the ITN in `aes_itn`). **Strongly recommended for US-origin shipments** -- USPS will warn if absent. For shipments to Canada, use `NOEEI_30_36` regardless of value, except in the cases listed under EEL/PFC for US Exports below. For other destinations, `NOEEI_30_37_a` applies when each Schedule B or HTS code in the shipment is valued at $2,500 or less, regardless of the total shipment value; if any single code is over $2,500, or an item needs EEI regardless of value, file EEI in AES and use `AES_ITN`. |
+| `eel_pfc` | string | Electronic Export License or Post Office Filing Citation. Values: `NOEEI_30_37_a`, `NOEEI_30_37_h`, `NOEEI_30_37_f`, `NOEEI_30_36`, `AES_ITN` (when `AES_ITN` is used, put the ITN in `aes_itn`). **Strongly recommended for US-origin shipments** -- USPS will warn if absent. Most US exports use `NOEEI_30_36` (Canada) or `NOEEI_30_37_a` (other destinations, when no single Schedule B code is valued over $2,500); see EEL/PFC for US Exports below for the per-code test and when EEI must be filed in AES instead. |
 | `aes_itn` | string | AES ITN reference of the shipment. Required if `eel_pfc` is `AES_ITN`. |
 | `incoterm` | string | Incoterms trade term (e.g., `DDP`, `DDU`, `DAP`, `FCA`). Some carriers require this to return rates. |
 | `b13a_filing_option` | string | Canada export declaration (B13A, filed through CERS) option. Values: `FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, `NOT_REQUIRED`. When set, `b13a_number` is also required. |
@@ -1544,13 +1544,11 @@ Most carriers require tariff_number for customs clearance. If omitted, the shipm
 Under-declaring item values is illegal and can result in fines or seizure. Ensure `value_amount` reflects the actual market value of the goods.
 
 #### EEL/PFC for US Exports
-For shipments to Canada, use `NOEEI_30_36` regardless of value. The Canada exemption does not cover goods stored in Canada for third countries, goods moving through Canada to a third destination, or items that need EEI regardless of value.
+Most US exports use an exemption code: `NOEEI_30_36` for Canada, and `NOEEI_30_37_a` for other destinations when no single Schedule B code in the shipment is valued over $2,500. The $2,500 test is per code, not per shipment: add up the items that share a code. Schedule B codes have 10 digits; if you only have shorter codes, group the items by the code you have, and if a group is over $2,500, ask the user for the full code or treat the shipment as needing EEI.
 
-For other destinations, `NOEEI_30_37_a` (most common exemption) applies per Schedule B or HTS code, regardless of the total shipment value: items under the same code are added together, and the exemption holds when each code is valued at $2,500 or less. Only a code over $2,500 needs EEI on that basis.
+Some exports need EEI at any value, including items that need an export license and anything shipped to Cuba, Iran, North Korea or Syria. The full list (15 CFR 30.2(a)(1)(iv) and 758.1(b)) is longer and changes, and whether a shipment needs EEI is the exporter's call, so if the user is unsure, treat it as needing EEI.
 
-Some items need EEI regardless of value: items that need a license from BIS, DDTC, DEA, NRC or another agency, ITAR items even if license-exempt, rough diamonds, and used self-propelled vehicles.
-
-When EEI is needed, file it in AES: set `eel_pfc` to `AES_ITN` and put the ITN in the `aes_itn` field.
+When EEI is needed, the user files it in AES before shipping: ask for the ITN, set `eel_pfc` to `AES_ITN`, and put the ITN in the `aes_itn` field.
 
 #### Restricted and Prohibited Items
 The Shippo API does not enforce import/export restrictions. The user is responsible for ensuring their goods are legal to ship to the destination country. If the user mentions shipping batteries, liquids, food, plants, or weapons, advise them to check destination country import regulations.
@@ -1605,7 +1603,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 
 #### Canada
 
-- **EEL/PFC:** Use `NOEEI_30_36` regardless of shipment value, except for goods stored in Canada for third countries, goods moving through Canada to a third destination, and items that need EEI regardless of value (such as licensed items); those need an AES filing. The per-code $2,500 exemption and `NOEEI_30_37_a` apply to non-Canada destinations only.
+- **EEL/PFC:** Use `NOEEI_30_36` for most exports to Canada; items that need EEI at any value (such as licensed items) and goods moving through Canada to another country need an AES filing instead. The per-code $2,500 exemption and `NOEEI_30_37_a` apply to non-Canada destinations only. See customs-guide.md.
 - **B13A filing:** For exports from Canada to destinations other than the US, a Canada export declaration (B13A, filed through CERS) is required for commercial goods valued at CAD 2,000 or more and for restricted goods of any value. Goods exported for consumption in the US do not need one (restricted goods still need their permit or licence, and goods that move through the US in bond to a third country do need a declaration). Set `b13a_filing_option` (`FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, or `NOT_REQUIRED`) and the matching `b13a_number` on the customs declaration.
 - **De minimis:** CAD $20 for taxes, CAD $150 for duties on commercial goods. Shipments above these thresholds incur duties/taxes.
 - **Prohibited items:** Cannabis (even if legal in origin country), certain weapons, obscene material.
@@ -1691,7 +1689,7 @@ When a user mentions any of these categories, advise them to verify destination 
 1. **Always validate both addresses** before creating an international shipment.
 2. **Include HS codes** on all customs items. This reduces clearance delays.
 3. **Use DDP for better customer experience** when supported by the carrier and when the seller has tax registration.
-4. **Set EEL/PFC** on customs declarations for US-origin shipments. Use `NOEEI_30_36` for Canada and `NOEEI_30_37_a` for other destinations when each Schedule B or HTS code is valued at $2,500 or less; otherwise file EEI in AES and use `AES_ITN` with the ITN in `aes_itn` (see customs-guide.md for items that need EEI at any value).
+4. **Set EEL/PFC** on customs declarations for US-origin shipments: `NOEEI_30_36` for Canada and `NOEEI_30_37_a` for other destinations when no single Schedule B code is valued over $2,500; otherwise, or if the user is unsure, the user files EEI in AES and you set `AES_ITN` with the ITN in `aes_itn` (see customs-guide.md).
 5. **Declare accurate values.** Under-declaration risks fines and seizure.
 6. **Include sender and recipient phone.** International shipments need a phone number on both addresses; USPS also requires a sender email.
 7. **Check DHL Express for non-North-America routes.** DHL typically has the best coverage and speed for international shipments.

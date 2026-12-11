@@ -98,7 +98,7 @@ Build the declaration as an inline object with the items from step 1 inline in `
 | `license` | string | Export license number |
 | `certificate` | string | Certificate number |
 | `notes` | string | Additional notes |
-| `eel_pfc` | string | Electronic Export License or Post Office Filing Citation. Values: `NOEEI_30_37_a`, `NOEEI_30_37_h`, `NOEEI_30_37_f`, `NOEEI_30_36`, `AES_ITN` (when `AES_ITN` is used, put the ITN in `aes_itn`). **Strongly recommended for US-origin shipments** -- USPS will warn if absent. For shipments to Canada, use `NOEEI_30_36` regardless of value, except in the cases listed under EEL/PFC for US Exports below. For other destinations, `NOEEI_30_37_a` applies when each Schedule B or HTS code in the shipment is valued at $2,500 or less, regardless of the total shipment value; if any single code is over $2,500, or an item needs EEI regardless of value, file EEI in AES and use `AES_ITN`. |
+| `eel_pfc` | string | Electronic Export License or Post Office Filing Citation. Values: `NOEEI_30_37_a`, `NOEEI_30_37_h`, `NOEEI_30_37_f`, `NOEEI_30_36`, `AES_ITN` (when `AES_ITN` is used, put the ITN in `aes_itn`). **Strongly recommended for US-origin shipments** -- USPS will warn if absent. Most US exports use `NOEEI_30_36` (Canada) or `NOEEI_30_37_a` (other destinations, when no single Schedule B code is valued over $2,500); see EEL/PFC for US Exports below for the per-code test and when EEI must be filed in AES instead. |
 | `aes_itn` | string | AES ITN reference of the shipment. Required if `eel_pfc` is `AES_ITN`. |
 | `incoterm` | string | Incoterms trade term (e.g., `DDP`, `DDU`, `DAP`, `FCA`). Some carriers require this to return rates. |
 | `b13a_filing_option` | string | Canada export declaration (B13A, filed through CERS) option. Values: `FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, `NOT_REQUIRED`. When set, `b13a_number` is also required. |
@@ -209,13 +209,11 @@ Most carriers require tariff_number for customs clearance. If omitted, the shipm
 Under-declaring item values is illegal and can result in fines or seizure. Ensure `value_amount` reflects the actual market value of the goods.
 
 ### EEL/PFC for US Exports
-For shipments to Canada, use `NOEEI_30_36` regardless of value. The Canada exemption does not cover goods stored in Canada for third countries, goods moving through Canada to a third destination, or items that need EEI regardless of value.
+Most US exports use an exemption code: `NOEEI_30_36` for Canada, and `NOEEI_30_37_a` for other destinations when no single Schedule B code in the shipment is valued over $2,500. The $2,500 test is per code, not per shipment: add up the items that share a code. Schedule B codes have 10 digits; if you only have shorter codes, group the items by the code you have, and if a group is over $2,500, ask the user for the full code or treat the shipment as needing EEI.
 
-For other destinations, `NOEEI_30_37_a` (most common exemption) applies per Schedule B or HTS code, regardless of the total shipment value: items under the same code are added together, and the exemption holds when each code is valued at $2,500 or less. Only a code over $2,500 needs EEI on that basis.
+Some exports need EEI at any value, including items that need an export license and anything shipped to Cuba, Iran, North Korea or Syria. The full list (15 CFR 30.2(a)(1)(iv) and 758.1(b)) is longer and changes, and whether a shipment needs EEI is the exporter's call, so if the user is unsure, treat it as needing EEI.
 
-Some items need EEI regardless of value: items that need a license from BIS, DDTC, DEA, NRC or another agency, ITAR items even if license-exempt, rough diamonds, and used self-propelled vehicles.
-
-When EEI is needed, file it in AES: set `eel_pfc` to `AES_ITN` and put the ITN in the `aes_itn` field.
+When EEI is needed, the user files it in AES before shipping: ask for the ITN, set `eel_pfc` to `AES_ITN`, and put the ITN in the `aes_itn` field.
 
 ### Restricted and Prohibited Items
 The Shippo API does not enforce import/export restrictions. The user is responsible for ensuring their goods are legal to ship to the destination country. If the user mentions shipping batteries, liquids, food, plants, or weapons, advise them to check destination country import regulations.
