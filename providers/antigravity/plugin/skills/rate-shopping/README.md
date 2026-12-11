@@ -10,9 +10,9 @@
 
 Compare shipping rates across USPS, UPS, FedEx, DHL, and 30+ carriers, then surface the cheapest, fastest, or best-value option for a route.
 
-Rates come from `CreateShipment` (origin, destination, parcel, all dimension and weight values must be **strings**, e.g. `"10"` not `10`), or from `CreateLiveRate` when you have `line_items` instead of a packed parcel. The skill covers dimensional-weight math (USPS divisor 166; UPS, FedEx, DHL divisor 139), the flat-rate vs. custom-dimensions decision, and speed filtering ("overnight" = `estimated_days` 1, "2-day" = `<= 2`, "within N days" = `<= N`).
+Rates come from `CreateShipment` (origin, destination, parcel, all dimension and weight values must be **strings**, e.g. `"10"` not `10`), or from `CreateLiveRate` when you have `line_items` instead of a packed parcel. The skill covers dimensional-weight math (divisor 139 for USPS, UPS, FedEx, and DHL; USPS applies it only to parcels over 1 cubic foot), the flat-rate vs. custom-dimensions decision, and speed filtering ("overnight" = `estimated_days` 1, "2-day" = `<= 2`, "within N days" = `<= N`).
 
-Cheapest, fastest, and best-value are **computed** by sorting the `rates` array yourself, they are not API-returned fields. State the trade-off when recommending. Rates expire 7 days after retrieval; create a new shipment for fresh quotes.
+Each rate's `attributes` array marks the cheapest, fastest, and best-value options (`CHEAPEST`, `FASTEST`, `BESTVALUE`); sort the `rates` array yourself when the user's criteria differ. State the trade-off when recommending. Rates expire 7 days after retrieval; create a new shipment for fresh quotes.
 
 ## When to use
 

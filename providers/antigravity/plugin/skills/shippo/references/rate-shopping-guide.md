@@ -31,7 +31,7 @@ dim_weight = (length x width x height) / divisor
 **Divisors by carrier:**
 | Carrier | Divisor (inches) | Divisor (cm) |
 |---|---|---|
-| USPS | 166 | 5000 |
+| USPS | 139 (only for parcels over 1,728 cubic inches) | 5000 |
 | UPS | 139 | 5000 |
 | FedEx | 139 | 5000 |
 | DHL Express | 139 | 5000 |
@@ -92,7 +92,7 @@ When a user has multiple carrier accounts for the same carrier (e.g., their own 
 
 Use `ListShipmentRatesByCurrencyCode` to get rates in a specific currency:
 ```
-list_shipment_rates_by_currency shipment_id="..." currency_code="EUR"
+ListShipmentRatesByCurrencyCode ShipmentId="..." CurrencyCode="EUR"
 ```
 
 This is useful for international sellers who need to see rates in their local currency. Shippo converts rates automatically.

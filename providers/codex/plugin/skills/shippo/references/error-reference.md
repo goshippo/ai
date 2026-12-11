@@ -39,7 +39,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Address not validated
 - **Pattern:** `CreateShipment` returns empty `rates` array
 - **Cause:** One or both addresses failed validation. Carriers will not return rates for unverifiable addresses.
-- **Recovery:** Validate both `address_from` and `address_to` using `CreateAddress` before creating the shipment. Check validation messages.
+- **Recovery:** Before creating the shipment, validate both the origin and the destination address with `ValidateAddress` (v2 fields: `address_line_1`, `city_locality`, `state_province`, `postal_code`, `country_code`). Then check `analysis.validation_result.value` and `analysis.validation_result.reasons` in the result.
 
 ### Unsupported route
 - **Pattern:** Empty rates or `"No rates available for this lane"`
@@ -68,7 +68,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Address mismatch
 - **Pattern:** `"Address validation failed"` at purchase time
 - **Cause:** The carrier revalidates addresses at purchase time and found a discrepancy.
-- **Recovery:** Validate addresses again using `CreateAddress`, fix any issues, create a new shipment.
+- **Recovery:** Validate the addresses again with `ValidateAddress`, fix any issues, then create a new shipment.
 
 ### Missing customs declaration for international
 - **Pattern:** `"Customs declaration required"` or `"International shipments require customs information"`
@@ -124,7 +124,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Rate limited
 - **Pattern:** HTTP 429 or `"Rate limit exceeded"`
 - **Cause:** Too many API requests in a short period.
-- **Recovery:** The MCP server handles retries automatically. If the user is processing a large batch, this is expected. Wait and retry.
+- **Recovery:** Do not auto-retry. Report the rate-limit error to the user and stop. During a large batch this is expected, and the user can retry later.
 
 ### Authentication failure
 - **Pattern:** HTTP 401, `"Invalid API token"`, `"Token does not exist"`, or `"Authentication credentials were not provided"`.

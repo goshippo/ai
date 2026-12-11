@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+`package.json:version` 1.5.6 -> 1.5.7 and ClawHub bundle 1.4.6 -> 1.4.7. Ships the corrections below to the Claude app-plugin release and the ClawHub digest. They come from a line-by-line check of every skill, shared reference and repo doc against the live hosted MCP operation schemas, the public API spec and the live docs.
+
+### Fixed
+- Hosted MCP parameter names: `tracking` and the `tool-reference` now give `GetTrack` its real parameters (`Carrier`, `TrackingNumber`); `rate-shopping-guide` uses `ShipmentId` / `CurrencyCode` for `ListShipmentRatesByCurrencyCode`; `ParseAddress` takes `address`, not `address_string`.
+- `shippo/references/tool-reference.md`: 26 entries corrected against the live schemas (required versus optional fields, parameters that do not exist, inline objects versus object IDs, `UpdateAddress` and `DeleteAddress` added, the refund window is 90 days).
+- Address validation: `CreateAddress` only stores an address-book entry and returns no validation result, so `address-validation`, `error-reference` and `shippo-support-ticket` now send validation to `ValidateAddress` (or `ValidateAddressByID`) and read the right result fields. v2 addresses use `organization` and `address_type` (five values), have no `address_line_3`, and `ParseAddress` does return `country_code`.
+- Customs on the hosted MCP: the declaration and its items are passed as inline objects, not object IDs (`label-purchase`, `rate-shopping`, `customs-guide`). `net_weight` and `value_amount` are line totals, `eel_pfc` lists `NOEEI_30_37_f` and pairs `AES_ITN` with `aes_itn`, and the IOSS number goes in `exporter_identification.tax_id`.
+- `carrier-guide`: service level tokens that do not exist are removed or corrected (`usps_first`, `ups_2nd_day_air`, the DHL Express 9:00 and 12:00 tokens), signature options are listed per carrier, `extra.dangerous_goods` is USPS only, and the label-format claims match Shippo's carrier capabilities page.
+- `batch-shipping` and `csv-format`: `CreateBatch` needs `default_carrier_account` and `default_servicelevel_token`; `CreateManifest` takes an ISO 8601 date-time and assigns all applicable transactions when none are given; USPS needs a sender email and phone on every label; the empty-state rule no longer contradicts the sample row.
+- `label-purchase` and `label-formats`: insurance fields (`amount`, `currency`, `content`; `provider` only for carrier insurance), printed references (`reference_1`, `reference_2`), `PDF` is 8.5 x 11 inches, and a purchased batch's `label_url` is a set of merged files.
+- `rate-shopping`: each rate's `attributes` already marks `CHEAPEST`, `FASTEST` and `BESTVALUE`; the USPS dimensional divisor is 139 for parcels over one cubic foot.
+- `tracking`: packages not bought through Shippo can be tracked with `GetTrack`; `substatus` can be null.
+- `upgrade-shippo`, `error-reference`, `shippo-support-ticket`: a 403 is an ownership error, not an expired session; rate-limit recovery no longer contradicts the do-not-retry rule; the 390-day limit applies to shipments and rates only; the shipment ID for a transaction comes from its rate.
+- `international-shipping`: phone requirements for both addresses, and the UK duty threshold wording.
+- Repo docs: `CONTRIBUTING.md` (the skill-triggering eval is a required check that runs on every PR, with 73 prompts; what the CI secret scan covers), `CODE_REVIEW.md` (the no-em-dash rule is a manual check), the READMEs (no test-mode or SDK-upgrade wording; the full list of sync steps; the plugin ZIP is attached to plugin releases only), `SECURITY.md` (dead link), `docs/` (Shippo is in the ChatGPT app directory; redirecting links; cost sentences now point at Shippo's API pricing page), and the ClawHub template (`ListCarrierAccounts`, not-found guidance, the hosted validation error shape).
+
+## 1.5.6
+
 `package.json:version` 1.5.5 -> 1.5.6 and ClawHub bundle 1.4.5 -> 1.4.6. Ships the corrections below to the Claude app-plugin release and the ClawHub digest.
 
 ### Fixed

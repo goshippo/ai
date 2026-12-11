@@ -18,10 +18,10 @@ Reference for the Shippo operations callable through the hosted MCP server, grou
 
 ## Addresses
 
-### `CreateAddress` (preferred)
-Create and validate a new address using v2 field names. Returns validation results.
-- **Required:** `name` (string), `address_line_1` (string), `city_locality` (string), `country_code` (string, ISO 3166-1 alpha-2)
-- **Optional:** `address_line_2` (string), `address_line_3` (string), `state_province` (string), `postal_code` (string), `phone` (string), `email` (string), `company` (string), `is_residential` (boolean)
+### `CreateAddress`
+Store a new address in the address book using v2 field names. The response is the stored record (`id`, `address`, `created_at`, `updated_at`), not validation results; call `ValidateAddress` to validate.
+- **Required:** `name` (string), `address_line_1` (string), `country_code` (string, ISO 3166-1 alpha-2)
+- **Optional:** `address_line_2` (string), `city_locality` (string), `state_province` (string), `postal_code` (string), `phone` (string), `email` (string), `organization` (string), `address_type` (string: `unknown`, `residential`, `commercial`, `po_box`, `military`)
 
 ### `ValidateAddress`
 Validate a US or international address by its fields using v2 field names. Returns validation results plus a recommended address.
@@ -31,8 +31,8 @@ Validate a US or international address by its fields using v2 field names. Retur
 - **Optional:** `city_locality` (string), `state_province` (string), `postal_code` (string), `address_line_2` (string), `organization` (string), `name` (string)
 
 ### `ParseAddress`
-Parse a freeform address string into structured components. Returns v2 field names (no country).
-- **Required:** `address_string` (string, freeform address text)
+Parse a freeform address string into structured components. Returns v2 field names (`address_line_1`, `address_line_2`, `city_locality`, `state_province`, `postal_code`, `country_code`, plus `phone` and `email`).
+- **Required:** `address` (string, freeform address text)
 
 ### `ValidateAddressByID` (legacy)
 Validate an existing address by object ID using v1 field names.
@@ -44,7 +44,16 @@ Retrieve a previously created address by ID.
 
 ### `ListAddresses`
 List all stored addresses. Supports pagination.
-- **Optional:** `page` (integer), `results` (integer, page size)
+- **Optional:** `search` (string), `offset` (integer, default 0), `limit` (integer, default 30)
+
+### `UpdateAddress`
+Update a stored address-book entry using v2 field names.
+- **Required:** `address_id` (string), `name` (string), `address_line_1` (string), `country_code` (string)
+- **Optional:** `address_line_2`, `city_locality`, `state_province`, `postal_code`, `organization`, `phone`, `email`, `address_type`
+
+### `DeleteAddress`
+Delete a stored address-book entry.
+- **Required:** `address_id` (string)
 
 ---
 
@@ -52,8 +61,8 @@ List all stored addresses. Supports pagination.
 
 ### `CreateShipment`
 Create a new shipment and retrieve available rates. **Async:** if `async` is true (default), returns immediately and rates must be polled via `GetShipment` or `ListShipmentRates`.
-- **Required:** `address_from` (object or string ID, v1 field names for inline), `address_to` (object or string ID, v1 field names for inline), `parcels` (array of parcel objects or string IDs)
-- **Optional:** `customs_declaration` (string, object ID), `extra` (object, for signature, insurance, etc.), `metadata` (string), `async` (boolean, default true), `carrier_accounts` (array of carrier account IDs to filter rates)
+- **Required:** `address_from` (inline object, v1 field names), `address_to` (inline object, v1 field names), `parcels` (array of inline parcel objects; object_id strings are not accepted)
+- **Optional:** `customs_declaration` (inline customs declaration object; the MCP schema validates it as an object, not an object_id string), `extra` (object, for signature, insurance, etc.), `metadata` (string), `async` (boolean, default true), `carrier_accounts` (array of carrier account IDs to filter rates)
 - **Note:** Inline address objects use v1 names: `name`, `street1`, `city`, `state`, `zip`, `country`
 
 ### `GetShipment`
@@ -83,8 +92,8 @@ Retrieve shipment rates filtered to a specific currency.
 
 ### `CreateLiveRate`
 Generate live rates for a checkout flow with line items and address.
-- **Required:** `address_to` (object), `line_items` (array), `parcel` (object or template)
-- **Optional:** `address_from` (object), `carrier_accounts` (array)
+- **Required:** `address_to` (object), `line_items` (array)
+- **Optional:** `address_from` (object), `parcel` (inline parcel object)
 
 ### `GetDefaultParcelTemplate`
 Show the current default parcel template for checkout rates. No parameters.
@@ -134,7 +143,7 @@ Register a shipment for tracking webhook notifications.
 ### `CreateBatch`
 Create a new batch of shipments. **Async:** returns immediately with status `VALIDATING`; poll via `GetBatch` until status is `VALID` or `INVALID`.
 - **Required:** `default_carrier_account` (string, carrier account ID), `default_servicelevel_token` (string), `batch_shipments` (array of batch shipment objects)
-- **Optional:** `label_filetype` (string), `metadata` (string), `label_size` (string)
+- **Optional:** `label_filetype` (string), `metadata` (string)
 - **Each batch shipment object requires:** `shipment` (object with `address_from`, `address_to`, `parcels`, and optionally `customs_declaration`)
 
 ### `GetBatch`
@@ -154,7 +163,7 @@ Add shipments to an existing batch (before purchase only).
 
 ### `RemoveShipmentsFromBatch`
 Remove shipments from an existing batch (before purchase only).
-- **Required:** `BatchId` (string), `shipment_ids` (array of string IDs, in the request body)
+- **Required:** `BatchId` (string), `body` (raw JSON array of batch-shipment object_id strings from `batch_shipments[].object_id`, not shipment object_ids)
 
 ---
 
@@ -162,7 +171,7 @@ Remove shipments from an existing batch (before purchase only).
 
 ### `CreateCustomsDeclaration`
 Create a customs declaration for international shipments.
-- **Required:** `certify` (boolean, must be true), `certify_signer` (string), `contents_type` (string), `non_delivery_option` (string), `items` (array of customs item object_ids)
+- **Required:** `certify` (boolean, must be true), `certify_signer` (string), `contents_type` (string), `non_delivery_option` (string), `items` (array of inline customs item objects, each with `description`, `quantity`, `net_weight`, `mass_unit`, `value_amount`, `value_currency`, `origin_country`)
 - **Optional:** `contents_explanation` (string, required if contents_type is OTHER), `exporter_reference` (string), `importer_reference` (string), `invoice` (string), `license` (string), `certificate` (string), `notes` (string), `eel_pfc` (string), `incoterm` (string), `b13a_filing_option` (string), `metadata` (string)
 
 ### `GetCustomsDeclaration`
@@ -192,7 +201,7 @@ List all customs items. Supports pagination.
 
 ### `CreateManifest`
 Create an end-of-day manifest (SCAN form) for carrier pickup. **Async:** returns with status `QUEUED`; poll via `GetManifest`.
-- **Required:** `carrier_account` (string, carrier account ID), `shipment_date` (string, ISO 8601 date), `address_from` (object or string ID)
+- **Required:** `carrier_account` (string, carrier account ID), `shipment_date` (string, ISO 8601 date), `address_from` (inline object, v1 field names)
 - **Optional:** `transactions` (array of transaction IDs; if omitted, includes all eligible), `async` (boolean)
 
 ### `GetManifest`
@@ -209,8 +218,8 @@ List all manifests. Supports pagination.
 
 ### `CreateParcel`
 Create a new parcel object.
-- **Required:** `length` (string), `width` (string), `height` (string), `distance_unit` (string: `in`, `cm`, `ft`, `m`, `mm`, `yd`), `weight` (string), `mass_unit` (string: `lb`, `kg`, `g`, `oz`)
-- **Optional:** `template` (string, carrier parcel template token), `metadata` (string)
+- **Required:** `weight` (string), `mass_unit` (string: `lb`, `kg`, `g`, `oz`), plus EITHER `length`, `width`, `height` (strings) with `distance_unit` (string: `in`, `cm`, `ft`, `m`, `mm`, `yd`) OR a carrier `template` (string, carrier parcel template token)
+- **Optional:** `metadata` (string)
 
 ### `GetParcel`
 Retrieve an existing parcel by ID.
@@ -237,8 +246,9 @@ List all user-created parcel templates. No required parameters.
 
 ### `CreateUserParcelTemplate`
 Create a new user parcel template.
-- **Required:** `name` (string), `length` (string), `width` (string), `height` (string), `distance_unit` (string), `weight` (string), `mass_unit` (string)
-- **Optional:** `template` (string)
+- **Required (custom template):** `name` (string), `length` (string), `width` (string), `height` (string), `distance_unit` (string: `cm`, `in`, `ft`, `m`, `mm`, `yd`)
+- **Or (carrier template):** `template` (string, carrier parcel template token) in place of `name`, the dimensions and `distance_unit`
+- **Optional:** `weight` (string), `weight_unit` (string: `g`, `kg`, `lb`, `oz`)
 
 ### `GetUserParcelTemplate`
 Retrieve a user parcel template by ID.
@@ -246,8 +256,8 @@ Retrieve a user parcel template by ID.
 
 ### `UpdateUserParcelTemplate`
 Update an existing user parcel template.
-- **Required:** `UserParcelTemplateObjectId` (string)
-- **Optional:** Same fields as create
+- **Required:** `UserParcelTemplateObjectId` (string), `name` (string), `length` (string), `width` (string), `height` (string), `distance_unit` (string)
+- **Optional:** `weight` (string), `weight_unit` (string)
 
 ### `DeleteUserParcelTemplate`
 Delete a user parcel template.
@@ -271,8 +281,8 @@ Retrieve a carrier account by ID.
 
 ### `UpdateCarrierAccount`
 Update a carrier account.
-- **Required:** `CarrierAccountId` (string)
-- **Optional:** `account_id` (string), `parameters` (object)
+- **Required:** `CarrierAccountId` (string), `carrier` (string), `account_id` (string) (`carrier` and `account_id` cannot be updated)
+- **Optional:** `parameters` (object), `active` (boolean)
 
 ### `GetCarrierRegistrationStatus`
 Get carrier registration status.
@@ -288,8 +298,8 @@ Connect a carrier account using OAuth 2.0.
 
 ### `CreateOrder`
 Create a new order.
-- **Required:** `to_address` (object), `line_items` (array), `placed_at` (string, ISO 8601), `order_number` (string), `order_status` (string), `shipping_cost` (string), `shipping_cost_currency` (string)
-- **Optional:** `from_address` (object), `weight` (string), `weight_unit` (string), `notes` (string), `shipping_method` (string)
+- **Required:** `to_address` (object), `placed_at` (string, ISO 8601)
+- **Optional:** `line_items` (array), `order_number` (string), `order_status` (string), `shipping_cost` (string), `shipping_cost_currency` (string), `from_address` (object), `weight` (string), `weight_unit` (string), `notes` (string), `shipping_method` (string)
 
 ### `GetOrder`
 Retrieve an order by ID.
@@ -307,7 +317,7 @@ There is no packing-slip tool in the catalog. To retrieve a packing slip for an 
 ## Refunds
 
 ### `CreateRefund`
-Create a refund (void a label). Must be requested within 30 days of purchase for most carriers.
+Create a refund (void a label). Refund requests must be submitted within 90 days of label purchase and are subject to the carrier's policies.
 - **Required:** `transaction` (string, transaction object_id)
 - **Optional:** `async` (boolean)
 
@@ -316,8 +326,7 @@ Retrieve a refund by ID.
 - **Required:** `RefundId` (string)
 
 ### `ListRefunds`
-List all refunds. Supports pagination.
-- **Optional:** `page` (integer), `results` (integer)
+List all refunds. No parameters.
 
 ---
 
@@ -326,7 +335,7 @@ List all refunds. Supports pagination.
 ### `CreatePickup`
 Schedule a carrier pickup.
 - **Required:** `carrier_account` (string), `location` (object with address and building info), `transactions` (array of transaction IDs), `requested_start_time` (string, ISO 8601), `requested_end_time` (string, ISO 8601)
-- **Optional:** `is_test` (boolean)
+- **Optional:** `metadata` (string)
 
 ---
 
@@ -337,12 +346,14 @@ List all service groups. No required parameters.
 
 ### `CreateServiceGroup`
 Create a new service group.
-- **Required:** `name` (string), `description` (string), `flat_rate` (string), `flat_rate_currency` (string), `service_levels` (array)
+- **Required:** `name` (string), `description` (string), `type` (string: `LIVE_RATE`, `FLAT_RATE`, `FREE_SHIPPING`), `service_levels` (array)
+- **Conditionally required:** `flat_rate` and `flat_rate_currency` for `FLAT_RATE` and `LIVE_RATE`; `free_shipping_threshold_min` and `free_shipping_threshold_currency` for `FREE_SHIPPING`
 
 ### `UpdateServiceGroup`
 Update an existing service group.
-- **Required:** `object_id` (string, service group ID, in the request body)
-- **Optional:** Same fields as create
+- **Required:** `object_id` (string, in the request body, verbatim from `ListServiceGroups`), `name` (string), `description` (string), `type` (string: `LIVE_RATE`, `FLAT_RATE`, `FREE_SHIPPING`), `service_levels` (array, replaces the existing set), `is_active` (boolean; only `true` is accepted, use `DeleteServiceGroup` to remove a group)
+- **Conditionally required:** `flat_rate` and `flat_rate_currency` for `FLAT_RATE` and `LIVE_RATE`; `free_shipping_threshold_min` and `free_shipping_threshold_currency` for `FREE_SHIPPING`
+- **Optional:** `rate_adjustment` (integer)
 
 ### `DeleteServiceGroup`
 Delete a service group.
@@ -366,8 +377,8 @@ List all webhooks. No required parameters.
 
 ### `updateWebhook`
 Update an existing webhook.
-- **Required:** `webhookId` (string)
-- **Optional:** `url` (string), `event` (string), `is_test` (boolean), `active` (boolean)
+- **Required:** `webhookId` (string), `url` (string), `event` (string)
+- **Optional:** `is_test` (boolean), `active` (boolean)
 
 ### `deleteWebhook`
 Delete a webhook.
@@ -391,8 +402,7 @@ Retrieve a Shippo account.
 
 ### `UpdateShippoAccount`
 Update a Shippo account.
-- **Required:** `ShippoAccountId` (string)
-- **Optional:** `email` (string), `first_name` (string), `last_name` (string), `company_name` (string)
+- **Required:** `ShippoAccountId` (string), `email` (string), `first_name` (string), `last_name` (string), `company_name` (string)
 
 ---
 

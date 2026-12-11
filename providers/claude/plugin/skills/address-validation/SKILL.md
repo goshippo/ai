@@ -27,7 +27,7 @@ The Shippo API uses **v1 field names** for address components in most endpoints 
 | `email` | Email (required for international senders) | `jane@example.com` |
 | `phone` | Phone (required for international senders) | `+1-555-123-4567` |
 
-Note: `CreateAddress` and `ValidateAddress` take the v2 field names (`address_line_1`, `city_locality`, `state_province`, `postal_code`), but when passing addresses inline to `CreateShipment`, you must use the v1 names above.
+Note: `CreateAddress` and `ValidateAddress` take the v2 field names (`address_line_1`, `address_line_2`, `city_locality`, `state_province`, `postal_code`, `country_code`, and `organization` for company). `CreateAddress` also requires `name`. When passing addresses inline to `CreateShipment`, you must use the v1 names above.
 
 ---
 
@@ -37,7 +37,7 @@ Note: `CreateAddress` and `ValidateAddress` take the v2 field names (`address_li
 2. Call `CreateAddress` with the address fields. This creates the address and returns an object ID.
 3. Call `ValidateAddress` with the address fields to get validation results. Note: this endpoint takes address fields as query parameters, not an object ID.
 4. Check `analysis.validation_result.value` in the response. Values: `"valid"`, `"invalid"`, or `"partially_valid"` (address found with corrections applied). Check `analysis.validation_result.reasons` for details.
-5. Report the standardized address back. Highlight any corrected fields (listed in `changed_attributes`). Note `analysis.address_type` (`"residential"`, `"commercial"`, or `"unknown"`) -- residential classification affects carrier surcharges.
+5. Report the standardized address back. Highlight any corrected fields (listed in `changed_attributes`). Note `analysis.address_type` (`"residential"`, `"commercial"`, `"po_box"`, `"military"`, or `"unknown"`); residential classification affects carrier surcharges.
 6. If invalid: relay the reason descriptions. If the API returns a `recommended_address`, present it to the user.
 7. If `partially_valid`: show what was corrected and ask the user to confirm the corrections are acceptable.
 
@@ -46,8 +46,8 @@ Note: `CreateAddress` and `ValidateAddress` take the v2 field names (`address_li
 ## Parse a Freeform Address
 
 1. Call `ParseAddress` with the raw string (e.g., "123 Main St, Springfield IL 62704").
-2. Review the structured output for completeness. The parse response uses v2 field names: `address_line_1`, `city_locality`, `state_province`, `postal_code`.
-3. Note: the parse response does not include `country`. You must ask the user for the country or infer it, then add it before proceeding.
+2. Review the structured output for completeness. The parse response uses v2 field names: `address_line_1`, `city_locality`, `state_province`, `postal_code`, `country_code`.
+3. Check `country_code` in the parse response. The parser fills it when the input string includes a country (for example `US`). If it is missing or null, ask the user for the country before proceeding; do not guess.
 4. Validate the parsed result by passing the fields to `CreateAddress` then `ValidateAddress` (follow the structured address workflow above from step 2).
 
 ---
@@ -62,7 +62,7 @@ Note: `CreateAddress` and `ValidateAddress` take the v2 field names (`address_li
 
 ## Bulk Address Validation
 
-There is no batch validation endpoint. Call `CreateAddress` per address. Track results (row number, valid/invalid, corrections, errors, residential classification) and report a summary when done. For 50+ addresses, set expectations about processing time and provide progress updates.
+There is no batch validation endpoint. Validation can carry a per-address cost at volume, so confirm the volume with the user first, then call `ValidateAddress` once per address. Track results (row number, `analysis.validation_result.value`, `analysis.changed_attributes`, errors, `analysis.address_type`) and report a summary when done. Do not use `CreateAddress` for this: it only stores the address, returns no validation result, and the address book holds at most 3,000 addresses. For 50+ addresses, set expectations about processing time and provide progress updates.
 
 ---
 
@@ -84,4 +84,4 @@ If `CreateAddress` returns a "Duplicate address" error, the address already exis
 `CreateAddress` (saves address) + `ValidateAddress` (validates with same fields)
 
 **Parse then validate:**
-`ParseAddress` -> add country -> `CreateAddress` + `ValidateAddress`
+`ParseAddress` -> check `country_code` (ask if missing) -> `CreateAddress` + `ValidateAddress`

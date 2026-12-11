@@ -14,12 +14,12 @@ Supported label file types, when to use each, and label URL handling.
 
 | Format | Dimensions | Use Case |
 |---|---|---|
-| `PDF_4x6` | 4" x 6" | **Default.** Standard thermal label. Works with all carriers. |
-| `PDF_4x8` | 4" x 8" | Extended label for UPS/FedEx when extra info is needed |
+| `PDF_4x6` | 4" x 6" | **Default.** Standard thermal label. Supported by most carriers; check carrier capabilities (Mondial Relay, Poste Italiane and Purolator do not list it). |
+| `PDF_4x8` | 4" x 8" | 4 x 8 inch label. Listed for DHL Germany, DPD UK, DPD DE, Royal Mail OBA, and Veho; not listed for UPS or FedEx |
 | `PDF_A4` | 8.27" x 11.69" | Standard office printer (A4 paper) |
 | `PDF_A5` | 5.83" x 8.27" | Half-sheet label on A5 paper |
 | `PDF_A6` | 4.13" x 5.83" | Quarter-sheet label on A6 paper |
-| `PDF` | Varies | Generic PDF, carrier-determined size |
+| `PDF` | 8.5" x 11" | US Letter size PDF for standard office printers |
 | `PDF_2.3x7.5` | 2.3" x 7.5" | Narrow format for specific label printers |
 | `PNG` | Varies | Image format, good for web display or integration |
 | `PNG_2.3x7.5` | 2.3" x 7.5" | Narrow PNG format |
@@ -30,9 +30,9 @@ Supported label file types, when to use each, and label URL handling.
 ## Choosing a Format
 
 - **Thermal label printer (Zebra, Dymo, etc.):** Use `PDF_4x6` or `ZPLII`. ZPLII prints fastest on Zebra printers but requires ZPL-compatible hardware.
-- **Standard office/inkjet/laser printer:** Use `PDF_A4` (the label prints on a full sheet that can be cut or used with adhesive label stock).
+- **Standard office/inkjet/laser printer:** Use `PDF` (US Letter) or `PDF_A4` (A4 paper); the label prints on a full sheet that can be cut or used with adhesive label stock.
 - **Integration / programmatic use:** Use `PNG` for embedding in web pages or apps.
-- **Batch printing:** Use `PDF_4x6` for consistency. Batch purchase responses include individual label URLs per shipment.
+- **Batch printing:** Use `PDF_4x6` for consistency. A purchased batch's `label_url` holds merged files of up to 100 labels each, not one URL per shipment (see Label URL Handling).
 
 When in doubt, use `PDF_4x6` -- it is the most universally compatible format.
 
@@ -40,7 +40,7 @@ When in doubt, use `PDF_4x6` -- it is the most universally compatible format.
 
 ## Setting the Label Format
 
-### Single label (transactions-create)
+### Single label (CreateTransaction)
 Pass `label_file_type` when purchasing:
 ```json
 {
@@ -49,7 +49,7 @@ Pass `label_file_type` when purchasing:
 }
 ```
 
-### Batch labels (batches-create)
+### Batch labels (CreateBatch)
 Pass `label_filetype` at the batch level (note: no underscore between "file" and "type"):
 ```json
 {
@@ -67,7 +67,7 @@ Pass `label_filetype` at the batch level (note: no underscore between "file" and
 - Label URLs are **S3 signed URLs** with long query strings. They are temporary but valid for an extended period.
 - **Always display the complete URL** without truncation. Truncating the URL will break the signature and the link will not work.
 - The URL is returned in the `label_url` field of the transaction response (after status is `SUCCESS`).
-- For batches, each batch shipment result contains its own `label_url` after batch purchase is complete.
+- For batches, the batch object's `label_url` is an array of URLs, each pointing to a merged file of up to 100 labels (PDF or ZIP). Each batch shipment carries a `transaction` object_id; call `GetTransaction` to get an individual label's `label_url`.
 
 ---
 

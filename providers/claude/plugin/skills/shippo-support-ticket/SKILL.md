@@ -105,8 +105,8 @@ Issue-type-specific reads (Step 4):
 - `GetRate`: purchased `amount`, `currency`, `provider`, `servicelevel`, `estimated_days` (billing)
 - `GetParcel`: declared `length/width/height`, `distance_unit`, `weight`, `mass_unit` (billing)
 - `ListRefunds` / `GetRefund`: existing refund object + `status` (refund)
-- `ValidateAddress` / `ValidateAddressByID`: `is_valid`, `messages`, residential flag (address)
-- `GetCustomsDeclaration` / `GetCustomsItem`: `contents_type`, `incoterm`, `eel_pfc`, per-item `tariff_number` (HS code), `value_amount`, `origin_country` (customs)
+- `ValidateAddress`: `analysis.validation_result.value` (`valid`, `partially_valid`, `invalid`), `analysis.validation_result.reasons`, `analysis.address_type`; `ValidateAddressByID`: `validation_results.is_valid`, `validation_results.messages`, `is_residential` (address)
+- `GetCustomsDeclaration` / `GetCustomsItem`: `contents_type`, `incoterm`, `eel_pfc`, per-item HS code (`hs_code` or `tariff_number`), `value_amount`, `origin_country` (customs)
 - `ListCarrierAccounts` / `GetCarrierAccount` / `GetCarrierRegistrationStatus`: `active`, registration status (carrier-account)
 - `listWebhooks` / `getWebhook`: `url`, `event`, `active` (webhook)
 
@@ -118,7 +118,10 @@ nothing more (e.g. a pure tracking-status question with no label on file).
 
 - **Transaction ID** → `GetTransaction`. Read `object_created` (label creation
   time), `tracking_number`, `tracking_url_provider`, `status`, and the `rate`
-  reference. Inspect for a `shipment` reference to get the shipment ID.
+  reference. The transaction has no `shipment` field. To get the shipment ID,
+  call `GetRate` with the transaction's `rate` ID as `RateId` (use
+  `rate.object_id` if the rate comes back as an object) and read the rate's
+  `shipment` field; rates older than 390 days are not returned.
 - **Shipment ID** → `GetShipment`. Read `address_from`, `address_to`,
   `shipment_date` (the **requested** ship date), `parcels`, `rates`,
   `customs_declaration`. Find the purchased rate/transaction for the tracking #.
@@ -181,12 +184,15 @@ fill the matching section of the output. Skip branches that don't apply.
   surcharge, or service upgrade. Report declared-vs-billed as the core evidence.
   Note: the reweigh/adjustment amount and the carrier's *billed* dims may not be
   exposed by these read ops; if so, record "Not available" rather than inferring.
-- **`address_exception`**: run `ValidateAddress`/`ValidateAddressByID` on
-  `address_to`; report `is_valid`, any validation `messages`, and the
-  residential/commercial flag. Note whether validation was bypassed at purchase.
+- **`address_exception`**: run `ValidateAddressByID` on the `address_to`
+  `object_id` (report `validation_results.is_valid`,
+  `validation_results.messages`, `is_residential`) or `ValidateAddress` on its
+  fields in v2 names (report `analysis.validation_result.value` and `reasons`,
+  `analysis.address_type`). Note whether validation was bypassed at purchase.
 - **`customs_international`**: pull `GetCustomsDeclaration` + each
   `GetCustomsItem`. Check completeness: `contents_type`, `incoterm`,
-  `eel_pfc`/AES exemption, and per item a `tariff_number` (HS code),
+  `eel_pfc`/AES exemption, and per item an HS code (`hs_code`, or
+  `tariff_number`, which takes precedence when both are set),
   `value_amount`, and `origin_country`. Flag missing HS codes / values, the
   usual cause of customs holds.
 - **`carrier_account`**: `ListCarrierAccounts`, then `GetCarrierAccount` /
@@ -257,7 +263,7 @@ SHIPMENT
   References:      <order/internal ref from transaction metadata or shipment extra, else "none">
   Added services:  <signature / insurance / QR code / etc. from extra, else "none">
 
-ADDRESSES (no street-level PII; run GetAddress on an ID for full details)
+ADDRESSES (no street-level PII; open the shipment with GetShipment for full details)
   From address ID: <address_from object_id>
   From region:     <city> <state> <zip> <country>
   To address ID:   <address_to object_id>
@@ -283,7 +289,7 @@ ISSUE-SPECIFIC FINDINGS
                          Existing refund: <refund object_id + status or "none">
   [billing_adjustment]   Quoted rate: <amount> <ccy>; Charged: <amount> <ccy>;
                          Declared dims/wt: <...>; Likely cause: <reweigh/surcharge>
-  [address_exception]    Address valid: <yes/no>; Validation messages: <...>;
+  [address_exception]    Address valid: <yes/no, or valid/partially_valid/invalid>; Validation messages/reasons: <...>;
                          Residential: <yes/no/unknown>
   [customs_international] Contents type: <...>; Incoterm: <...>;
                          Items missing HS code/value: <list or "none">
@@ -320,7 +326,7 @@ WHAT WE NEED FROM SUPPORT
     "order_reference": "<order/internal ref from transaction metadata or shipment extra, or null>"
   },
   "shipment_extra": {
-    "<only the added-service `extra` fields actually present; e.g. signature_confirmation, insurance, qr_code>": ""
+    "<only the added-service `extra` fields actually present; e.g. signature_confirmation, insurance, saturday_delivery, qr_code_requested>": ""
   },
   "addresses": {
     "from": { "address_id": "<or null>", "city": "", "state": "", "zip": "", "country": "" },
@@ -360,14 +366,17 @@ WHAT WE NEED FROM SUPPORT
   don't issue one.
 - **Multiple matches** when paging `ListTransactions` as a fallback: list the
   candidates and ask the user to pick before building the ticket.
-- **Stale objects:** objects older than 390 days aren't returned. If lookups fail
+- **Stale objects:** shipment and rate objects older than 390 days aren't
+  returned (`GetShipment`, `ListShipments`, `GetRate`, `ListShipmentRates`,
+  `ListShipmentRatesByCurrencyCode`). If those lookups fail
   for that reason, note it and build from whatever the user provided plus tracking.
 - **Classification confidence:** if you classified from sparse wording, set
   confidence `low` and say why, so the queue knows to sanity-check the tag.
 - **PII minimization (required):** Do **not** put recipient/sender **names** or
   **street lines** (`street1`/`street2`) in the ticket, not in the human block
   and not in the JSON. Reference the `address_from` / `address_to` `object_id`s
-  instead; support can run `GetAddress` on an ID to retrieve full details and
+  instead; support can open the shipment with `GetShipment` (`ShipmentId`) to
+  see the full addresses and
   replicate the issue only when they actually need to. Coarse geography
   (city, state/province, ZIP/postal, country) **is** retained, since support
   needs it for zone/routing triage. Tracking-history `location` values

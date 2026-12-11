@@ -37,7 +37,7 @@ See `shippo/references/csv-format.md` for the column specification.
 2. Validate each row for non-empty required fields. Report invalid rows with reasons.
 3. Detect international rows (sender_country != recipient_country). Create customs declarations for those rows. See `shippo/references/customs-guide.md`. Use correct customs enum values: `RETURN_MERCHANDISE` (not `RETURN`) for returned goods, `HUMANITARIAN_DONATION` (not `HUMANITARIAN`) for charitable donations.
 4. Build the `batch_shipments` array with inline address and parcel objects per row.
-5. Call `CreateBatch` with the array.
+5. Call `CreateBatch` with the array plus the required batch defaults `default_carrier_account` (a carrier account object_id) and `default_servicelevel_token` (for example `usps_ground_advantage`). A per-shipment `carrier_account` or `servicelevel_token` overrides the default.
 6. Poll `GetBatch` until status is `VALID` or `INVALID`. See Polling Intervals below.
 7. If the status is `INVALID`, some batch shipments failed validation: see "Fixing an INVALID batch" below, fix them, and re-poll until `VALID`. Report per-shipment failures either way before proceeding.
 8. **Confirm purchase** (see Purchase Confirmation Gate above).
@@ -95,8 +95,8 @@ If `GetBatch` returns status `INVALID`, one or more batch shipments failed valid
 
 ## End-of-Day Manifest
 
-1. Collect: `carrier_account` (object_id), `shipment_date` (YYYY-MM-DD, default today), `address_from` (pickup address).
-2. Optionally collect specific transaction object_ids to scope the manifest. You must pass specific transaction object_ids -- there is no auto-include for a date range.
+1. Collect: `carrier_account` (object_id), `shipment_date` (ISO 8601 date-time in the form `YYYY-MM-DDTHH:MM:SSZ`, default today), `address_from` (pickup address).
+2. Optionally collect specific transaction object_ids to scope the manifest. If you omit `transactions` (or send null), Shippo automatically assigns all applicable transactions.
 3. Call `CreateManifest`.
 4. Poll `GetManifest` until status is `SUCCESS` or `ERROR`.
 5. Return the manifest PDF URL(s) and shipment count.
@@ -109,4 +109,4 @@ If `GetBatch` returns status `INVALID`, one or more batch shipments failed valid
 Parse CSV -> `CreateCustomsDeclaration` (international rows) -> `CreateBatch` -> poll `GetBatch` -> confirm -> `PurchaseBatch` -> poll `GetBatch`
 
 **Manifest:**
-`CreateManifest` (with transaction object_ids) -> poll `GetManifest`
+`CreateManifest` (transaction object_ids optional) -> poll `GetManifest`
