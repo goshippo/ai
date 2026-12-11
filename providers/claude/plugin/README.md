@@ -1,12 +1,12 @@
 # Shippo
 
-Ship packages with Shippo from inside Claude Code. This plugin bundles 9 agent skills covering rate-shopping, label generation, package tracking, address validation, customs declarations, batch shipping, draft support tickets, and SDK upgrades, plus the workflow knowledge to know which API to call when. Skills teach the assistant *how* to ship; pair with the Shippo MCP server to give the assistant the *tools* to ship.
+Ship packages with Shippo from inside Claude Code. This plugin bundles 9 agent skills covering rate-shopping, label generation, package tracking, address validation, customs declarations, batch shipping, draft support tickets, and API-version change guidance, plus the workflow knowledge to know which API to call when. Skills teach the assistant *how* to ship; pair with the Shippo MCP server to give the assistant the *tools* to ship.
 
 ## Skills
 
 | Skill | What it does |
 |---|---|
-| `shippo-best-practices` | Decision-router for Shippo integrations, which API to use, test vs. live mode discipline, response handling, critical rules |
+| `shippo-best-practices` | Decision-router for Shippo integrations, which API to use, live-purchase confirmation, response handling, critical rules |
 | `address-validation` | Validate, parse, and standardize US and international addresses |
 | `rate-shopping` | Compare rates across USPS, UPS, FedEx, DHL, and 30+ carriers |
 | `label-purchase` | Purchase domestic and international shipping labels with customs handling |
@@ -14,7 +14,7 @@ Ship packages with Shippo from inside Claude Code. This plugin bundles 9 agent s
 | `batch-shipping` | Process CSV files of shipments and generate labels in bulk |
 | `shipping-analysis` | Analyze costs, optimize package dimensions, compare carriers, review historical spend |
 | `shippo-support-ticket` | Build an auto-classified, routing-tagged support ticket (human + JSON) for a single shipment or label; read-only, for Shippo support agents |
-| `upgrade-shippo` | Guide for upgrading SDK versions, MCP server updates, breaking-change migration |
+| `upgrade-shippo` | Guide for Shippo API version changes, webhook payload versioning, and hosted MCP update and OAuth troubleshooting |
 
 ## Usage
 

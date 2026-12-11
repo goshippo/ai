@@ -2,7 +2,7 @@
 
 *Editing this skill? Edit [`SKILL.md`](SKILL.md): that's the contract the assistant loads. This README is human-facing orientation only; don't duplicate canonical facts here.*
 
-Validate, parse, and standardize shipping addresses via the Shippo API. Structured addresses go through `CreateAddress` + `ValidateAddress`, with results read from `analysis.validation_result.value` (`valid`, `invalid`, `partially_valid`) and corrections surfaced via `changed_attributes`. Freeform strings are handled by `ParseAddress`, which returns v2 field names (`address_line_1`, `city_locality`, `state_province`, `postal_code`) but no `country`: the skill prompts for or infers it before validating. International coverage is broad but uneven: US, CA, GB, AU, and major EU countries get deep validation; others may only confirm structural completeness. There is no batch endpoint, so bulk validation iterates one address at a time.
+Validate, parse, and standardize shipping addresses via the Shippo API. Structured addresses go through `CreateAddress` + `ValidateAddress`, with results read from `analysis.validation_result.value` (`valid`, `invalid`, `partially_valid`) and corrections surfaced via `changed_attributes`. Freeform strings are handled by `ParseAddress`, which returns v2 field names (`address_line_1`, `city_locality`, `state_province`, `postal_code`, `country_code`); if `country_code` comes back empty, the skill asks for it before validating. International coverage is broad but uneven: US, CA, GB, AU, and major EU countries get deep validation; others may only confirm structural completeness. There is no batch endpoint, so bulk validation iterates one address at a time.
 
 ## When to use
 

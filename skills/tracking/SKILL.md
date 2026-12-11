@@ -8,9 +8,9 @@ description: Track packages across carriers, view tracking history, and set up t
 ## Track by Number
 
 1. Determine carrier and tracking number. Carrier must be a lowercase Shippo token (e.g., `usps`, `ups`, `fedex`, `dhl_express`). See `shippo/references/carrier-guide.md` for tracking number format hints per carrier. If uncertain, ask the user.
-2. Call `GetTrack` with `carrier` and `tracking_number`.
+2. Call `GetTrack` with `Carrier` and `TrackingNumber` (exact casing; both are required).
 3. Key response fields: `tracking_status` (status, status_details, status_date, location), `tracking_history`, `eta`.
-4. Each tracking event includes a `substatus` object with `code`, `text`, and `action_required` (boolean). Include substatus details when presenting tracking history -- these provide more specific information about what happened at each step.
+4. A tracking event may include a `substatus` object with `code`, `text`, and `action_required` (boolean); `substatus` can be null. When it is present, include substatus details when presenting tracking history.
 5. Present: current status, location, ETA, substatus details, and chronological event history (most recent first).
 
 ---
@@ -49,7 +49,7 @@ Call `ListTransactions`. Filter for `object_status: SUCCESS`. Each successful tr
 ## Quick Reference
 
 **Track a package:**
-`GetTrack` with carrier + tracking number
+`GetTrack` with `Carrier` + `TrackingNumber`
 
 **Find past shipment tracking:**
 `ListTransactions` -> filter SUCCESS -> `GetTrack`

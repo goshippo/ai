@@ -32,9 +32,13 @@ Webhook events can include new fields without bumping the API version. To handle
 
 ## Troubleshooting the hosted MCP
 
-### `401` or `403` errors
+### `401` errors
 
 The OAuth session has expired or is not authorized. Re-authorize the Shippo OAuth session from your client's MCP server settings (many agent CLIs open them with `/mcp`), then sign in again.
+
+### `403` errors
+
+A 403 means the object belongs to another account or a platform sub-account, so it is not a session problem. Do not retry the identical call. Verify the ID with the matching `List*` operation and confirm you are signed in to the owning account.
 
 ### Tools changed or missing after a server update
 

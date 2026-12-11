@@ -6,7 +6,7 @@ Shippo uses two address field naming conventions (v1 and v2) depending on the en
 
 ## V1 Field Names
 
-Used by: `CreateShipment` (inline addresses), `CreateBatch`, `CreateAddress`, `CreateManifest`, `CreateOrder`
+Used by: `CreateShipment` (inline addresses), `CreateLiveRate`, `CreateBatch`, `CreateManifest`, `CreateOrder`
 
 | Field | Required | Description |
 |---|---|---|
@@ -16,8 +16,8 @@ Used by: `CreateShipment` (inline addresses), `CreateBatch`, `CreateAddress`, `C
 | `street2` | No | Apt, suite, unit, etc. |
 | `street3` | No | Additional address line |
 | `city` | Yes | City |
-| `state` | Depends | State/province (required for US, CA, AU; optional for many other countries) |
-| `zip` | Depends | Postal code (required for most countries; not used by some, e.g., IE, HK) |
+| `state` | Depends | State/province (required for US, CA, AU; optional for many other countries). On the hosted MCP the key is required for every operation above except `CreateOrder`; see Country-Specific Address Notes |
+| `zip` | Depends | Postal code (required for most countries; not used by some, e.g., IE, HK). On the hosted MCP the key is required for every operation above except `CreateOrder`; see Country-Specific Address Notes |
 | `country` | Yes | ISO 3166-1 alpha-2 country code |
 | `phone` | No* | Phone number |
 | `email` | No* | Email address |
@@ -25,7 +25,7 @@ Used by: `CreateShipment` (inline addresses), `CreateBatch`, `CreateAddress`, `C
 
 *Phone and email are required for international shipments (carriers need them for customs processing).
 
-### V1 Inline Address Example (for shipments-create)
+### V1 Inline Address Example (for CreateShipment)
 
 ```json
 {
@@ -52,19 +52,18 @@ Returned by: `ParseAddress`
 | Field | Required | Description |
 |---|---|---|
 | `name` | Yes | Full name |
-| `company` | No | Company name |
+| `organization` | No | Company or organization name |
 | `address_line_1` | Yes | Street address line 1 |
 | `address_line_2` | No | Apt, suite, unit, etc. |
-| `address_line_3` | No | Additional address line |
-| `city_locality` | Yes | City |
+| `city_locality` | Depends | City. Not required by `CreateAddress`. `ValidateAddress` needs it for international addresses and for US addresses sent without `postal_code`. |
 | `state_province` | Depends | State/province |
 | `postal_code` | Depends | Postal code |
 | `country_code` | Yes | ISO 3166-1 alpha-2 country code |
 | `phone` | No* | Phone number |
 | `email` | No* | Email address |
-| `is_residential` | No | Boolean |
+| `address_type` | No | One of `unknown`, `residential`, `commercial`, `po_box`, `military` (`CreateAddress` only) |
 
-### V2 Address Example (for addresses-create-v2)
+### V2 Address Example (for CreateAddress)
 
 ```json
 {
@@ -84,7 +83,7 @@ Returned by: `ParseAddress`
 
 ## Parse Response Format
 
-`ParseAddress` returns v2 field names **without** `country_code` (the parser does not infer country). You must add the country yourself before passing to `CreateAddress` or converting to v1 for `CreateShipment`.
+`ParseAddress` returns v2 field names, including `country_code` when the input string contains a country (for example `US`). If `country_code` comes back empty, ask the user for the country before passing the result to `CreateAddress` or converting to v1 for `CreateShipment`.
 
 Example parse response fields:
 ```json
@@ -93,7 +92,8 @@ Example parse response fields:
   "address_line_2": "#200",
   "city_locality": "San Francisco",
   "state_province": "CA",
-  "postal_code": "94103"
+  "postal_code": "94103",
+  "country_code": "US"
 }
 ```
 
@@ -107,13 +107,12 @@ When you get a parse result (v2) and need to use it in `CreateShipment` (v1):
 |---|---|
 | `address_line_1` | `street1` |
 | `address_line_2` | `street2` |
-| `address_line_3` | `street3` |
 | `city_locality` | `city` |
 | `state_province` | `state` |
 | `postal_code` | `zip` |
 | `country_code` | `country` |
 
-`name`, `company`, `phone`, `email`, and `is_residential` use the same field name in both versions.
+`name`, `phone`, and `email` use the same field name in both versions. v1 `company` becomes v2 `organization`, and v1 `is_residential` (boolean) becomes v2 `address_type` (`unknown`, `residential`, `commercial`, `po_box`, or `military`). v2 addresses have only `address_line_1` and `address_line_2`; v1 `street3` has no v2 equivalent.
 
 ---
 
@@ -131,7 +130,7 @@ When you get a parse result (v2) and need to use it in `CreateShipment` (v1):
   - DE/FR/IT/ES: 5 digits
   - AU: 4 digits
   - JP: 7 digits with hyphen (e.g., `123-4567`)
-- **Not used:** Some countries do not use postal codes (e.g., IE for older addresses, HK, AE). Omit the field rather than sending an empty string.
+- **Not used:** Some countries do not use postal codes (e.g., IE for older addresses, HK, AE). On `CreateAddress` and `ValidateAddress`, omit `postal_code`. On the hosted MCP, the inline v1 address schema for `CreateShipment`, `CreateLiveRate`, `CreateManifest`, and `CreateBatch` lists `state` and `zip` as required, so the keys cannot be omitted there; if the destination has no postal code or state, ask the user what to send rather than inventing a value.
 
 ### Phone Numbers
 - Include country code prefix for international shipments (e.g., `+1` for US, `+44` for UK, `+49` for DE).

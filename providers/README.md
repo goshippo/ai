@@ -6,7 +6,7 @@ This directory contains the per-channel distributions of Shippo's skills.
 
 **Do not edit skill files in provider directories manually.**
 
-Files under `providers/` are auto-generated from canonical sources by `scripts/sync.js`, `scripts/compose-clawhub-digest.js`, and `scripts/build-clawhub-bundle.js`: all run by `npm test`. Edits made directly to derived files will be overwritten on the next sync.
+Files under `providers/` are auto-generated from canonical sources by `scripts/inject-version.js`, `scripts/sync.js`, `scripts/compose-clawhub-digest.js`, `scripts/build-clawhub-bundle.js`, and `scripts/build-knowledge-pack.js`: all run by `npm test`. Edits made directly to derived files will be overwritten on the next sync.
 
 **The one editable exception:** `providers/clawhub/skills/shippo/SKILL.md.template` is hand-curated. It holds the digest's framing sections (Setup, Error Handling, Security & Data Transparency) and `{{skill:<name>}}` placeholders that get auto-replaced with canonical workflow bodies during compose. Edit the template to change framing or section ordering; edit canonical `skills/<name>/SKILL.md` to change workflow body content.
 
@@ -33,4 +33,4 @@ vim clawhub/skills/shippo/SKILL.md.template
 cd ..; npm test
 ```
 
-`npm test` runs all three sync steps and fails if anything's out of sync. CI runs the same command on every PR.
+`npm test` runs every sync step (`inject-version.js`, `sync.js` for the Claude Code, Codex, and Antigravity mirrors, `compose-clawhub-digest.js`, `build-clawhub-bundle.js`, and `build-knowledge-pack.js`) and fails if anything's out of sync. CI runs the same command on every PR.

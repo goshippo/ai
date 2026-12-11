@@ -24,7 +24,7 @@ You authorize once with your Shippo account. There is no API key to copy or past
 3. Choose **Create**, give it a name (`Shippo`) and a short description, and paste the connector URL `https://mcp.shippo.com`.
 4. Create the connector. ChatGPT detects that the server requires sign-in and opens the Shippo authorization popup. Complete the Shippo sign-in to authorize.
 
-Once Shippo is published to the ChatGPT App Directory, you can add it from the directory without Developer Mode. The connection model is the same.
+Shippo is listed in the ChatGPT app directory: open the **Apps** tab, find **Shippo**, click **Connect**, and complete the Shippo sign-in. Use the Developer Mode steps above only if your workspace does not show Shippo in the directory. The connection model is the same.
 
 ## Use Shippo in a chat
 
@@ -37,7 +37,7 @@ Start a conversation, click the **+** near the composer, choose **More**, and se
 
 ## Permissions and data
 
-Actions run against your live Shippo account; authorizing the connector signs you in to your live account. Read actions like comparing rates, validating addresses, and tracking do not incur charges, and purchasing a label is a live action that asks for confirmation first. To disconnect, remove the Shippo connector from your ChatGPT **Apps & Connectors** settings, and revoke access from your Shippo account if desired.
+Actions run against your live Shippo account; authorizing the connector signs you in to your live account. Purchasing a label is a live action that asks for confirmation first. For what rate requests, address validation and tracking cost on your plan, see [Shippo API pricing](https://goshippo.com/pricing/api). To disconnect, remove the Shippo connector from your ChatGPT **Apps & Connectors** settings, and revoke access from your Shippo account if desired.
 
 ## Troubleshooting
 

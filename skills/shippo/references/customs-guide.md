@@ -9,7 +9,7 @@ This document covers creating customs declarations for international shipments. 
 International labels require customs documentation before the shipment can be created:
 
 1. **Create customs items** -- one per distinct product in the shipment.
-2. **Create the customs declaration** -- references the items and contains certifications.
+2. **Create the customs declaration** -- includes the items inline and contains certifications.
 3. **Attach the declaration** to the shipment via the `customs_declaration` field.
 
 ---
@@ -24,9 +24,9 @@ Call `CreateCustomsItem` once per distinct item type in the shipment.
 |---|---|---|
 | `description` | string | Plain-language description of the item (e.g., "cotton t-shirt") |
 | `quantity` | integer | Number of units |
-| `net_weight` | string | Weight per unit (as a string, e.g., "0.5") |
+| `net_weight` | string | Total weight of this line item, that is quantity times the weight per unit (as a string, e.g., "1.5") |
 | `mass_unit` | string | One of: `g`, `kg`, `lb`, `oz` |
-| `value_amount` | string | Declared monetary value per unit (as a string, e.g., "25.00") |
+| `value_amount` | string | Total declared value of this line item, that is quantity times the value per unit (as a string, e.g., "75.00") |
 | `value_currency` | string | ISO 4217 currency code (e.g., `USD`, `EUR`, `GBP`) |
 | `origin_country` | string | ISO 3166-1 alpha-2 country code where the item was manufactured (e.g., `US`, `CN`) |
 
@@ -36,7 +36,7 @@ Call `CreateCustomsItem` once per distinct item type in the shipment.
 |---|---|---|
 | `tariff_number` | string | HS/HTS harmonized tariff code (6-10 digits). Required by most carriers. Ask the user if not provided. |
 | `sku_code` | string | SKU or product code |
-| ` eccn_ear99` | string | Export Control Classification Number |
+| `eccn_ear99` | string | Export Control Classification Number, required on some exports from the United States |
 | `metadata` | string | Free-form metadata |
 
 ### Example
@@ -72,7 +72,7 @@ HS (Harmonized System) codes classify goods for customs. They are typically 6 di
 
 ## Step 2: Create the Customs Declaration
 
-Call `CreateCustomsDeclaration` with the item object_ids from step 1.
+Call `CreateCustomsDeclaration` with the items from step 1 passed as inline objects (the hosted MCP does not accept customs item object_ids here).
 
 ### Required Fields
 
@@ -82,7 +82,7 @@ Call `CreateCustomsDeclaration` with the item object_ids from step 1.
 | `certify_signer` | string | Full name of the person certifying the declaration. |
 | `contents_type` | string | Type of shipment contents. See values below. |
 | `non_delivery_option` | string | What to do if the package is undeliverable. See values below. |
-| `items` | array | Array of customs item object_ids from step 1. |
+| `items` | array | Array of inline customs item objects (description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country, plus optional tariff_number). |
 
 ### Optional Fields
 
@@ -95,7 +95,7 @@ Call `CreateCustomsDeclaration` with the item object_ids from step 1.
 | `license` | string | Export license number |
 | `certificate` | string | Certificate number |
 | `notes` | string | Additional notes |
-| `eel_pfc` | string | Electronic Export License or Post Office Filing Citation. Values: `NOEEI_30_37_a`, `NOEEI_30_37_h`, `NOEEI_30_36`, `AES_ITN`. **Strongly recommended for US-origin shipments** -- USPS will warn if absent. For shipments to Canada, use `NOEEI_30_36` regardless of value. For non-Canada destinations: shipments under $2,500 use `NOEEI_30_37_a`; shipments over $2,500 require an AES/ITN number. |
+| `eel_pfc` | string | Electronic Export License or Post Office Filing Citation. Values: `NOEEI_30_37_a`, `NOEEI_30_37_h`, `NOEEI_30_37_f`, `NOEEI_30_36`, `AES_ITN` (when `AES_ITN` is used, put the ITN in `aes_itn`). **Strongly recommended for US-origin shipments** -- USPS will warn if absent. For shipments to Canada, use `NOEEI_30_36` regardless of value. For non-Canada destinations: shipments under $2,500 use `NOEEI_30_37_a`; shipments over $2,500 require an AES/ITN number. |
 | `incoterm` | string | Incoterms trade term (e.g., `DDP`, `DDU`, `DAP`, `FCA`). Some carriers require this to return rates. |
 | `b13a_filing_option` | string | Canada B13A filing. Values: `FILED_ELECTRONICALLY`, `SUMMARY_REPORTING`, `NOT_REQUIRED` |
 | `metadata` | string | Free-form metadata |
@@ -130,8 +130,16 @@ If the user does not specify, ask them. `RETURN` is the safer default for valuab
   "contents_type": "MERCHANDISE",
   "non_delivery_option": "RETURN",
   "items": [
-    "customs_item_abc123",
-    "customs_item_def456"
+    {
+      "description": "Cotton t-shirt, blue, size M",
+      "quantity": 3,
+      "net_weight": "0.3",
+      "mass_unit": "lb",
+      "value_amount": "15.00",
+      "value_currency": "USD",
+      "origin_country": "US",
+      "tariff_number": "6109100012"
+    }
   ],
   "invoice": "INV-2024-0042",
   "eel_pfc": "NOEEI_30_37_a"
@@ -148,26 +156,28 @@ Shippo automatically generates 3 copies of the commercial invoice for internatio
 
 ## Step 3: Attach to Shipment
 
-When calling `CreateShipment`, include the `customs_declaration` field set to the object_id returned from step 2:
+When calling `CreateShipment`, include the full customs declaration as an inline object in the `customs_declaration` field (the hosted MCP validates this field as an inline object, not an object_id string). For batches, inline it in each batch shipment's `shipment.customs_declaration`.
 
 ```json
 {
   "address_from": { ... },
   "address_to": { ... },
   "parcels": [ ... ],
-  "customs_declaration": "customs_declaration_xyz789"
+  "customs_declaration": { ... }
 }
 ```
 
 ---
 
-## Sender Address Requirements for International Shipments
+## Address Requirements for International Shipments
 
 The sender address (`address_from`) must include:
-- `email` -- required by carriers for customs processing
+- `email` -- required by USPS on the sender at label purchase; include it for other carriers when the user has one
 - `phone` -- required by carriers for customs processing
 
-If the user's sender address is missing these fields, ask before proceeding.
+The recipient address (`address_to`) must also include `phone`: international shipments need a phone number for both sender and recipient.
+
+If either address is missing these fields, ask before proceeding.
 
 ---
 
@@ -178,7 +188,7 @@ When processing a CSV batch that includes international rows:
 1. Identify international rows by comparing `sender_country` and `recipient_country`.
 2. For each international row, create customs items from the row data (use `package_description` for the item description, `package_weight` for net_weight, `declared_value` for value_amount).
 3. Create a customs declaration per international row.
-4. Include the declaration object_id in the batch shipment object's `customs_declaration` field.
+4. Include the full declaration as an inline object in each batch shipment's `shipment.customs_declaration` field (not an object_id string).
 5. Ask the user once for shared values: `contents_type`, `non_delivery_option`, and `certify_signer`. Reuse across all international rows unless the CSV provides per-row values.
 
 ---
@@ -192,7 +202,7 @@ Most carriers require tariff_number for customs clearance. If omitted, the shipm
 Under-declaring item values is illegal and can result in fines or seizure. Ensure `value_amount` reflects the actual market value of the goods.
 
 ### EEL/PFC for US Exports
-For shipments to Canada, use `NOEEI_30_36` regardless of value. For non-Canada destinations: shipments under $2,500 use `NOEEI_30_37_a` (most common exemption); shipments over $2,500 require an AES/ITN filing -- set `eel_pfc` to the ITN number.
+For shipments to Canada, use `NOEEI_30_36` regardless of value. For non-Canada destinations: shipments under $2,500 use `NOEEI_30_37_a` (most common exemption); shipments over $2,500 require an AES filing: set `eel_pfc` to `AES_ITN` and put the ITN in the `aes_itn` field.
 
 ### Restricted and Prohibited Items
 The Shippo API does not enforce import/export restrictions. The user is responsible for ensuring their goods are legal to ship to the destination country. If the user mentions shipping batteries, liquids, food, plants, or weapons, advise them to check destination country import regulations.

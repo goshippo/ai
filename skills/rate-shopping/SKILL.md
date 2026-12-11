@@ -30,7 +30,7 @@ Map user requests: "overnight" = estimated_days 1, "2-day" = estimated_days <= 2
 
 ## International Rates
 
-Some carriers may return international rates without a customs declaration, but others will not. If no rates are returned, try attaching a customs declaration to the shipment. Some carriers also require a phone number on the destination address for international rate retrieval. Inform the user that customs will be required at label purchase time regardless. See `shippo/references/customs-guide.md` for customs details.
+For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see `shippo/references/customs-guide.md`). Some carriers also require a phone number on the destination address for international rate retrieval.
 
 ---
 
@@ -48,7 +48,7 @@ Call `ListShipmentRatesByCurrencyCode` with the preferred ISO currency code (USD
 
 ## Recommendation
 
-Identify the cheapest (lowest `amount`), fastest (lowest `estimated_days`), and best-value options from the rates array. These are not API fields -- compute them by sorting the rates array yourself. State the trade-off: "Option A is $X cheaper but takes Y more days than Option B."
+Read each rate's `attributes` array: it already marks the cheapest, fastest, and best-value options across the shipment (`CHEAPEST`, `FASTEST`, `BESTVALUE`). Sort the rates array by `amount` or `estimated_days` yourself only when the user's criteria differ, for example a delivery deadline or one rate per carrier. State the trade-off: "Option A is $X cheaper but takes Y more days than Option B."
 
 ---
 

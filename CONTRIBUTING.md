@@ -24,7 +24,7 @@ This is a public repository. Enable the local commit guardrails once per clone:
 bash scripts/setup-hooks.sh
 ```
 
-This points `core.hooksPath` at `.githooks/`, adding a **pre-commit** hook that blocks secrets (API keys, tokens, private keys) in staged files, and a **commit-msg** hook that blocks AI-authorship trailers in the commit message. CI runs the same secret scan on every PR. If a hook flags something legitimate, override with `git commit --no-verify`.
+This points `core.hooksPath` at `.githooks/`, adding a **pre-commit** hook that blocks secrets (API keys, tokens, private keys) in staged files, and a **commit-msg** hook that blocks AI-authorship trailers in the commit message. CI scans every PR for Shippo token shapes (`shippo_live_` / `shippo_test_`) only; the broader secret patterns (AWS, GitHub, Anthropic/OpenAI keys, private keys, Slack tokens) are checked only by the local pre-commit hook. If a hook flags something legitimate, override with `git commit --no-verify`.
 
 ## Editing a skill
 
@@ -117,7 +117,7 @@ The root `server.json` `version` is the **registry listing's** version on the of
 3. Run `node scripts/sync.js` to populate.
 4. Document the install path in `README.md`.
 
-## Skill-triggering eval (optional)
+## Skill-triggering eval
 
 `scripts/eval-skill-triggering.js` invokes `claude -p` against curated should-trigger and should-NOT-trigger prompts (in `tests/skill-triggering.json`) to detect when a skill description change causes the wrong skill to fire. Mirrors Anthropic's `skill-creator` plugin.
 
@@ -126,10 +126,10 @@ Run locally:
 ```bash
 node scripts/eval-skill-triggering.js --dry-run    # prints the plan, no API calls
 node scripts/eval-skill-triggering.js --limit 4    # smoke test on 4 prompts
-node scripts/eval-skill-triggering.js              # full 64-prompt run (costs tokens)
+node scripts/eval-skill-triggering.js              # full 73-prompt run (costs tokens)
 ```
 
-Or trigger the GitHub Action manually: Actions → "Skill triggering eval" → Run workflow. Requires `ANTHROPIC_API_KEY` secret. Not wired into PR CI by default, opt-in until stable.
+Or trigger the GitHub Action manually: Actions → "Skill triggering eval" → Run workflow. Requires `ANTHROPIC_API_KEY` secret. The eval also runs on every pull request and is a required check (`eval`) on main; it does the model run only when skill-relevant files change, and skips with success for fork and Dependabot PRs.
 
 Pass thresholds: ≥80% overall pass rate AND ≤20% false-positive rate.
 
@@ -160,7 +160,6 @@ Cross-tool **workflow narrative** that spans more than one MCP call:
 - CSV ingestion and column mapping
 - Sort/filter logic (e.g., MPS rate filtering)
 - Reporting conventions, output formatting
-- Test/live mode discipline
 - Validation sequencing ("validate addresses before creating a shipment")
 - Response-handling rules ("S3 label URLs must not be truncated")
 

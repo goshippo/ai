@@ -1,6 +1,6 @@
 # Using the Shippo MCP from the OpenAI Responses API / Agents SDK
 
-This guide is for developers building on OpenAI who want to call Shippo's remote MCP server directly from [`responses.create`](https://platform.openai.com/docs/api-reference/responses) or the [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/). There is nothing to submit or register with Shippo. This is config plus code. OpenAI's Responses runtime connects to the remote MCP server over Streamable HTTP, lists its tools, and calls them on your behalf.
+This guide is for developers building on OpenAI who want to call Shippo's remote MCP server directly from [`responses.create`](https://developers.openai.com/api/reference/resources/responses) or the [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/). There is nothing to submit or register with Shippo. This is config plus code. OpenAI's Responses runtime connects to the remote MCP server over Streamable HTTP, lists its tools, and calls them on your behalf.
 
 If you are building on Claude instead, see the [repo README](../README.md). It is the same MCP server.
 
@@ -38,7 +38,7 @@ Treat the token like any other secret: load it from your environment or secrets 
 
 ### Getting a Shippo OAuth token
 
-You obtain the token through Shippo's OAuth, not through OpenAI. The flow is the standard `authorization_code` grant: redirect the user to Shippo's authorize endpoint, then exchange the returned code at Shippo's token endpoint for an `access_token`. See Shippo's [OAuth guide](https://docs.goshippo.com/docs/oauth_integrations/oauth/) and the [shippo-demos-oauth](https://github.com/goshippo/shippo-demos-oauth) example.
+You obtain the token through Shippo's OAuth, not through OpenAI. The flow is the standard `authorization_code` grant: redirect the user to Shippo's authorize endpoint, then exchange the returned code at Shippo's token endpoint for an `access_token`. See Shippo's [OAuth guide](https://docs.goshippo.com/o-auth-integrations/o-auth) and the [shippo-demos-oauth](https://github.com/goshippo/shippo-demos-oauth) example.
 
 Token lifetime: Shippo's classic platform `access_token` does not expire, so there is no refresh step to implement. (The production OAuth issuer's token lifetime is not yet published; revisit this when it ships.)
 

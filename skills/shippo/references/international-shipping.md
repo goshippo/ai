@@ -7,7 +7,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 ## General Requirements for All International Shipments
 
 1. **Customs declaration required.** Attach via `customs_declaration` field on the shipment. See customs-guide.md for full details.
-2. **Sender email and phone required.** All major carriers require these on `address_from` for customs processing.
+2. **Sender and recipient phone required.** International shipments need a phone number on both `address_from` and `address_to`; USPS also requires a sender `email`.
 3. **HS/tariff codes strongly recommended.** USPS requires them (6+ digits) as of September 2025. FedEx and DHL strongly recommend them.
 4. **Commercial invoice auto-generated.** Shippo generates 3 copies automatically. The URL is in the transaction response.
 5. **Declared values must be accurate.** Under-declaration is illegal and may result in fines, seizure, or shipment refusal.
@@ -26,7 +26,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 
 ### European Union (EU)
 
-- **VAT / IOSS:** As of July 2021, all goods imported into the EU are subject to VAT. For shipments valued under EUR 150, sellers can register for IOSS (Import One-Stop Shop) to pre-collect VAT at checkout. Include the IOSS number in the `exporter_reference` field on the customs declaration.
+- **VAT / IOSS:** As of July 2021, all goods imported into the EU are subject to VAT. For shipments valued under EUR 150, sellers can register for IOSS (Import One-Stop Shop) to pre-collect VAT at checkout. Pass the IOSS number in `exporter_identification.tax_id` on the customs declaration, with `type` set to `IOSS` and the number in `number`.
 - **Without IOSS:** The carrier collects VAT from the recipient on delivery, which causes delivery delays and poor customer experience. DDP with IOSS is strongly preferred for B2C e-commerce.
 - **De minimis:** EUR 150 for customs duties (below this, only VAT applies). No duty-free threshold for VAT (applies from EUR 0).
 - **Country codes for EU members:** AT, BE, BG, HR, CY, CZ, DK, EE, FI, FR, DE, GR, HU, IE, IT, LV, LT, LU, MT, NL, PL, PT, RO, SK, SI, ES, SE.
@@ -35,7 +35,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 
 - **Separate customs territory** from the EU since January 2021. Shipments from the EU to the UK (and vice versa) require full customs declarations.
 - **VAT:** 20% standard rate. For shipments valued under GBP 135, the seller must register for UK VAT and collect it at the point of sale. For shipments over GBP 135, VAT is collected at import.
-- **De minimis:** GBP 135 for simplified VAT treatment. No duty-free threshold -- customs duties apply based on tariff classification.
+- **De minimis:** GBP 135. Non-excise goods worth GBP 135 or less are not charged Customs Duty in Great Britain; above GBP 135, duty depends on tariff classification.
 - **EORI number:** UK importers need an EORI number. Include in `importer_reference` if the recipient provides one.
 
 ### Australia
@@ -106,5 +106,5 @@ When a user mentions any of these categories, advise them to verify destination 
 3. **Use DDP for better customer experience** when supported by the carrier and when the seller has tax registration.
 4. **Set EEL/PFC** on customs declarations for US-origin shipments. Use `NOEEI_30_36` for Canada, `NOEEI_30_37_a` for other destinations under $2,500.
 5. **Declare accurate values.** Under-declaration risks fines and seizure.
-6. **Include sender email and phone.** All carriers require this for international shipments.
+6. **Include sender and recipient phone.** International shipments need a phone number on both addresses; USPS also requires a sender email.
 7. **Check DHL Express for non-North-America routes.** DHL typically has the best coverage and speed for international shipments.

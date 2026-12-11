@@ -6,7 +6,7 @@ Please do not open GitHub issues or pull requests for security-related findings,
 
 Security issues in this repo (Shippo's AI distribution surfaces, the Claude Code plugin, ClawHub skill, and supporting scripts) can be reported to Shippo's security team at **security@goshippo.com**.
 
-For vulnerabilities affecting the underlying Shippo API or product platform, see [Shippo's responsible disclosure page](https://goshippo.com/security) for the most up-to-date reporting channel.
+For vulnerabilities affecting the underlying Shippo API or product platform, email security@goshippo.com. Shippo's Trust Center is at https://trust.goshippo.com/.
 
 Shippo's security team will triage your report and respond according to its impact on Shippo users and systems.
 
@@ -20,6 +20,6 @@ This repo distributes:
 
 ## Out of scope
 
-- Bugs in the underlying [Shippo API](https://docs.goshippo.com): report via [goshippo.com/security](https://goshippo.com/security).
+- Bugs in the underlying [Shippo API](https://docs.goshippo.com): report to security@goshippo.com.
 - Bugs in the Shippo MCP server itself, report directly to security@goshippo.com.
 - Issues in third-party dependencies (Claude Code, ClawHub, the OpenClaw spec): report to those upstream projects.

@@ -25,7 +25,6 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 | `usps_priority` | Priority Mail |
 | `usps_priority_express` | Priority Mail Express |
 | `usps_ground_advantage` | Ground Advantage |
-| `usps_first` | First-Class Mail |
 | `usps_media_mail` | Media Mail |
 
 ---
@@ -38,7 +37,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 
 ### Key Details
 - **Supports DDP** (Delivered Duty Paid). Set `incoterm` to `DDP` on the customs declaration.
-- **Signature confirmation options:** `STANDARD`, `ADULT`, `CERTIFIED`, `INDIRECT`
+- **Signature confirmation options:** `STANDARD`, `ADULT`
 - **Tracking number format:** Starts with `1Z` followed by 16 alphanumeric characters (e.g., `1Z999AA10123456784`).
 - **Residential surcharge** applies automatically when the destination is residential. Shippo flags residential addresses during validation.
 - **Saturday delivery** available for select services via `extra.saturday_delivery = true`.
@@ -49,7 +48,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 |---|---|
 | `ups_ground` | UPS Ground |
 | `ups_next_day_air` | UPS Next Day Air |
-| `ups_2nd_day_air` | UPS 2nd Day Air |
+| `ups_second_day_air` | UPS 2nd Day Air |
 | `ups_3_day_select` | UPS 3 Day Select |
 | `ups_express` | UPS Worldwide Express |
 | `ups_expedited` | UPS Worldwide Expedited |
@@ -65,11 +64,11 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 ### Key Details
 - **Supports DDP** via `duties_payor` field and `incoterm` = `DDP`.
 - **FCA incoterm** available for B2B / drop-ship scenarios.
-- **Dangerous goods / dry ice** supported via `extra.dangerous_goods` and `extra.dry_ice` fields.
+- **Dry ice** supported via `extra.dry_ice`. (`extra.dangerous_goods` is USPS only.)
 - **Tracking number format:** 12 or 15 digits (e.g., `123456789012` or `123456789012345`).
 - **Residential surcharge** applied automatically.
 - **Saturday delivery** available via `extra.saturday_delivery = true`.
-- **Signature options:** `STANDARD`, `ADULT`, `DIRECT`, `INDIRECT`
+- **Signature options:** `STANDARD`, `ADULT`, `INDIRECT` (Indirect signature is FedEx only)
 - **Max weight:** 150 lbs per package (FedEx Ground), 2200 lbs (FedEx Freight).
 - **HS codes** strongly recommended for international shipments.
 
@@ -91,7 +90,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 
 ### Setup
 - Carrier token: `dhl_express`
-- Requires a DHL Express account connected via the Shippo dashboard.
+- A discounted Shippo DHL Express account is available for international shipments from the US. To use your own DHL Express account, contact Shippo support and have your DHL Express account manager whitelist it for Shippo.
 
 ### Key Details
 - **DDP and DAP support.** Strong international coverage. DHL is often the best option for international shipments outside North America.
@@ -105,8 +104,8 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 | Token | Name |
 |---|---|
 | `dhl_express_worldwide` | DHL Express Worldwide |
-| `dhl_express_12_00` | DHL Express 12:00 |
-| `dhl_express_09_00` | DHL Express 9:00 |
+| `dhl_express_express_12_00_nondoc` | DHL Express 12:00 (non-documents) |
+| `dhl_express_express_9_00_nondoc` | DHL Express 9:00 (non-documents) |
 
 ---
 
@@ -129,8 +128,8 @@ These surcharges are common across carriers and can significantly impact final c
 ## Label Size Defaults by Carrier
 
 - **USPS:** 4x6 thermal labels standard
-- **UPS:** 4x6 or 4x8
-- **FedEx:** 4x6 standard, some services require 4x8
+- **UPS:** 4x6 standard (Shippo lists PNG, 8.5x11 PDF, 4x6 PDF and ZPL II for UPS)
+- **FedEx:** 4x6 standard (Shippo lists PNG, 8.5x11 PDF, 4x6 PDF, ZPL II, A4 PDF and A6 PDF for FedEx)
 - **DHL Express:** 4x6 standard
 
-When in doubt, use `PDF_4x6` -- it works across all carriers.
+When in doubt, use `PDF_4x6`: it works for USPS, UPS, FedEx and DHL Express. A few carriers (for example Mondial Relay, Poste Italiane and Purolator) do not offer it.

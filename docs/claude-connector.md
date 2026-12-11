@@ -47,7 +47,7 @@ Actions that buy a label or otherwise change your account ask for confirmation b
 
 ## Permissions and data
 
-Actions run against your live Shippo account; authorizing the connector signs you in to your live account. Read actions like comparing rates, validating addresses, and tracking do not incur charges, and purchasing a label is a live action that asks for confirmation first. To disconnect, remove the Shippo connector from your Connectors settings, and revoke access from your Shippo account if desired.
+Actions run against your live Shippo account; authorizing the connector signs you in to your live account. Purchasing a label is a live action that asks for confirmation first. For what rate requests, address validation and tracking cost on your plan, see [Shippo API pricing](https://goshippo.com/pricing/api). To disconnect, remove the Shippo connector from your Connectors settings, and revoke access from your Shippo account if desired.
 
 ## Troubleshooting
 
