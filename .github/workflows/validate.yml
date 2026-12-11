@@ -335,10 +335,8 @@ jobs:
           #
           # --strict turns warnings into failures (unknown manifest fields, a
           # missing version/description/author). The pin must stay at 2.1.281
-          # or later: older CLIs warn on the directory listing fields in
-          # plugin.json (icon, documentationUrl, supportUrl, privacyPolicyUrl,
-          # termsOfServiceUrl), which --strict would turn into a failure, and
-          # they do not check the plugin's MCP server entries.
+          # or later: older CLIs do not check the plugin's MCP server entries
+          # and do not run the plugin directory checks gated below.
           bash scripts/retry.sh 3 npm install -g @anthropic-ai/claude-code@2.1.341
           # The CLI ships as a native binary that its postinstall script puts
           # in place. npm versions that hold install scripts for approval skip
@@ -349,12 +347,20 @@ jobs:
           claude plugin validate --strict .claude-plugin/marketplace.json
           claude plugin validate --strict providers/claude/plugin | tee /tmp/plugin-validate.txt
           # --strict does not fail on the "plugin directory checks" (missing
-          # icon, missing privacy policy URL, ...): the CLI prints them and
-          # still exits 0. Require the all-clear line so a later edit cannot
-          # drop a listing field unnoticed. The wording belongs to the pinned
-          # CLI version above; re-check it when the pin moves.
-          grep -q 'These checks found nothing to report' /tmp/plugin-validate.txt \
-            || (echo "::error::claude plugin validate reported plugin directory warnings for providers/claude/plugin (see the output above)"; exit 1)
+          # icon, missing privacy policy link, ...): the CLI prints them and
+          # still exits 0. Fail on any directory WARNING so a later edit cannot
+          # drop the icon file or the README privacy link unnoticed. A directory
+          # NOTE is expected and allowed: the privacy policy link lives in the
+          # plugin README, not in plugin.json, because the directory's own
+          # validator reports listing fields in plugin.json as warnings. The
+          # wording belongs to the pinned CLI version above; re-check it when
+          # the pin moves.
+          if grep -q 'plugin directory warning' /tmp/plugin-validate.txt; then
+            echo "::error::claude plugin validate reported plugin directory warnings for providers/claude/plugin (see the output above)"
+            exit 1
+          fi
+          grep -q 'Plugin directory checks' /tmp/plugin-validate.txt \
+            || (echo "::error::claude plugin validate did not run its plugin directory checks; the gate above cannot be trusted"; exit 1)
 
       - name: Smoke-test plugin install (end-to-end install flow)
         run: |
