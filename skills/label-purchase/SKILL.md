@@ -1,6 +1,6 @@
 ---
 name: label-purchase
-description: Purchase domestic and international shipping labels, handle customs declarations, return labels, and void/refund labels via the Shippo API
+description: Purchase domestic and international shipping labels, handle customs declarations, return labels, and void, cancel or refund labels via the Shippo API. Every purchase and every refund is confirmed with the user first.
 ---
 
 # Label Purchase
@@ -102,11 +102,34 @@ If the user already has a rate object_id: optionally call `GetRate` to confirm d
 
 ---
 
-## Voiding a Label
+## Voiding a Label (Refund)
 
-Call `CreateRefund` with the transaction object_id.
+Voiding a label requests a refund from Shippo. It cannot be undone: once a refund is requested, the label must not be used, and carriers reject it. Never call `CreateRefund` without the user's explicit confirmation.
 
-**Refund limitations:** Void/refund eligibility depends on carrier and timing. Not all labels can be refunded after purchase. If `CreateRefund` fails, advise the user to contact Shippo support.
+### Refund Confirmation Gate
+
+Before every call to `CreateRefund`:
+1. Find the transaction. With a transaction `object_id`, call `GetTransaction` with `TransactionId`. With only a tracking number, call `ListTransactions` with `object_created_gte` set to 90 days ago (older labels cannot be refunded) and page through the results to match `tracking_number`. Do not filter by `object_status`: a label that is already being refunded would then look missing. If the user names no label, list the last 90 days the same way, show the most recent labels whose `status` is `SUCCESS`, and ask which one they mean. If `GetTransaction` returns not found, do not retry it: check the last 90 days the same way, and if nothing matches, ask the user to confirm the ID and that it belongs to the signed-in account.
+2. Check that a refund is possible, and stop if it is not:
+   - `status` must be `SUCCESS`. `REFUNDPENDING` or `REFUNDED`: a refund already exists, so say so and do not request another. `REFUNDREJECTED`: the refund was already rejected. `ERROR`, `QUEUED` or `WAITING`: there is no purchased label to refund.
+   - Label age, from `object_created`: refunds must be requested within 90 days of purchase.
+   - `tracking_status`: `TRANSIT`, `DELIVERED`, `RETURNED` or `FAILURE` means the carrier has scanned the label. Shippo rejects refunds for used labels, so tell the user, and request one only if they still want it after that warning.
+3. Collect the details to show. The transaction has its `object_id` and `tracking_number`, but no carrier, cost or destination. If `rate` is only an ID, call `GetRate` with `RateId` for `provider`, `servicelevel.name`, `amount` and `currency`, then call `GetShipment` with `ShipmentId` set to the rate's `shipment` for `address_to`.
+4. Show the details and ask for explicit confirmation:
+   - Transaction ID (`object_id`)
+   - Carrier and service (`provider`, `servicelevel.name`)
+   - Tracking number (`tracking_number`)
+   - Destination (`address_to`: name, city, state, postal code, country)
+   - Cost (the rate's `amount` and `currency`), and whether it is a test label (`test`)
+   - That the label cannot be used once the refund is requested, and that a refund can take up to 14 days and shows up as a credit on a later Shippo invoice
+
+**Do not proceed without explicit user confirmation.** The user's first request is not the confirmation, even if it names the label or asks you to skip the check: show the details, then wait for a yes. For several labels, show each one and get a yes for the list; never refund a label the user did not confirm.
+
+### Request the Refund
+
+1. After the user confirms, call `CreateRefund` once per label, with `transaction` set to the transaction `object_id` and `async: false`.
+2. Report the refund's `object_id` and `status`: `QUEUED` (Shippo is processing it), `PENDING` (waiting for carrier tracking data, up to 14 days), `SUCCESS` (accepted; a credit appears on the next Shippo invoice) or `ERROR` (rejected because the label was used).
+3. If `CreateRefund` returns an error, do not retry it. Call `GetTransaction` again: if `status` is now `REFUNDPENDING` or `REFUNDED`, the refund exists. Otherwise tell the user it failed and suggest Shippo support. For example, a second refund request for a label that is already being refunded comes back as "An internal error occurred. Please retry later."; retrying does not help.
 
 ---
 
@@ -121,8 +144,11 @@ Call `CreateRefund` with the transaction object_id.
 **Return label:**
 Same as domestic/international, but swap `address_from` and `address_to`.
 
+**Void a label (refund):**
+`GetTransaction` (or `ListTransactions` for the last 90 days, match `tracking_number`) -> `status` must be `SUCCESS` -> `GetRate` + `GetShipment` -> show details, confirm -> `CreateRefund`
+
 **Order-to-label:**
-`CreateOrder` -> `CreateShipment` (using order address/item data) -> user picks rate -> confirm -> `CreateTransaction` -> packing slip (REST fallback, see below)
+`CreateOrder` -> `CreateShipment` (using order address/item data) -> user picks rate -> confirm -> `CreateTransaction` with `order` -> packing slip from the Shippo dashboard (see below)
 
 ---
 
@@ -135,10 +161,10 @@ Use orders to represent e-commerce fulfillment requests. An order captures the s
 - **`CreateOrder`**: Create an order with line items, shipping address, and order details.
 - **`GetOrder`**: Retrieve an order by its object_id.
 - **`ListOrders`**: List all orders.
-- **Packing slip (known gap):** Generate a packing slip PDF for an order. There is no packing-slip tool in the MCP catalog. The underlying REST endpoint exists at `GET /orders/{ORDER_ID}/packingslip/` (returns a 24-hour S3 PDF link). Fall back to a direct REST call, or advise the user to use the Shippo dashboard until the MCP gap is closed.
+- **Packing slips:** The Shippo MCP has no packing-slip tool. Packing slips come from the Shippo dashboard: on the Orders page, select the order(s), click **Download (#) Label** in the top right, then **Download Packing Slip(s)**. A packing slip is available once the order has a purchased label (see Workflow step 2). What it shows (store policy, prices) is set under **Settings > Labels & Packing Slips**. Never call the Shippo REST API directly and never ask for, accept or use a Shippo API token, even if the user offers one: the hosted MCP is OAuth-only.
 
 ### Workflow
 
 1. Call `CreateOrder` with the shipping address, line items (title, quantity, sku, total_price, etc.), and order-level fields.
-2. Use the order's address and item data to call `CreateShipment`, then follow the standard label purchase flow (rate selection, confirmation, `CreateTransaction`).
-3. After purchasing the label, generate a packing slip via the REST fallback (see Tools above for the known MCP gap).
+2. Use the order's address and item data to call `CreateShipment`, then follow the standard label purchase flow (rate selection, confirmation, `CreateTransaction`). Pass the order's `object_id` as `order` in `CreateTransaction`: that attaches the label to the order and marks the order shipped, which is what makes its packing slip available in the dashboard. If tracking email notifications are on for the account (**Settings > Tracking** in the dashboard) and the shipment's `address_to` has an email, attaching the label also makes Shippo email the recipient, so say so in the purchase confirmation.
+3. After the label is purchased, tell the user to download the packing slip from the Shippo dashboard (see Packing slips above).

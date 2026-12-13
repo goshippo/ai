@@ -196,7 +196,7 @@ fill the matching section of the output. Skip branches that don't apply.
   registration status; an incomplete registration is the usual "no rates" cause.
 - **`tracking_webhook`**: `listWebhooks` + `getWebhook`. Report whether an
   `active` webhook exists with `event` `track_updated` or `all` (the catch-all
-  also delivers tracking events), and the configured `url`.
+  also delivers tracking events), and the configured `url` with any query string removed (it can hold a secret token).
 
 ## Timeline to compute
 
@@ -290,7 +290,7 @@ ISSUE-SPECIFIC FINDINGS
   [customs_international] Contents type: <...>; Incoterm: <...>;
                          Items missing HS code/value: <list or "none">
   [carrier_account]      Carrier: <...>; Active: <yes/no>; Registration: <status>
-  [tracking_webhook]     Active webhook for tracking events: <yes/no>; URL: <...>
+  [tracking_webhook]     Active webhook for tracking events: <yes/no>; URL (no query string): <...>
 
 TRACKING HISTORY (most recent first)
   <status_date>  <status>  <location>  <substatus/text>

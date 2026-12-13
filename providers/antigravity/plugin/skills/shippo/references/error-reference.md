@@ -144,7 +144,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Generic gateway errors
 - **Pattern:** `An internal error occurred. Please retry later.` on a tool result.
 - **Cause:** This is the gateway's catch-all relay message, and it covers input-side conditions as well as transient ones. In practice the most common cause is an input issue: an object ID that is not visible to the authorized account or is the wrong ID type.
-- **Recovery:** Verify the inputs first: confirm the ID via the matching `List*` operation, or check the schema with `shippo_describe_tool`. If the inputs check out, retry once; a second identical failure means stop and report.
+- **Recovery:** Verify the inputs first: confirm the ID via the matching `List*` operation, or check the schema with `shippo_describe_tool`. For a read, if the inputs check out, retry once; a second identical failure means stop and report. **Never retry a write** (for example `CreateTransaction`, `PurchaseBatch`, `CreateRefund`, `createWebhook`, `CreateTrack`) after this error: it may already have taken effect, or the object may already be in that state (a second refund request for a label that is already being refunded returns this error). Check the current state with the matching read instead (`GetTransaction`, `GetBatch`, `listWebhooks`), then tell the user.
 
 ---
 
@@ -153,7 +153,7 @@ Common Shippo API errors, their causes, and recovery steps.
 - **Never guess** parcel dimensions, weight, customs values, HS codes, or signer names. Always ask the user.
 - **Do not auto-retry** transport, auth, or rate-limit errors. Report the error to the user and stop.
 - **Never retry 403/404 tool errors with the same arguments.** They are permanent for those inputs; fix the ID or account first.
-- The server may append a `[shippo-mcp] ...` guidance block to error results; follow it, it names the exact expected field or the recommended next call.
+- The server may append a `[shippo-mcp] ...` guidance block to error results; follow it, it names the exact expected field or the recommended next call. Its retry advice applies to reads only: never retry a write after an error.
 
 ---
 

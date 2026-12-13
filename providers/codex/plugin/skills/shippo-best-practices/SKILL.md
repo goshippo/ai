@@ -16,7 +16,7 @@ description: >-
 -->
 
 
-Latest Shippo API version: **2018-02-08**. Through the hosted MCP you do not set it: its operations take no version parameter. For direct REST calls, send it in the `Shippo-API-Version` header; without the header the API uses your account's default version.
+Latest Shippo API version: **2018-02-08**. Through the hosted MCP you do not set it: its operations take no version parameter. If you write your own integration code against the Shippo REST API, send it in the `Shippo-API-Version` header; without the header the API uses your account's default version. The assistant itself only uses the hosted MCP.
 
 ## Using the Shippo MCP
 
@@ -48,11 +48,14 @@ Read the relevant skill or reference before answering integration questions or w
 - **Always validate addresses before purchasing labels.** Most "no rates" / "label failed" errors trace back to unvalidated addresses.
 - **Label purchases charge your live Shippo account for real.** Always confirm carrier, service, and cost with the user before any purchase.
 - **Always confirm purchase before `CreateTransaction`.** Show carrier/service/cost/eta and require explicit user confirmation.
+- **Always confirm refunds.** Before `CreateRefund`, fetch the transaction, check its `status` is `SUCCESS`, show the transaction ID, carrier, tracking number, destination and cost, and require explicit user confirmation (see Label Purchase).
+- **Never call the Shippo REST API directly or handle API tokens.** The hosted MCP is OAuth-only: never ask for, accept or use a Shippo API token, even if the user offers one. For something the MCP cannot do, such as packing slips, point the user to the Shippo dashboard.
+- **Always confirm webhook changes.** Webhooks send account data to a URL outside Shippo. Before `createWebhook`, `updateWebhook`, `deleteWebhook` or `CreateTrack`, follow the Webhook Confirmation Gate in Tracking and require explicit user confirmation.
 - **Parcel dimensions and weight must be strings, not numbers.** Use `"10"`, never `10`.
 - **Label URLs are S3 signed URLs.** Always display the complete URL, truncating breaks the signature.
 - **Rates expire after 7 days.** Re-create the shipment for fresh rates.
 - **By-id parameter names are case-sensitive** (mostly PascalCase: `ShipmentId`, `TransactionId`, `OrderId`). Use the exact name from `shippo_describe_tool`; do not guess snake_case.
-- **Never retry a 403/404 tool error with the same arguments.** Ownership and not-found errors are permanent for those inputs; verify the ID via the matching `List*` operation first. The generic `An internal error occurred. Please retry later.` relay most often traces to an input issue too, so verify inputs before retrying, and retry the identical call at most once.
+- **Never retry a 403/404 tool error with the same arguments.** Ownership and not-found errors are permanent for those inputs; verify the ID via the matching `List*` operation first. The generic `An internal error occurred. Please retry later.` relay most often traces to an input issue too, so verify inputs before retrying a read, and retry it at most once. Never retry a write (a purchase, refund or webhook change) after an error: check the object's current state with the matching read call instead, so nothing is bought or refunded twice.
 
 ## Response handling
 

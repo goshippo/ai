@@ -106,7 +106,7 @@ Update the default parcel template for checkout rates.
 ### `CreateTransaction`
 Purchase a shipping label from an existing rate. **Async:** returns immediately with status `QUEUED`; poll via `GetTransaction` until status is `SUCCESS` or `ERROR`.
 - **Required:** `rate` (string, rate object_id)
-- **Optional:** `label_file_type` (string, e.g., `PDF_4x6`, `PNG`, `ZPLII`), `async` (boolean, default true), `metadata` (string), `order` (string, order object_id)
+- **Optional:** `label_file_type` (string, e.g., `PDF_4x6`, `PNG`, `ZPLII`), `async` (boolean, default true), `metadata` (string), `order` (string, order object_id: attaches the label to the order and marks it shipped; if tracking emails are on for the account, Shippo also emails the shipment's `address_to`)
 - **Response includes:** `label_url`, `tracking_number`, `tracking_url_provider` when status is `SUCCESS`
 
 ### `GetTransaction`
@@ -126,7 +126,7 @@ Get current tracking status for a carrier + tracking number.
 - **Required:** `Carrier` (string, carrier token e.g., `usps`, `ups`, `fedex`, `dhl_express`), `TrackingNumber` (string)
 
 ### `CreateTrack`
-Register a shipment for tracking webhook notifications.
+Register a shipment for tracking webhook notifications. Write: confirm with the user first (see Tracking). Needs an active `track_updated` (or `all`) webhook first; charged per number for shipments not created on Shippo; not idempotent.
 - **Required:** `carrier` (string), `tracking_number` (string)
 - **Optional:** `metadata` (string)
 
@@ -306,15 +306,15 @@ Retrieve an order by ID.
 List all orders. Supports pagination.
 - **Optional:** `page` (integer), `results` (integer), `order_status` (array of strings), `shop_app` (string), `start_date` / `end_date` (string, ISO 8601 UTC, filtered on `placed_at`)
 
-### Packing slip (known gap)
-There is no packing-slip tool in the catalog. To retrieve a packing slip for an order, fall back to the REST API: `GET /orders/{order_id}/packingslip/` (returns a `slip_url` that expires after 24 hours).
+### Packing slips
+There is no packing-slip tool in the catalog. Packing slips come from the Shippo dashboard: Orders page, select the order(s), **Download (#) Label**, then **Download Packing Slip(s)**. One is available once the order has a label bought with `CreateTransaction` and `order` set to the order's `object_id`. Do not call the REST API directly and do not ask for or use a Shippo API token: the hosted MCP is OAuth-only.
 
 ---
 
 ## Refunds
 
 ### `CreateRefund`
-Create a refund (void a label). Refund requests must be submitted within 90 days of label purchase and are subject to the carrier's policies.
+Create a refund (void a label). Write: confirm with the user first (see Label Purchase). Only for a transaction whose `status` is `SUCCESS`; refund requests must be submitted within 90 days of label purchase and are subject to the carrier's policies. Do not retry a failed call: check the transaction's `status` with `GetTransaction` instead.
 - **Required:** `transaction` (string, transaction object_id)
 - **Optional:** `async` (boolean)
 
@@ -364,7 +364,7 @@ Delete a service group.
 ## Webhooks
 
 ### `createWebhook`
-Create a new webhook subscription.
+Create a new webhook subscription. Write: confirm with the user first (see Tracking). Call `listWebhooks` first, because Shippo accepts duplicates. Use an `https://` URL and send `is_test` and `active` explicitly.
 - **Required:** `url` (string), `event` (string, e.g., `track_updated`, `transaction_created`, `batch_created`)
 - **Optional:** `is_test` (boolean), `active` (boolean)
 
@@ -376,12 +376,12 @@ Retrieve a specific webhook.
 List all webhooks. No required parameters.
 
 ### `updateWebhook`
-Update an existing webhook.
+Update an existing webhook. Write: confirm the new values with the user first (see Tracking).
 - **Required:** `webhookId` (string), `url` (string), `event` (string)
 - **Optional:** `is_test` (boolean), `active` (boolean)
 
 ### `deleteWebhook`
-Delete a webhook.
+Delete a webhook. Write: confirm with the user first; notifications to that URL stop.
 - **Required:** `webhookId` (string)
 
 ---
