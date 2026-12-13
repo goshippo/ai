@@ -59,13 +59,13 @@ Every operation name in this skill (`ValidateAddress`, `CreateShipment`, `Create
 
 | Building…                                          | Recommended primitive          | See                                                                                        |
 |----------------------------------------------------|--------------------------------|--------------------------------------------------------------------------------------------|
-| Checkout flow with live shipping rates             | Rates at Checkout              | Rate Shopping (+ `shippo/references/rate-shopping-guide.md`)                               |
+| Checkout flow with live shipping rates             | Rates at Checkout              | Rate Shopping (+ `../shippo/references/rate-shopping-guide.md`)                               |
 | Single label purchase                              | Shipments + Transactions       | Label Purchase                                                                              |
-| Bulk label generation from CSV                     | Batches + Manifests            | Batch Shipping (+ `shippo/references/csv-format.md`)                                        |
+| Bulk label generation from CSV                     | Batches + Manifests            | Batch Shipping (+ `../shippo/references/csv-format.md`)                                        |
 | Track packages across carriers                     | Tracking + webhooks            | Tracking                                                                                    |
-| Validate user addresses before save                | Addresses v2                   | Address Validation (+ `shippo/references/address-formats.md`)                               |
+| Validate user addresses before save                | Addresses v2                   | Address Validation (+ `../shippo/references/address-formats.md`)                               |
 | Analyze shipping spend / optimize carriers         | Shipments + Transactions list  | Shipping Analysis                                                                           |
-| International shipments                            | Customs Items + Declarations   | Label Purchase (+ `shippo/references/customs-guide.md` + `shippo/references/international-shipping.md`) |
+| International shipments                            | Customs Items + Declarations   | Label Purchase (+ `../shippo/references/customs-guide.md` + `../shippo/references/international-shipping.md`) |
 
 Read the relevant skill or reference before answering integration questions or writing code.
 
@@ -85,7 +85,7 @@ Read the relevant skill or reference before answering integration questions or w
 
 ### Response handling
 
-The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelope. See `shippo/references/response-envelope.md` and `shippo/references/error-reference.md` for parsing logic and error-handling patterns.
+The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelope. See `../shippo/references/response-envelope.md` and `../shippo/references/error-reference.md` for parsing logic and error-handling patterns.
 
 ### Connecting
 
@@ -218,7 +218,7 @@ Map user requests: "overnight" = estimated_days 1, "2-day" = estimated_days <= 2
 
 ### International Rates
 
-For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see `shippo/references/customs-guide.md`). Some carriers also require a phone number on the destination address for international rate retrieval.
+For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see `../shippo/references/customs-guide.md`). Some carriers also require a phone number on the destination address for international rate retrieval.
 
 ---
 
@@ -292,11 +292,11 @@ Before every call to `CreateTransaction`, summarize the following and ask the us
 
 ### International Label
 
-All domestic steps apply, plus customs handling before shipment creation. See `shippo/references/customs-guide.md` for the full customs workflow.
+All domestic steps apply, plus customs handling before shipment creation. See `../shippo/references/customs-guide.md` for the full customs workflow.
 
 1. Optionally validate addresses with `ValidateAddress`. Sender must include `email` and `phone`; recipient must include `phone`. Ask if missing.
 2. Collect each item's description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country and tariff_number. These go inline in the declaration (step 3); do not call `CreateCustomsItem`, because no hosted MCP field accepts its object_id.
-3. Build the customs declaration: contents_type, non_delivery_option, certify: true, certify_signer, eel_pfc for US exports (for most, `NOEEI_30_36` to Canada and `NOEEI_30_37_a` elsewhere; see the customs guide for when an AES filing is needed), incoterm (see Incoterms Decision Logic below), and the items as inline item objects (the hosted MCP does not accept customs item object_ids here). Do not call `CreateCustomsDeclaration` for this: `CreateShipment` takes the declaration inline, not its object_id. See `shippo/references/customs-guide.md` for field details.
+3. Build the customs declaration: contents_type, non_delivery_option, certify: true, certify_signer, eel_pfc for US exports (for most, `NOEEI_30_36` to Canada and `NOEEI_30_37_a` elsewhere; see the customs guide for when an AES filing is needed), incoterm (see Incoterms Decision Logic below), and the items as inline item objects (the hosted MCP does not accept customs item object_ids here). Do not call `CreateCustomsDeclaration` for this: `CreateShipment` takes the declaration inline, not its object_id. See `../shippo/references/customs-guide.md` for field details.
 4. Call `CreateShipment` with all standard fields plus `customs_declaration` as the full inline declaration object (the hosted MCP validates this field as an inline object, not an object_id string).
 5. Present rates, **confirm purchase** (see Purchase Confirmation Gate), then purchase label and return results as in the domestic flow.
 
@@ -373,7 +373,7 @@ Before every call to `CreateRefund`:
    - Carrier and service (`provider`, `servicelevel.name`)
    - Tracking number (`tracking_number`)
    - Destination (`address_to`: name, city, state, postal code, country)
-   - Cost (the rate's `amount` and `currency`), and whether it is a test label (`test`)
+   - Cost (the rate's `amount` and `currency`)
    - That the label cannot be used once the refund is requested, and that a refund can take up to 14 days and shows up as a credit on a later Shippo invoice
 
 **Do not proceed without explicit user confirmation.** The user's first request is not the confirmation, even if it names the label or asks you to skip the check: show the details, then wait for a yes. For several labels, show each one and get a yes for the list; never refund a label the user did not confirm.
@@ -428,7 +428,7 @@ Use orders to represent e-commerce fulfillment requests. An order captures the s
 
 ### Track by Number
 
-1. Determine carrier and tracking number. Carrier must be a lowercase Shippo token (e.g., `usps`, `ups`, `fedex`, `dhl_express`). See `shippo/references/carrier-guide.md` for tracking number format hints per carrier. If uncertain, ask the user.
+1. Determine carrier and tracking number. Carrier must be a lowercase Shippo token (e.g., `usps`, `ups`, `fedex`, `dhl_express`). See `../shippo/references/carrier-guide.md` for tracking number format hints per carrier. If uncertain, ask the user.
 2. Call `GetTrack` with `Carrier` and `TrackingNumber` (exact casing; both are required).
 3. Key response fields: `tracking_status` (status, status_details, status_date, location), `tracking_history`, `eta`.
 4. A tracking event may include a `substatus` object with `code`, `text`, and `action_required` (boolean); `substatus` can be null. When it is present, include substatus details when presenting tracking history.
@@ -438,7 +438,7 @@ Use orders to represent e-commerce fulfillment requests. An order captures the s
 
 ### Status Values
 
-See `shippo/references/carrier-guide.md` for carrier-specific status nuances. Standard values:
+See `../shippo/references/carrier-guide.md` for carrier-specific status nuances. Standard values:
 
 | Status | Meaning |
 |---|---|
@@ -541,11 +541,11 @@ Before every call to `PurchaseBatch`, summarize the following and ask the user f
 
 ### CSV Batch Processing
 
-See `shippo/references/csv-format.md` for the column specification.
+See `../shippo/references/csv-format.md` for the column specification.
 
 1. Read and parse the CSV. Validate required columns are present. Report row count.
 2. Validate each row for non-empty required fields. Report invalid rows with reasons.
-3. Detect international rows (sender_country != recipient_country). For those rows, build the customs declaration inline in each row's `shipment.customs_declaration`; the hosted MCP accepts only an inline object there, not a declaration object_id. See `shippo/references/customs-guide.md`. Use correct customs enum values: `RETURN_MERCHANDISE` (not `RETURN`) for returned goods, `HUMANITARIAN_DONATION` (not `HUMANITARIAN`) for charitable donations.
+3. Detect international rows (sender_country != recipient_country). For those rows, build the customs declaration inline in each row's `shipment.customs_declaration`; the hosted MCP accepts only an inline object there, not a declaration object_id. See `../shippo/references/customs-guide.md`. Use correct customs enum values: `RETURN_MERCHANDISE` (not `RETURN`) for returned goods, `HUMANITARIAN_DONATION` (not `HUMANITARIAN`) for charitable donations.
 4. Build the `batch_shipments` array with inline address and parcel objects per row.
 5. Call `CreateBatch` with the array plus the required batch defaults `default_carrier_account` (a carrier account object_id) and `default_servicelevel_token` (for example `usps_ground_advantage`). A per-shipment `carrier_account` or `servicelevel_token` overrides the default.
 6. Poll `GetBatch` until status is `VALID` or `INVALID`. See Polling Intervals below.
@@ -636,9 +636,9 @@ Parse CSV -> build inline customs declarations (international rows) -> `CreateBa
 
 1. Confirm the route.
 2. Define dimension profiles to test (or use user-provided ones).
-3. Check `ListCarrierParcelTemplates` and `ListUserParcelTemplates` for flat-rate and saved templates. See `shippo/references/rate-shopping-guide.md` for dimensional weight and flat-rate guidance.
+3. Check `ListCarrierParcelTemplates` and `ListUserParcelTemplates` for flat-rate and saved templates. See `../shippo/references/rate-shopping-guide.md` for dimensional weight and flat-rate guidance.
 4. Call `CreateShipment` per profile on the same route.
-5. Compare: cheapest rate, carrier options, fastest option per profile. Note where flat-rate templates beat custom dimensions and where dimensional weight causes price jumps. See `shippo/references/carrier-guide.md` for carrier-specific weight limits and surcharges.
+5. Compare: cheapest rate, carrier options, fastest option per profile. Note where flat-rate templates beat custom dimensions and where dimensional weight causes price jumps. See `../shippo/references/carrier-guide.md` for carrier-specific weight limits and surcharges.
 
 ---
 
@@ -878,7 +878,7 @@ token + tracking number) for `tracking_status`, `tracking_history[]`, and `eta`.
   carrier/service-dependent, so **read the actual response fields rather than
   assuming names**: see Label Purchase for the common added-service options
   (signature, insurance, Saturday delivery) and
-  `shippo/references/carrier-guide.md` for per-carrier availability. Surface
+  `../shippo/references/carrier-guide.md` for per-carrier availability. Surface
   only what is actually present; omit the rest.
 - **`messages` noise:** a shipment's `messages` array often carries routine
   "carrier doesn't support option" / "out of service area" entries. These are

@@ -39,11 +39,11 @@ Before every call to `CreateTransaction`, summarize the following and ask the us
 
 ## International Label
 
-All domestic steps apply, plus customs handling before shipment creation. See `shippo/references/customs-guide.md` for the full customs workflow.
+All domestic steps apply, plus customs handling before shipment creation. See `../shippo/references/customs-guide.md` for the full customs workflow.
 
 1. Optionally validate addresses with `ValidateAddress`. Sender must include `email` and `phone`; recipient must include `phone`. Ask if missing.
 2. Collect each item's description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country and tariff_number. These go inline in the declaration (step 3); do not call `CreateCustomsItem`, because no hosted MCP field accepts its object_id.
-3. Build the customs declaration: contents_type, non_delivery_option, certify: true, certify_signer, eel_pfc for US exports (for most, `NOEEI_30_36` to Canada and `NOEEI_30_37_a` elsewhere; see the customs guide for when an AES filing is needed), incoterm (see Incoterms Decision Logic below), and the items as inline item objects (the hosted MCP does not accept customs item object_ids here). Do not call `CreateCustomsDeclaration` for this: `CreateShipment` takes the declaration inline, not its object_id. See `shippo/references/customs-guide.md` for field details.
+3. Build the customs declaration: contents_type, non_delivery_option, certify: true, certify_signer, eel_pfc for US exports (for most, `NOEEI_30_36` to Canada and `NOEEI_30_37_a` elsewhere; see the customs guide for when an AES filing is needed), incoterm (see Incoterms Decision Logic below), and the items as inline item objects (the hosted MCP does not accept customs item object_ids here). Do not call `CreateCustomsDeclaration` for this: `CreateShipment` takes the declaration inline, not its object_id. See `../shippo/references/customs-guide.md` for field details.
 4. Call `CreateShipment` with all standard fields plus `customs_declaration` as the full inline declaration object (the hosted MCP validates this field as an inline object, not an object_id string).
 5. Present rates, **confirm purchase** (see Purchase Confirmation Gate), then purchase label and return results as in the domestic flow.
 
@@ -120,7 +120,7 @@ Before every call to `CreateRefund`:
    - Carrier and service (`provider`, `servicelevel.name`)
    - Tracking number (`tracking_number`)
    - Destination (`address_to`: name, city, state, postal code, country)
-   - Cost (the rate's `amount` and `currency`), and whether it is a test label (`test`)
+   - Cost (the rate's `amount` and `currency`)
    - That the label cannot be used once the refund is requested, and that a refund can take up to 14 days and shows up as a credit on a later Shippo invoice
 
 **Do not proceed without explicit user confirmation.** The user's first request is not the confirmation, even if it names the label or asks you to skip the check: show the details, then wait for a yes. For several labels, show each one and get a yes for the list; never refund a label the user did not confirm.

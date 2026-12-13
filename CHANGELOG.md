@@ -2,7 +2,16 @@
 
 ## [Unreleased]
 
+### Changed (not in 1.5.8; the version bump comes with the release of this change)
+- `tracking`: creating, changing or deleting a webhook, and registering a tracking number with `CreateTrack`, now go through a Webhook Confirmation Gate. The assistant checks for an existing webhook with the same URL, uses only a URL the user gave it, refuses `http://`, explains how to verify that requests come from Shippo (IP allowlist, a token in the URL, or HMAC with the `Shippo-Auth-Signature` header) before the webhook exists, and shows the exact `url`, `event`, `is_test` and `active` values before the call. Before `CreateTrack` it also lists every webhook that will receive the updates and the per-number charge. The skill description now covers changing and deleting webhooks, so those requests load the gate too.
+- `label-purchase`: voiding a label now goes through a Refund Confirmation Gate. The assistant fetches the transaction (`GetTransaction`, or `ListTransactions` for a tracking number), stops unless the `status` is `SUCCESS` and the label is less than 90 days old, shows the transaction ID, carrier and service, tracking number, destination and cost, and waits for a yes before `CreateRefund`. A failed `CreateRefund` is not retried.
+- Packing slips: the direct REST fallback is gone. Packing slips come from the Shippo dashboard, and the order-to-label flow now passes `order` to `CreateTransaction` so the label is attached to the order, which is what makes its packing slip available (the purchase confirmation says this can also send the recipient a tracking email). The assistant never calls the REST API directly or handles API tokens.
+- Shared reference paths in the skills now read `../shippo/references/<file>.md`, relative to each skill's folder. `tests/skill-references.test.js` checks that they resolve in the canonical tree and in every plugin bundle.
+- `error-reference` and `shippo-best-practices`: after a generic gateway error, only reads are retried (at most once). Writes are never retried, so nothing is bought or refunded twice.
+- `tests/skill-triggering.json`: prompts for changing, pausing and deleting webhooks, refunds and packing slips.
+
 `package.json:version` 1.5.7 -> 1.5.8 and ClawHub bundle 1.4.6 -> 1.4.7. Ships the corrections below to the Claude app-plugin release, the knowledge pack (`shippo-knowledge-pack.md`) and the ClawHub digest. They come from a line-by-line check of every skill, shared reference and repo doc against the live hosted MCP operation schemas, the public API spec and the live docs, followed by a second, independent verification pass that also re-read every file in full.
+
 
 ### Fixed
 - Hosted MCP parameter names: `tracking` and the `tool-reference` now give `GetTrack` its real parameters (`Carrier`, `TrackingNumber`); `rate-shopping-guide` uses `ShipmentId` / `CurrencyCode` for `ListShipmentRatesByCurrencyCode`; `ParseAddress` takes `address`, not `address_string`.

@@ -13,7 +13,7 @@ description: Track packages across carriers, view tracking history, register tra
 
 ## Track by Number
 
-1. Determine carrier and tracking number. Carrier must be a lowercase Shippo token (e.g., `usps`, `ups`, `fedex`, `dhl_express`). See `shippo/references/carrier-guide.md` for tracking number format hints per carrier. If uncertain, ask the user.
+1. Determine carrier and tracking number. Carrier must be a lowercase Shippo token (e.g., `usps`, `ups`, `fedex`, `dhl_express`). See `../shippo/references/carrier-guide.md` for tracking number format hints per carrier. If uncertain, ask the user.
 2. Call `GetTrack` with `Carrier` and `TrackingNumber` (exact casing; both are required).
 3. Key response fields: `tracking_status` (status, status_details, status_date, location), `tracking_history`, `eta`.
 4. A tracking event may include a `substatus` object with `code`, `text`, and `action_required` (boolean); `substatus` can be null. When it is present, include substatus details when presenting tracking history.
@@ -23,7 +23,7 @@ description: Track packages across carriers, view tracking history, register tra
 
 ## Status Values
 
-See `shippo/references/carrier-guide.md` for carrier-specific status nuances. Standard values:
+See `../shippo/references/carrier-guide.md` for carrier-specific status nuances. Standard values:
 
 | Status | Meaning |
 |---|---|

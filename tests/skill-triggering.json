@@ -28,7 +28,10 @@
       "Show me the tracking history for UPS tracking number 1Z999AA10123456784",
       "Set up a webhook to get tracking updates for my shipments via Shippo",
       "Get the current location and status of tracking number EE123456789US",
-      "Just track this package for me, USPS 9405511899223100012345"
+      "Just track this package for me, USPS 9405511899223100012345",
+      "Delete the Shippo webhook that points to https://example.com/hooks/old",
+      "Change my Shippo webhook so it sends to https://example.com/hooks/new instead",
+      "Pause my Shippo tracking webhook for now"
     ]
   },
   {
@@ -68,7 +71,10 @@
       "Purchase a shipping label and generate the PDF for me",
       "Create an international FedEx label with customs declarations to ship a $50 item to Germany",
       "Generate a return shipping label for a customer in Texas",
-      "Void and refund the label I just purchased, transaction ID abc123"
+      "Void and refund the label I just purchased, transaction ID abc123",
+      "Refund the label with tracking number 9400111899223100001234",
+      "Cancel the shipping label I just bought and get my money back",
+      "Where do I download the packing slip for my Shippo order?"
     ]
   },
   {

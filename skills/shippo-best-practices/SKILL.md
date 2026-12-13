@@ -27,13 +27,13 @@ Every operation name in this skill (`ValidateAddress`, `CreateShipment`, `Create
 
 | Building…                                          | Recommended primitive          | See                                                                                        |
 |----------------------------------------------------|--------------------------------|--------------------------------------------------------------------------------------------|
-| Checkout flow with live shipping rates             | Rates at Checkout              | Rate Shopping (+ `shippo/references/rate-shopping-guide.md`)                               |
+| Checkout flow with live shipping rates             | Rates at Checkout              | Rate Shopping (+ `../shippo/references/rate-shopping-guide.md`)                               |
 | Single label purchase                              | Shipments + Transactions       | Label Purchase                                                                              |
-| Bulk label generation from CSV                     | Batches + Manifests            | Batch Shipping (+ `shippo/references/csv-format.md`)                                        |
+| Bulk label generation from CSV                     | Batches + Manifests            | Batch Shipping (+ `../shippo/references/csv-format.md`)                                        |
 | Track packages across carriers                     | Tracking + webhooks            | Tracking                                                                                    |
-| Validate user addresses before save                | Addresses v2                   | Address Validation (+ `shippo/references/address-formats.md`)                               |
+| Validate user addresses before save                | Addresses v2                   | Address Validation (+ `../shippo/references/address-formats.md`)                               |
 | Analyze shipping spend / optimize carriers         | Shipments + Transactions list  | Shipping Analysis                                                                           |
-| International shipments                            | Customs Items + Declarations   | Label Purchase (+ `shippo/references/customs-guide.md` + `shippo/references/international-shipping.md`) |
+| International shipments                            | Customs Items + Declarations   | Label Purchase (+ `../shippo/references/customs-guide.md` + `../shippo/references/international-shipping.md`) |
 
 Read the relevant skill or reference before answering integration questions or writing code.
 
@@ -53,7 +53,7 @@ Read the relevant skill or reference before answering integration questions or w
 
 ## Response handling
 
-The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelope. See `shippo/references/response-envelope.md` and `shippo/references/error-reference.md` for parsing logic and error-handling patterns.
+The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelope. See `../shippo/references/response-envelope.md` and `../shippo/references/error-reference.md` for parsing logic and error-handling patterns.
 
 ## Connecting
 

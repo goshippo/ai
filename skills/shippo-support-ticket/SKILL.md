@@ -149,7 +149,7 @@ token + tracking number) for `tracking_status`, `tracking_history[]`, and `eta`.
   carrier/service-dependent, so **read the actual response fields rather than
   assuming names**: see Label Purchase for the common added-service options
   (signature, insurance, Saturday delivery) and
-  `shippo/references/carrier-guide.md` for per-carrier availability. Surface
+  `../shippo/references/carrier-guide.md` for per-carrier availability. Surface
   only what is actually present; omit the rest.
 - **`messages` noise:** a shipment's `messages` array often carries routine
   "carrier doesn't support option" / "out of service area" entries. These are

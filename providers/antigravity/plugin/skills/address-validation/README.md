@@ -32,4 +32,4 @@ Validate, parse, and standardize shipping addresses via the Shippo API. Structur
 ## Related
 
 - `rate-shopping` and `label-purchase` validate inline, call this skill explicitly only when validation is the user's primary goal
-- `shippo/references/address-formats.md` for v1 vs v2 field naming
+- `../shippo/references/address-formats.md` for v1 vs v2 field naming

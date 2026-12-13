@@ -37,5 +37,5 @@ Purchase domestic and international shipping labels via the Shippo API. **Every 
 - `rate-shopping` to get rates first, but `CreateShipment` returns rates inline, so you may not need both
 - `address-validation` for upstream address checks (label flows already validate inline)
 - `tracking` once the label is purchased
-- `shippo/references/customs-guide.md` for international shipments
-- `shippo/references/label-formats.md` for format selection
+- `../shippo/references/customs-guide.md` for international shipments
+- `../shippo/references/label-formats.md` for format selection

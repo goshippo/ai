@@ -15,7 +15,7 @@ The decision-router for Shippo integrations. This skill maps a use case (checkou
 ## When NOT to use
 
 - You already know exactly which workflow you need, go straight to the specific skill (`rate-shopping`, `label-purchase`, `batch-shipping`, etc.)
-- You're debugging a specific API error, see `shippo/references/error-reference.md`
+- You're debugging a specific API error, see `../shippo/references/error-reference.md`
 - You're migrating from an older Shippo API version, use `upgrade-shippo`
 
 ## Example prompts

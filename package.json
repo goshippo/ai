@@ -31,6 +31,7 @@
     "test:antigravity-plugin": "node --test tests/antigravity-plugin.test.js",
     "check:server-json": "node scripts/check-server-json.js",
     "test:server-json": "node --test tests/server-json.test.js",
-    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json"
+    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json && npm run test:skill-references",
+    "test:skill-references": "node --test tests/skill-references.test.js"
   }
 }
