@@ -1,6 +1,6 @@
 ---
 name: tracking
-description: Track packages across carriers, view tracking history, register tracking numbers for push updates, and create, change, list or delete Shippo webhooks via the Shippo API. Every webhook change and every tracking registration is confirmed with the user first.
+description: Track packages across carriers, view tracking history, register tracking numbers for push updates, and create, change, list or delete Shippo webhooks via the Shippo API. Every webhook change and every tracking registration is confirmed with the user first. Not for writing code that receives or verifies webhook events.
 ---
 
 # Package Tracking
