@@ -38,7 +38,7 @@
  *                         when running locally if your ANTHROPIC_API_KEY env
  *                         var is stale/invalid (CI should leave this off and
  *                         pass a valid key via secrets).
- *   --model <model-id>    pin a specific model (e.g. claude-opus-4-7). Without
+ *   --model <model-id>    pin a specific model (e.g. claude-opus-5-5). Without
  *                         this flag, claude-cli picks its default (Opus for
  *                         OAuth/Pro+Max, Sonnet for API-key). Pin it in CI to
  *                         keep eval results reproducible across auth modes.

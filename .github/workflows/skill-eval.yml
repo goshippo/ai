@@ -67,7 +67,7 @@ jobs:
 
       - name: Install Claude CLI
         if: github.event_name == 'workflow_dispatch' || steps.changed.outputs.run == 'true'
-        run: npm install -g @anthropic-ai/claude-code@2.1.163
+        run: npm install -g @anthropic-ai/claude-code@2.1.346
         # Pinned for reproducibility. If the CLI rename / package path changes, update this step accordingly.
 
       - name: Run skill-triggering eval
@@ -84,11 +84,12 @@ jobs:
             ARGS="$ARGS --concurrency ${{ github.event.inputs.concurrency }}"
           fi
           # CI is slower than local; bump the per-prompt timeout from the 30s
-          # default. Pin Opus 4.7 for reproducibility (claude-cli's API-key
-          # default differs from OAuth's). --attempts 3 retries failures only.
+          # default. Pin Opus 5.5, the latest Opus, for reproducibility
+          # (claude-cli's API-key default differs from OAuth's). --attempts 3
+          # retries failures only.
           node scripts/eval-skill-triggering.js \
             --timeout 120 \
-            --model claude-opus-4-7 \
+            --model claude-opus-5-5 \
             --attempts 3 \
             $ARGS
 
