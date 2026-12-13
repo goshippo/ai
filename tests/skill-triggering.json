@@ -40,8 +40,7 @@
     "prompts": [
       "Generate a UUID in JavaScript",
       "How do I configure nginx as a reverse proxy?",
-      "Recommend a good book about distributed systems",
-      "Write an Express handler that verifies the Shippo-Auth-Signature header on our webhook endpoint"
+      "Recommend a good book about distributed systems"
     ]
   },
   {
@@ -135,7 +134,8 @@
       "What's the right Shippo integration pattern for a bulk fulfillment pipeline?",
       "Review my Shippo integration design, am I using v1 or v2 address fields correctly?",
       "Help me plan a Shippo integration for an e-commerce site with international shipping",
-      "What does Shippo recommend as best practices to prevent accidental live-label charges in our integration?"
+      "What does Shippo recommend as best practices to prevent accidental live-label charges in our integration?",
+      "Write an Express handler that verifies the Shippo-Auth-Signature header on our webhook endpoint"
     ]
   },
   {
