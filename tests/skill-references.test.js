@@ -1,14 +1,16 @@
 'use strict';
 
-// Every shared-reference path a skill names must resolve, relative to that
-// skill's own folder, to a file that ships in the same layout. Agents load a
-// skill from its folder and open references relative to it, so a bare
-// `shippo/references/x.md` (relative to nothing) or a path to a file that is
-// not bundled leaves the agent without the reference.
-//
-// Checked layouts: the canonical skills/ tree and every plugin bundle under
-// providers/*/plugin/skills/. The ClawHub digest bundles a curated subset of
-// the references and is out of scope here.
+// Shared references must be reachable from wherever an agent reads them.
+// - In skills/ and every plugin bundle (providers/*/plugin/skills/), a skill
+//   names a shared reference as `../shippo/references/<file>.md`, relative to
+//   its own folder, and that file must exist in the same layout.
+// - The knowledge pack is a single uploaded file: it must carry no file paths,
+//   only pointers to its own Reference Guides sections.
+// - The ClawHub digest is the shippo skill itself, so it names its bundled
+//   references as `references/<file>.md`. It bundles a curated subset of the
+//   references; names outside that subset are reported, not failed.
+// Files under shippo/references/ link to each other by bare file name and are
+// not scanned here.
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -16,7 +18,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const REF = /(?:\.\.\/)?shippo\/references\/[A-Za-z0-9_.-]+\.md/g;
+// Any path that ends in references/<file>.md, whatever prefix it carries, so a
+// wrong prefix (`../../shippo/...`, a missing `shippo/`) is seen and judged.
+const REF = /(?<![\w./-])(?:\.{1,2}\/)*(?:[\w-]+\/)*references\/[\w.-]+\.md/g;
 
 function skillFiles(skillsDir) {
   if (!fs.existsSync(skillsDir)) return [];
@@ -43,7 +47,7 @@ function layouts() {
 
 for (const skillsDir of layouts()) {
   const label = path.relative(ROOT, skillsDir);
-  test(`${label}: every shared-reference path resolves from the skill's folder`, () => {
+  test(`${label}: every shared-reference path is ../shippo/references/<file>.md and resolves`, () => {
     const files = skillFiles(skillsDir);
     assert.ok(files.length > 0, `no skills found under ${label}`);
     const problems = [];
@@ -54,8 +58,9 @@ for (const skillsDir of layouts()) {
         count += 1;
         const ref = m[0];
         const where = `${path.relative(ROOT, file)}: ${ref}`;
-        if (!ref.startsWith('../')) {
-          problems.push(`${where} (bare path; write ../shippo/references/...)`);
+        const want = `../shippo/references/${path.basename(ref)}`;
+        if (ref !== want) {
+          problems.push(`${where} (write ${want})`);
           continue;
         }
         const target = path.resolve(path.dirname(file), ref);
@@ -66,3 +71,31 @@ for (const skillsDir of layouts()) {
     assert.deepStrictEqual(problems, []);
   });
 }
+
+test('knowledge pack: no file paths, only Reference Guides pointers', () => {
+  const text = fs.readFileSync(path.join(ROOT, 'providers/knowledge-pack/shippo-knowledge-pack.md'), 'utf8');
+  const paths = [...text.matchAll(REF)].map((m) => m[0]);
+  assert.deepStrictEqual(paths, []);
+  assert.match(text, /section in the Reference Guides below/);
+});
+
+test('ClawHub digest: reference paths are bundle-relative and bundled files resolve', (t) => {
+  const dir = path.join(ROOT, 'providers/clawhub/skills/shippo');
+  const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+  const problems = [];
+  const unbundled = new Set();
+  let count = 0;
+  for (const m of text.matchAll(REF)) {
+    count += 1;
+    const ref = m[0];
+    const want = `references/${path.basename(ref)}`;
+    if (ref !== want) {
+      problems.push(`${ref} (write ${want})`);
+      continue;
+    }
+    if (!fs.existsSync(path.join(dir, ref))) unbundled.add(ref);
+  }
+  assert.ok(count > 0, 'no reference paths found in the digest');
+  assert.deepStrictEqual(problems, []);
+  if (unbundled.size) t.diagnostic(`named but not in the ClawHub bundle: ${[...unbundled].sort().join(', ')}`);
+});

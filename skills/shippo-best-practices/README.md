@@ -30,4 +30,4 @@ The decision-router for Shippo integrations. This skill maps a use case (checkou
 
 - Workflow-specific: [`address-validation`](../address-validation/), [`rate-shopping`](../rate-shopping/), [`label-purchase`](../label-purchase/), [`tracking`](../tracking/), [`batch-shipping`](../batch-shipping/), [`shipping-analysis`](../shipping-analysis/): pick one after this skill routes you
 - Migration: [`upgrade-shippo`](../upgrade-shippo/): moving an existing integration to the latest API version
-- Shared references: [`../shippo/references/`](../shippo/): `response-envelope.md`, `error-reference.md`, `customs-guide.md`, `address-formats.md`, etc.
+- Shared references: [`../shippo/references/`](../shippo/references/): `response-envelope.md`, `error-reference.md`, `customs-guide.md`, `address-formats.md`, etc.

@@ -106,7 +106,7 @@ On first use, your client runs the Shippo OAuth sign-in (in OpenClaw, `openclaw 
 
 ---
 
-## Upgrades
+## Upgrade Shippo
 
 {{skill:upgrade-shippo}}
 
@@ -122,6 +122,7 @@ On first use, your client runs the Shippo OAuth sign-in (in OpenClaw, `openclaw 
 
 - **Never guess** parcel dimensions, weight, customs values, HS codes, or signer names. Ask the user.
 - **Do not auto-retry** transport, auth, or rate-limit errors. Report to user and stop.
+- **Never repeat a write** (a purchase, refund, manifest or webhook change) after an error that may have reached Shippo: check its state with a read first, so nothing is bought or refunded twice.
 - Parcel dimensions and weight must be **strings** (e.g., `"10"` not `10`).
 - Label URLs are S3 signed URLs. **Always display the complete URL** -- truncating breaks the signature.
 - Rates expire after 7 days. Create a new shipment for fresh rates.
@@ -134,4 +135,5 @@ On first use, your client runs the Shippo OAuth sign-in (in OpenClaw, `openclaw 
 
 - **Hosted MCP:** requests go to Shippo's hosted MCP at `https://mcp.shippo.com`, authenticated by your per-user Shippo OAuth token. The server forwards each call to `api.goshippo.com` on your behalf. Nothing runs or is stored locally.
 - No data is stored by the skill itself; all persistence is handled by Shippo's API.
+- **Webhooks:** a webhook makes Shippo send shipment, tracking and address details to the URL it names. The skill confirms every webhook change with you first and registers only URLs you give it.
 - Label and tracking data are subject to Shippo's data retention policies.

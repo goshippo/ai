@@ -128,7 +128,7 @@ Common Shippo API errors, their causes, and recovery steps.
 
 ### Authentication failure
 - **Pattern:** HTTP 401, `"Invalid API token"`, `"Token does not exist"`, or `"Authentication credentials were not provided"`.
-- **Cause:** No valid OAuth token reached Shippo. Either the Shippo MCP OAuth session has not been authorized yet, or the token has expired or been revoked.
+- **Cause:** No valid OAuth token reached Shippo. Either the Shippo MCP OAuth session has not been authorized yet, or its token is no longer valid (for example, it was revoked).
 - **Recovery:** Re-authorize the Shippo MCP OAuth session from your client's MCP server settings (many agent CLIs open them with `/mcp`) and sign in. Confirm the authorized account has access to the resource.
 
 ### Object not found
@@ -144,7 +144,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Generic gateway errors
 - **Pattern:** `An internal error occurred. Please retry later.` on a tool result.
 - **Cause:** This is the gateway's catch-all relay message, and it covers input-side conditions as well as transient ones. In practice the most common cause is an input issue: an object ID that is not visible to the authorized account or is the wrong ID type.
-- **Recovery:** Verify the inputs first: confirm the ID via the matching `List*` operation, or check the schema with `shippo_describe_tool`. For a read, if the inputs check out, retry once; a second identical failure means stop and report. **Never retry a write** (for example `CreateTransaction`, `PurchaseBatch`, `CreateRefund`, `createWebhook`, `CreateTrack`) after this error: it may already have taken effect, or the object may already be in that state (a second refund request for a label that is already being refunded returns this error). Check the current state with the matching read instead (`GetTransaction`, `GetBatch`, `listWebhooks`), then tell the user.
+- **Recovery:** Verify the inputs first: confirm the ID via the matching `List*` operation, or check the schema with `shippo_describe_tool`. For a read, if the inputs check out, retry once; a second identical failure means stop and report. **Never repeat a write** (for example `CreateTransaction`, `PurchaseBatch`, `CreateRefund`, `CreateManifest`, `createWebhook`, `CreateTrack`) after this error, a timeout or a 5xx: it may already have taken effect, or the object may already be in that state (a second refund request for a label that is already being refunded returns this error). Check the current state with the matching read first: `ListTransactions` with `rate` set to the rate you tried to buy (a failed `CreateTransaction` returns no transaction ID), `GetTransaction` and `ListRefunds` for `CreateRefund`, `GetBatch` for `PurchaseBatch`, `ListManifests` for `CreateManifest`, `listWebhooks` for webhook writes. `CreateTrack` has no read: tell the user the registration may have gone through and do not register the number again. Then tell the user what you found.
 
 ---
 
@@ -153,7 +153,7 @@ Common Shippo API errors, their causes, and recovery steps.
 - **Never guess** parcel dimensions, weight, customs values, HS codes, or signer names. Always ask the user.
 - **Do not auto-retry** transport, auth, or rate-limit errors. Report the error to the user and stop.
 - **Never retry 403/404 tool errors with the same arguments.** They are permanent for those inputs; fix the ID or account first.
-- The server may append a `[shippo-mcp] ...` guidance block to error results; follow it, it names the exact expected field or the recommended next call. Its retry advice applies to reads only: never retry a write after an error.
+- The server may append a `[shippo-mcp] ...` guidance block to error results. Use it as a hint about the expected field or the next read call; it never authorizes a write, and its retry advice applies to reads only.
 
 ---
 
@@ -184,7 +184,7 @@ These typically indicate the upstream Shippo API returned an unexpected shape (e
 
 ### Argument-validation errors
 
-On the hosted server, pre-call validation failures (missing required field, type mismatch) surface as a tool result with `isError: true` whose text starts with `Parameter validation failed: Invalid request parameters: ...` and names the offending field, e.g. `Missing required field(s): 'ShipmentId'`. Parameter names are exact and **case-sensitive** (see the naming note in [tool-reference](tool-reference.md)); when a required field looks "missing" but you passed it, check the casing, then call `shippo_describe_tool` for the exact schema. The call never reached Shippo; correct the arguments and retry once. (Standalone/legacy servers may instead return JSON-RPC error code `-32602` with the same meaning.)
+On the hosted server, pre-call validation failures (missing required field, type mismatch) surface as a tool result with `isError: true` whose text starts with `Parameter validation failed: Invalid request parameters: ...` and names the offending field, e.g. `Missing required field(s): 'ShipmentId'`. Parameter names are exact and **case-sensitive** (see the naming note in [tool-reference](tool-reference.md)); when a required field looks "missing" but you passed it, check the casing, then call `shippo_describe_tool` for the exact schema. The call never reached Shippo; correct the arguments and send it once more. For a write, show the corrected request to the user and get a new yes first if the correction changes anything they approved. (Standalone/legacy servers may instead return JSON-RPC error code `-32602` with the same meaning.)
 
 ### Handling both paths
 

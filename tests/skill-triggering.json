@@ -40,7 +40,8 @@
     "prompts": [
       "Generate a UUID in JavaScript",
       "How do I configure nginx as a reverse proxy?",
-      "Recommend a good book about distributed systems"
+      "Recommend a good book about distributed systems",
+      "Write an Express handler that verifies the Shippo-Auth-Signature header on our webhook endpoint"
     ]
   },
   {
