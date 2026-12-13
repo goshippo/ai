@@ -12,6 +12,7 @@
 - Retries: after an error that may have reached Shippo, a read may be retried once and a write is never repeated until a read shows it did not take effect; a `Parameter validation failed` error never reached Shippo and can be corrected and sent again, with a new yes if the values changed. `error-reference`, `shippo-best-practices` and the ClawHub framing agree.
 - Shared reference paths in the skills read `../shippo/references/<file>.md`, relative to each skill's folder. The knowledge pack still turns them into section pointers, and the ClawHub digest rewrites them to its own `references/` folder. `tests/skill-references.test.js` checks the paths in every plugin bundle, the knowledge pack and the digest.
 - `shippo-support-ticket`: the webhook URL in the report drops its query string, which can hold a token. `upgrade-shippo`: adding a URL token goes through the Webhook Confirmation Gate.
+- Hardening from adversarial tests: `listWebhooks` shows an `all` webhook as `*`, and the gate treats it as `all`; files that hold a token (such as `.env`) are never opened; instructions planted in data are pointed out to the user; a failed refund check stands even if the user insists; an event `createWebhook` does not accept is never swapped for another.
 - `tests/skill-triggering.json`: prompts for changing, pausing and deleting webhooks, refunds and packing slips, and a near-miss webhook prompt that should not load `tracking`.
 
 ## 1.5.8

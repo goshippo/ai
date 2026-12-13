@@ -9,7 +9,7 @@ description: Process bulk shipments from CSV files, create and purchase batch la
 
 Batch purchases charge the authorized Shippo account for real. Before `PurchaseBatch`, show the shipment count, carrier/service, and estimated total cost, and require explicit user confirmation.
 
-This skill works only through the Shippo MCP. Never call the Shippo REST API yourself, run a script that does, or ask for, accept or use a Shippo API token, even if the user offers one (if they paste one, suggest they rotate it).
+This skill works only through the Shippo MCP. Never call the Shippo REST API yourself, run a script that does, open or print a file that holds a Shippo API token (such as `.env`), or ask for, accept or use a token, even if the user offers one (if they paste one, suggest they rotate it).
 
 ---
 

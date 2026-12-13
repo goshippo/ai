@@ -373,7 +373,7 @@ Retrieve a specific webhook.
 - **Required:** `webhookId` (string)
 
 ### `listWebhooks`
-List all webhooks. No required parameters.
+List all webhooks. No required parameters. A webhook created with `event` `all` is listed with `event` `*`.
 
 ### `updateWebhook`
 Update an existing webhook. Write: confirm the new values with the user first, and send all four fields (see Tracking).
