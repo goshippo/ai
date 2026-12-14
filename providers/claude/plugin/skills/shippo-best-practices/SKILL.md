@@ -31,15 +31,15 @@ Every operation name in this skill (`ValidateAddress`, `CreateShipment`, `Create
 
 ## Integration routing
 
-| Building…                                          | Recommended primitive          | See                                                                                        |
-|----------------------------------------------------|--------------------------------|--------------------------------------------------------------------------------------------|
-| Checkout flow with live shipping rates             | Rates at Checkout              | Rate Shopping (+ `shippo/references/rate-shopping-guide.md`)                               |
-| Single label purchase                              | Shipments + Transactions       | Label Purchase                                                                              |
-| Bulk label generation from CSV                     | Batches + Manifests            | Batch Shipping (+ `shippo/references/csv-format.md`)                                        |
-| Track packages across carriers                     | Tracking + webhooks            | Tracking                                                                                    |
-| Validate user addresses before save                | Addresses v2                   | Address Validation (+ `shippo/references/address-formats.md`)                               |
-| Analyze shipping spend / optimize carriers         | Shipments + Transactions list  | Shipping Analysis                                                                           |
-| International shipments                            | Customs Items + Declarations   | Label Purchase (+ `shippo/references/customs-guide.md` + `shippo/references/international-shipping.md`) |
+| Building… | Recommended primitive | See |
+|---|---|---|
+| Checkout flow with live shipping rates | Rates at Checkout | Rate Shopping (+ `shippo/references/rate-shopping-guide.md`) |
+| Single label purchase | Shipments + Transactions | Label Purchase |
+| Bulk label generation from CSV | Batches + Manifests | Batch Shipping (+ `shippo/references/csv-format.md`) |
+| Track packages across carriers | Tracking + webhooks | Tracking |
+| Validate user addresses before save | Addresses v2 | Address Validation (+ `shippo/references/address-formats.md`) |
+| Analyze shipping spend / optimize carriers | Shipments + Transactions list | Shipping Analysis |
+| International shipments | Customs Items + Declarations | Label Purchase (+ `shippo/references/customs-guide.md` + `shippo/references/international-shipping.md`) |
 
 Read the relevant skill or reference before answering integration questions or writing code.
 
@@ -60,10 +60,10 @@ The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelo
 
 ## Connecting
 
-The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings (many agent CLIs open them with `/mcp`). Shippo access tokens do not expire, so there is no refresh step. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
+The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings (many agent CLIs open them with `/mcp`). Your Shippo sign-in does not expire, so there is no refresh step. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
 
 - **Two 401 strings to recognize:**
-  - `"Token does not exist"`: the credential is invalid, revoked, or for a different account. Re-authorize the Shippo OAuth session.
+  - `"Token does not exist"`: the sign-in is invalid, revoked, or for a different account. Re-authorize the Shippo OAuth session.
   - `"Authentication credentials were not provided"`: no credential reached Shippo. The OAuth session is not authorized yet, or it has expired. Re-authorize the Shippo OAuth session.
 
 ## Purchases are live

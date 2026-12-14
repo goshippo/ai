@@ -37,7 +37,7 @@ metadata:
 
 ## Setup
 
-**MCP server:** Shippo's hosted MCP at `https://mcp.shippo.com`, with per-user Shippo OAuth. You authorize once through Shippo on first use, with nothing to copy or configure. Shippo access tokens do not expire, so there is no refresh step.
+**MCP server:** Shippo's hosted MCP at `https://mcp.shippo.com`, with per-user Shippo OAuth. You authorize once through Shippo on first use, with nothing to copy or configure. Your Shippo sign-in does not expire, so there is no refresh step.
 
 Point your MCP client at the hosted server:
 

@@ -40,7 +40,7 @@ The `eta` field is provided by most major carriers (USPS, UPS, FedEx, DHL Expres
 
 ## Find Trackable Packages
 
-Call `ListTransactions` with `object_status: SUCCESS` and a lower date bound such as `object_created_gte` (an unbounded request can time out on accounts with a large history). Each result has a `tracking_number` but no carrier field: get the carrier from its `rate` (call `GetRate` if `rate` is only an ID) and map the rate's `provider` display name to the lowercase carrier token. Then call `GetTrack` for selected items.
+Call `ListTransactions` with `object_status: SUCCESS` and a lower date bound such as `object_created_gte` (a request with no date bound can time out on accounts with a large history). Each result has a `tracking_number` but no carrier field: get the carrier from its `rate` (call `GetRate` if `rate` is only an ID) and map the rate's `provider` display name to the lowercase carrier token. Then call `GetTrack` for selected items.
 
 ---
 

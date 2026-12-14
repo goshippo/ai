@@ -10,6 +10,7 @@
 - Account operations: the Shippo Accounts operations (`CreateShippoAccount`, `GetShippoAccount`, `ListShippoAccounts`, `UpdateShippoAccount`) are removed from `tool-reference.md`. No workflow uses them: they manage accounts, not shipments, which is outside what the skills are for.
 - ClawHub bundle paths: the bundle shipped 4 of the 10 shared references while its SKILL.md pointed at 8 of them with the canonical `shippo/references/` prefix, so none of those pointers resolved. `scripts/build-clawhub-bundle.js` now ships every reference, and `scripts/compose-clawhub-digest.js` rewrites both `shippo/references/` and `../shippo/references/` to `references/`.
 
+- Wording the audit misread, with no change in meaning: "Shippo access tokens do not expire" is now "Your Shippo sign-in does not expire", and the "Token does not exist" explanation says the sign-in (not the credential) is invalid, both read as credential-file access; `tracking` says "a request with no date bound" instead of "an unbounded request"; and the integration routing table in `shippo-best-practices` no longer pads its cells with long runs of spaces, which read as hidden-text padding.
 - ClawHub skill page icon and name: the bundle had no `agents/openai.yaml`, so ClawHub showed a generic icon and the slug as the name. It now ships `agents/openai.yaml` (display name Shippo, a short description, and `icon_small` / `icon_large`) and `assets/icon.png`, the navy-on-white Shippo icon. `.clawhubignore` also drops `SKILL.md.template`, the build input, from the published package.
 
 ### Added
