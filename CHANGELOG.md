@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-`package.json:version` 1.5.8 -> 1.5.11 and ClawHub bundle 1.4.7 -> 1.4.12 (1.5.9, 1.5.10 and 1.4.11 are held by changes already in review, and 1.4.9 and 1.4.10 were published to ClawHub from earlier commits of this change). Fixes the findings of ClawHub's security audits of the ClawHub bundle 1.4.7 and 1.4.9 that were real.
+`package.json:version` 1.5.8 -> 1.5.11 and ClawHub bundle 1.4.7 -> 1.4.13 (1.5.9, 1.5.10 and 1.4.12 are held by changes already in review, and 1.4.9, 1.4.10 and 1.4.11 were published to ClawHub from earlier commits of this change). Fixes the findings of ClawHub's security audits of the ClawHub bundle 1.4.7, 1.4.9 and 1.4.10; ClawHub rated 1.4.11 clean, with no findings. This change also merges #43 (AI-742), whose entry follows under Changed, so the published bundle carries both sets of fixes.
 
 ### Fixed
 - Local files: `shipping-analysis` always wrote its results to an `analysis/` folder, while the ClawHub bundle's Data Handling section said nothing was stored locally. It now shows results in the conversation and writes the markdown report and CSV only when the user asks to save them, telling them where the files are and what they hold. Data Handling now says what is sent to Shippo and which files the skill writes.
