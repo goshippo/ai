@@ -29,7 +29,7 @@ const ROOT = path.resolve(__dirname, '..');
 // Scripts the npm test chain ran before this runner that do not follow the
 // check:<name> convention. Every script named check:<name> is added on top, so
 // a PR that adds a check adds one script line and never edits a shared "test"
-// line (the open PRs #41, #42 and #43 all conflict on that one line today).
+// line, which parallel PRs used to conflict on.
 const CORE_CHECKS = ['check-drift', 'validate-frontmatter', 'check-tool-references'];
 
 /**

@@ -138,7 +138,6 @@ jobs:
           set -e
           # Cheap, fast, fails the build if any tracked file contains what looks
           # like a real Shippo token (shippo_live_<40 hex> or shippo_test_<40 hex>).
-          # CHANGELOG.md is exempt, it may reference the format historically.
           # Uses git grep so .gitignore'd cruft / node_modules can't trip it.
           # The regex text below cannot match itself (it holds brackets and braces,
           # not 40 hex digits), so no file needs an exemption.
