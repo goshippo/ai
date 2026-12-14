@@ -42,16 +42,35 @@
  *                         this flag, claude-cli picks its default (Opus for
  *                         OAuth/Pro+Max, Sonnet for API-key). Pin it in CI to
  *                         keep eval results reproducible across auth modes.
+ *   --effort <level>      pass --effort to claude-cli (low|medium|high|xhigh|max).
+ *                         Without it the CLI's per-model default applies.
+ *   --mcp <mode>          how the plugin's Shippo connector is wired (default: auto):
+ *                           real  connect to --mcp-url with a static bearer from the
+ *                                 SHIPPO_MCP_EVAL_BEARER env var, as a signed-in user
+ *                                 would be. The first run is a smoke check: the eval
+ *                                 stops (exit 3) if the connector is not usable.
+ *                           none  no connector at all (skills only)
+ *                           auto  real when SHIPPO_MCP_EVAL_BEARER is set, else none
+ *   --mcp-url <url>       connector URL for --mcp real (default: https://mcp.shippodev.com)
+ *
+ * Every run is hermetic: claude-cli runs in an empty temp directory with a temp
+ * copy of the plugin, so the model cannot read this repo (including the expected
+ * answers in tests/skill-triggering.json). Tools never execute: runs use
+ * --permission-prompts none (anything that needs permission is denied) and the
+ * child is killed the moment a skill activates.
  */
 
 'use strict';
 
 const { spawn } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const PASS_THRESHOLD = 0.80;   // overall correctness
 const FP_THRESHOLD = 0.20;     // false-positive rate ceiling
+const BEARER_ENV = 'SHIPPO_MCP_EVAL_BEARER';
+const DEFAULT_MCP_URL = 'https://mcp.shippodev.com';
 
 const SKILL_NAMES = new Set([
   'rate-shopping',
@@ -77,6 +96,9 @@ function parseArgs(argv) {
     noApiKey: false,
     model: null,
     attempts: 3,
+    effort: null,
+    mcp: 'auto',
+    mcpUrl: DEFAULT_MCP_URL,
   };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
@@ -90,6 +112,9 @@ function parseArgs(argv) {
     else if (a === '--no-api-key') args.noApiKey = true;
     else if (a === '--model') args.model = argv[++i];
     else if (a === '--attempts') args.attempts = Math.max(1, Number(argv[++i]));
+    else if (a === '--effort') args.effort = argv[++i];
+    else if (a === '--mcp') args.mcp = argv[++i];
+    else if (a === '--mcp-url') args.mcpUrl = argv[++i];
     else if (a === '-h' || a === '--help') { printHelp(); process.exit(0); }
     else { console.error(`unknown flag: ${a}`); process.exit(2); }
   }
@@ -98,6 +123,64 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 30).join('\n').replace(/^\/\*\*?|\s*\*\/?$/gm, ''));
+}
+
+function resolveMcpMode(mcp, env = process.env) {
+  if (mcp === 'auto') return env[BEARER_ENV] ? 'real' : 'none';
+  if (mcp === 'real') {
+    if (!env[BEARER_ENV]) throw new Error(`--mcp real needs the ${BEARER_ENV} environment variable`);
+    return 'real';
+  }
+  if (mcp === 'none') return 'none';
+  throw new Error(`--mcp must be auto, real or none (got ${mcp})`);
+}
+
+// A throwaway copy of the plugin plus an empty working directory, so each run is
+// hermetic and the connector is wired the way this eval chooses instead of the
+// hosted OAuth sign-in CI can never complete. In real mode the header holds the
+// env var NAME, not its value: claude-cli expands ${VAR} in a plugin's .mcp.json
+// headers at connect time, so the token never touches disk, and a static
+// Authorization header turns off the OAuth fallback, so a bad token fails loudly.
+function prepareRunEnv(opts, env = process.env) {
+  const mode = resolveMcpMode(opts.mcp, env);
+  const srcDir = path.resolve(opts.pluginDir);
+  const original = JSON.parse(fs.readFileSync(path.join(srcDir, '.mcp.json'), 'utf8'));
+  const serverName = Object.keys(original.mcpServers || {})[0] || 'shippo-mcp';
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-eval-'));
+  const pluginDir = path.join(root, 'plugin');
+  fs.cpSync(srcDir, pluginDir, { recursive: true });
+  const mcpJson = path.join(pluginDir, '.mcp.json');
+  if (mode === 'real') {
+    const server = { type: 'http', url: opts.mcpUrl, headers: { Authorization: 'Bearer ${' + BEARER_ENV + '}' } };
+    fs.writeFileSync(mcpJson, JSON.stringify({ mcpServers: { [serverName]: server } }, null, 2) + '\n');
+  } else {
+    fs.rmSync(mcpJson, { force: true });
+  }
+  const cwd = path.join(root, 'work');
+  fs.mkdirSync(cwd);
+  return { root, pluginDir, cwd, mode, serverName, mcpUrl: mode === 'real' ? opts.mcpUrl : null };
+}
+
+function cleanupRunEnv(runEnv) {
+  if (runEnv && runEnv.root) {
+    try { fs.rmSync(runEnv.root, { recursive: true, force: true }); } catch {}
+  }
+}
+
+// The Shippo connector's status from an init event's mcp_servers list. Plugin
+// servers are reported as plugin:<plugin>:<server>.
+function connectorStatus(mcpServers, serverName) {
+  const s = (mcpServers || []).find((m) => m.name === serverName || String(m.name).endsWith(`:${serverName}`));
+  return s ? s.status : 'absent';
+}
+
+// Smoke-check verdict for real mode: 'connected' is usable; 'needs-auth',
+// 'failed' and 'absent' mean the eval would measure a broken connector, so it
+// stops; anything else (e.g. 'pending') is reported and the run continues.
+function smokeVerdict(status) {
+  if (status === 'connected') return 'ok';
+  if (status === 'needs-auth' || status === 'failed' || status === 'absent') return 'fatal';
+  return 'warn';
 }
 
 function loadCases(file) {
@@ -131,8 +214,12 @@ function processLine(rawLine, state) {
   // (debugging plugin-load issues across CI vs local).
   if (evt.type === 'system' && evt.subtype === 'init') {
     state.model = evt.model || null;
+    state.cliVersion = evt.claude_code_version || null;
     state.toolsCount = Array.isArray(evt.tools) ? evt.tools.length : 0;
     state.hasSkillTool = Array.isArray(evt.tools) && evt.tools.includes('Skill');
+    state.mcpServers = Array.isArray(evt.mcp_servers)
+      ? evt.mcp_servers.map((m) => ({ name: m.name, status: m.status }))
+      : [];
     return;
   }
 
@@ -216,7 +303,10 @@ function runOne(testCase, opts) {
   return new Promise((resolve) => {
     const args = [
       '-p', testCase.prompt,
-      '--plugin-dir', opts.pluginDir,
+      '--plugin-dir', opts.runEnv ? opts.runEnv.pluginDir : opts.pluginDir,
+      // Anything that would need permission is denied, so no tool can execute
+      // (the Skill tool_use is still visible in the stream, which is all we score).
+      '--permission-prompts', 'none',
       '--output-format', 'stream-json',
       '--include-partial-messages',
       '--verbose',
@@ -227,15 +317,18 @@ function runOne(testCase, opts) {
       // eval was scoring plan-mode behavior, not skill triggering. Read-only
       // safety still holds: we early-exit on activation below (the child is
       // killed the instant a Skill fires, before any downstream tool runs), and
-      // CI has no SHIPPO_API_KEY so the bundled MCP tools cannot execute side
-      // effects anyway.
+      // --permission-prompts none denies every tool that needs permission.
     ];
     if (opts.model) args.push('--model', opts.model);
+    if (opts.effort) args.push('--effort', opts.effort);
+    // In none mode, also ignore any other MCP configuration on the machine.
+    if (opts.runEnv && opts.runEnv.mode === 'none') args.push('--strict-mcp-config');
     const spawnEnv = opts.noApiKey
       ? Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'ANTHROPIC_API_KEY'))
       : process.env;
-    const child = spawn('claude', args, { stdio: ['ignore', 'pipe', 'pipe'], env: spawnEnv });
-    const state = { activated: null, blocks: new Map(), model: null, toolsCount: 0, hasSkillTool: false, isError: false, text: '', resultText: '' };
+    const cwd = opts.runEnv ? opts.runEnv.cwd : undefined;
+    const child = spawn('claude', args, { stdio: ['ignore', 'pipe', 'pipe'], env: spawnEnv, cwd });
+    const state = { activated: null, blocks: new Map(), model: null, cliVersion: null, toolsCount: 0, hasSkillTool: false, mcpServers: [], isError: false, text: '', resultText: '' };
     let stderrBuf = '';
     let buf = '';
 
@@ -277,7 +370,7 @@ function runOne(testCase, opts) {
         signal,
         stderr: stderrBuf.slice(0, 500),
         response: (state.resultText || state.text || '').trim().slice(0, 1200),
-        diag: { model: state.model, toolsCount: state.toolsCount, hasSkillTool: state.hasSkillTool },
+        diag: { model: state.model, cliVersion: state.cliVersion, toolsCount: state.toolsCount, hasSkillTool: state.hasSkillTool, mcpServers: state.mcpServers },
       });
     });
     child.on('error', (err) => {
@@ -316,6 +409,22 @@ async function runOneWithRetry(testCase, opts, label) {
 async function runAll(cases, opts) {
   const results = [];
   let cursor = 0;
+  // Smoke check: in real mode, run the first prompt alone and stop if the
+  // connector is unusable, before spending the rest of the budget.
+  if (opts.runEnv && opts.runEnv.mode === 'real' && cases.length) {
+    const label = `[1/${cases.length}]`;
+    process.stderr.write(`${label} ${cases[0].skill} (smoke check): ${cases[0].prompt.slice(0, 60)}\n`);
+    results[0] = await runOneWithRetry(cases[0], opts, label);
+    const status = connectorStatus(results[0].diag && results[0].diag.mcpServers, opts.runEnv.serverName);
+    const verdict = smokeVerdict(status);
+    process.stderr.write(`       connector ${opts.runEnv.serverName} at ${opts.runEnv.mcpUrl}: ${status}\n`);
+    if (verdict === 'fatal') {
+      const err = new Error(`Shippo connector not usable (status: ${status}). Check the ${BEARER_ENV} secret and ${opts.runEnv.mcpUrl}; nothing was scored.`);
+      err.exitCode = 3;
+      throw err;
+    }
+    cursor = 1;
+  }
   async function worker() {
     while (cursor < cases.length) {
       const i = cursor++;
@@ -390,6 +499,21 @@ function formatHuman(summary, results) {
   return lines.join('\n');
 }
 
+// One line saying how the connector was wired and what the runs actually saw.
+function connectorLine(results, opts) {
+  const env = opts.runEnv;
+  if (!env) return '';
+  const counts = {};
+  for (const r of results) {
+    const st = connectorStatus(r && r.diag && r.diag.mcpServers, env.serverName);
+    counts[st] = (counts[st] || 0) + 1;
+  }
+  const seen = Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ');
+  const cli = (results.find((r) => r && r.diag && r.diag.cliVersion) || { diag: {} }).diag.cliVersion || '?';
+  const where = env.mode === 'real' ? `real, ${env.mcpUrl}` : 'none (skills only)';
+  return `**Connector:** ${where} · status per run: ${seen} · claude-cli ${cli} · effort ${opts.effort || 'CLI default'}`;
+}
+
 // GitHub-flavored Markdown summary for the Actions job summary + PR comment.
 function mdCell(s) { return String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' '); }
 
@@ -404,6 +528,8 @@ function formatMarkdown(summary, results, opts) {
   L.push(`|---|---|---|`);
   L.push(`| Pass rate | **${summary.pass}/${summary.total}** (${(summary.passRate * 100).toFixed(1)}%) | ≥ ${(PASS_THRESHOLD * 100).toFixed(0)}% |`);
   L.push(`| False-positive rate | ${(summary.fpRate * 100).toFixed(1)}% | ≤ ${(FP_THRESHOLD * 100).toFixed(0)}% |`);
+  L.push('');
+  L.push(connectorLine(results, opts));
   L.push('');
   L.push('| Skill | Should trigger | Should NOT trigger |');
   L.push('|---|---|---|');
@@ -486,7 +612,23 @@ async function main() {
     return 0;
   }
 
-  const results = await runAll(cases, args);
+  args.runEnv = prepareRunEnv(args);
+  let results;
+  try {
+    results = await runAll(cases, args);
+  } catch (err) {
+    if (err && err.exitCode === 3) {
+      // Say why on the PR instead of leaving a bare red check.
+      const md = `## 🎯 Skill-triggering eval\n\n### ❌ Not scored: the Shippo connector was not usable\n\n${err.message}\n`;
+      if (process.env.GITHUB_STEP_SUMMARY) {
+        try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n'); } catch {}
+      }
+      try { fs.writeFileSync('eval-summary.md', md + '\n'); } catch {}
+    }
+    throw err;
+  } finally {
+    cleanupRunEnv(args.runEnv);
+  }
   const summary = score(results);
 
   // Markdown summary: append to the Actions job summary if present, and always
@@ -518,7 +660,11 @@ async function main() {
   return ok ? 0 : 1;
 }
 
-main().then((code) => process.exit(code)).catch((err) => {
-  console.error(err);
-  process.exit(2);
-});
+if (require.main === module) {
+  main().then((code) => process.exit(code)).catch((err) => {
+    console.error(err && err.exitCode ? `\n!! ${err.message}` : err);
+    process.exit((err && err.exitCode) || 2);
+  });
+}
+
+module.exports = { resolveMcpMode, prepareRunEnv, cleanupRunEnv, connectorStatus, smokeVerdict, processLine, isCorrect, BEARER_ENV };
