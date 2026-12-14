@@ -16,7 +16,7 @@ description: Analyze shipping costs, compare carriers, optimize package dimensio
 1. Confirm origin address, destination list (or use representative cities), and parcel details.
 2. Call `ListCarrierAccounts` to see configured carriers.
 3. Call `CreateShipment` per destination to collect rates. Creating a shipment does not buy a label; labels are bought with `CreateTransaction` (or `PurchaseBatch` for a batch). Check [Shippo API pricing](https://goshippo.com/pricing/api) for what rate requests cost on the user's plan, and keep the destination list deliberate.
-4. Write results to `analysis/` directory (markdown report + CSV). Columns: Route, Destination, Carrier, Service, Cost, Currency, EstimatedDays, Zone.
+4. Show the results in the conversation with these columns: Route, Destination, Carrier, Service, Cost, Currency, EstimatedDays, Zone. Save them to files only if the user asks (see Output Conventions).
 
 ---
 
@@ -24,9 +24,9 @@ description: Analyze shipping costs, compare carriers, optimize package dimensio
 
 1. Confirm the route.
 2. Define dimension profiles to test (or use user-provided ones).
-3. Check `ListCarrierParcelTemplates` and `ListUserParcelTemplates` for flat-rate and saved templates. See `shippo/references/rate-shopping-guide.md` for dimensional weight and flat-rate guidance.
+3. Check `ListCarrierParcelTemplates` and `ListUserParcelTemplates` for flat-rate and saved templates. See `../shippo/references/rate-shopping-guide.md` for dimensional weight and flat-rate guidance.
 4. Call `CreateShipment` per profile on the same route.
-5. Compare: cheapest rate, carrier options, fastest option per profile. Note where flat-rate templates beat custom dimensions and where dimensional weight causes price jumps. See `shippo/references/carrier-guide.md` for carrier-specific weight limits and surcharges.
+5. Compare: cheapest rate, carrier options, fastest option per profile. Note where flat-rate templates beat custom dimensions and where dimensional weight causes price jumps. See `../shippo/references/carrier-guide.md` for carrier-specific weight limits and surcharges.
 
 ---
 
@@ -50,7 +50,7 @@ description: Analyze shipping costs, compare carriers, optimize package dimensio
 
 ## Output Conventions
 
-Write reports to the `analysis/` directory. Create it if it does not exist. Include both markdown and CSV. CSV must have a header row. Markdown must include a timestamp and input parameters.
+Show results in the conversation. Write files only when the user asks to save the report. Then write a markdown report and a CSV to an `analysis/` folder in the working directory (create it if it does not exist). The CSV must have a header row; the markdown must include a timestamp and the input parameters. Tell the user the file paths, and that the files hold their shipping data (destinations and costs, and for a historical analysis, details of past shipments) and stay on their machine.
 
 ---
 

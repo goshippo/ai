@@ -29,12 +29,12 @@ Ask in plain language, for example "find the cheapest way to ship this 2 lb box 
 | `tracking` | Track packages across carriers with status history, substatus codes, and webhooks |
 | `batch-shipping` | Process CSV files of shipments and generate labels in bulk |
 | `shipping-analysis` | Analyze costs, optimize package dimensions, compare carriers, review historical spend |
-| `shippo-support-ticket` | Build an auto-classified, routing-tagged support ticket (human + JSON) for a single shipment or label; read-only, for Shippo support agents |
+| `shippo-support-ticket` | Build an auto-classified, routing-tagged support ticket (human + JSON) for a single shipment or label; read-only, for customers and Shippo support agents |
 | `upgrade-shippo` | Guide for Shippo API version changes, webhook payload versioning, and hosted MCP update and OAuth troubleshooting |
 
 ## Account and charges
 
-Authorize with your Shippo account via OAuth. Purchasing a label charges your account at Shippo's discounted carrier rates. For what rate requests, tracking and address validation cost on your plan, see [Shippo API pricing](https://goshippo.com/pricing/api). Manage your account at the [Shippo Dashboard](https://apps.goshippo.com/settings/api).
+Authorize with your Shippo account via OAuth. Purchasing a label charges your account at Shippo's discounted carrier rates. For what rate requests, tracking and address validation cost on your plan, see [Shippo API pricing](https://goshippo.com/pricing/api). Manage your account at the [Shippo Dashboard](https://apps.goshippo.com/).
 
 ## Details
 

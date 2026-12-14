@@ -36,4 +36,4 @@ Turn a single shipment identifier into a complete, auto-classified, ready-to-pas
 - `tracking`: the underlying `GetTrack` history this skill's timeline is built from
 - `address-validation`: the validation reads used by the address-exception branch
 - `label-purchase`: refund/void guidance for when support actually acts on the ticket
-- `shippo/references/customs-guide.md`: customs-declaration completeness for the international branch
+- `../shippo/references/customs-guide.md`: customs-declaration completeness for the international branch

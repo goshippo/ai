@@ -29,3 +29,5 @@ CLAUDE.local.md
 # Build artifacts
 dist/
 build/
+# Reports that `clawhub package validate` writes into the OpenClaw plugin folder.
+providers/openclaw/plugin/reports/
