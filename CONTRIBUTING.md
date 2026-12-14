@@ -148,6 +148,8 @@ In `real` mode the eval asks Claude Code whether the connector connects before a
 
 A run that never answered (a CLI error, a timeout, an exit without a result) is invalid: it is run again without using up an attempt, at most twice per prompt, and a prompt whose runs stay invalid is left out of the score. When more than 5% of runs are invalid the eval exits 2: that is a harness or auth problem, not a skill result. Exit 1 means a pass threshold was missed.
 
+No tool runs during the eval. Every run denies permission prompts (`--permission-prompts none` in `manual` mode, with user and local settings skipped and an empty working folder, so no allow rule applies), and the harness kills the run when a skill loads or a Shippo connector call starts. The eval account can still buy labels, so a call to the connector's write tool (`shippo_write_execute_tool`, under any server's name) is a tripwire: that run is killed when the call starts, and the eval stops at once with exit 4, whatever else happened. The summary lists each such prompt and the tool.
+
 CI pins `--effort medium` (the Opus 5.5 default), so a change in the CLI's default cannot move the baseline; a manual run can pick another level. `CLAUDE_CODE_EFFORT_LEVEL` outranks `--effort`, so the harness leaves it out of the runs' environment when `--effort` is set.
 
 Each run writes `eval-summary.md` (the PR comment, listing each prompt that needs a look once, with every run of it) and `eval-results.json` (every run of every prompt: what activated and through which tool call, the tools called in order, the connector status, and why a run was invalid). CI uploads both as the `skill-eval-results` artifact. Both files are gitignored.
@@ -155,8 +157,13 @@ Each run writes `eval-summary.md` (the PR comment, listing each prompt that need
 Local runs:
 
 - The eval passes `--setting-sources project`, which skips your user settings. A Claude Code sign-in kept there is not used, so runs fail with "Invalid API key": export `ANTHROPIC_API_KEY` before you run the eval.
-- MCP servers you added at user scope (`claude mcp add -s user`, kept in `~/.claude.json`) are not settings, so they can still load in `real` mode. If one of them is a Shippo connector, a call to it counts as a direct connector call.
+- MCP servers you added at user scope (`claude mcp add -s user`, kept in `~/.claude.json`) are not settings, so they can still load in `real` mode. If one of them is a Shippo connector, a call to it counts as a direct connector call, and a call to its write tool stops the eval (exit 4).
 - Without `SHIPPO_MCP_EVAL_BEARER`, `--mcp auto` runs with no connector. To reproduce CI, export a test account's bearer in your shell (never commit it) and pass `--mcp real`.
+
+Rotating or revoking the eval token (it never expires):
+
+- Revoke: signed in to the test environment's dashboard as the eval account, the dashboard API's `DELETE oauth/authorized_client_apps/<client_id>`, with the eval OAuth client's id, expires every token that account granted the eval OAuth client, and the Shippo API rejects them at once. The OAuth revocation endpoint (`POST /oauth/revoke_token`, RFC 7009) works too, but it needs the token itself, which only the repository secret holds.
+- Rotate: revoke, mint a new grant for the eval OAuth client, then have a maintainer run `gh secret set SHIPPO_MCP_EVAL_BEARER -R goshippo/ai` and enter the token at its prompt. Never pass the token through a chat, an issue, a commit or a file.
 
 ## Division of labor: skills vs MCP tool descriptions
 

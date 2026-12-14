@@ -14,7 +14,8 @@ name: Skill triggering eval
 # the harness checks that the connector connects, and a run without it connected
 # does not count. Runs are hermetic (empty temp working directory, temp plugin
 # copy) and no tool can execute (--permission-prompts none; the run is killed
-# when a skill activates or the model calls the connector directly).
+# when a skill activates or the model calls the connector directly). A call to
+# the connector's write tool stops the whole eval with exit 4.
 #
 # Reliability: each prompt is retried on failure (best-of-N via --attempts), so
 # a single run absorbs the LLM run-to-run variance, a wobble-failure is rescued
