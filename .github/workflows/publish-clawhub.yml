@@ -3,22 +3,25 @@ name: Publish ClawHub bundle
 # Publishes the consolidated ClawHub bundle (providers/clawhub/skills/shippo)
 # to the PUBLIC ClawHub registry at clawhub.ai/shippo/shippo.
 #
-# Triggers:
-#   - push to main touching the bundle (or this workflow): auto-publishes the
-#     bundle's frontmatter version IF it is not already the registry's latest.
-#     This fires exactly once per version bump; a bundle content change without
-#     a version bump is a no-op (mirrors release.yml's once-per-version gate).
-#   - workflow_dispatch: manual publish. The version input is optional and
-#     defaults to the bundle frontmatter version (must match if provided).
+# Triggers (main only; a dispatch from any other branch is skipped):
+#   - push to main touching the bundle (or this workflow): publishes the
+#     bundle's frontmatter version IF the registry does not serve it yet.
+#     This fires once per version bump; a bundle content change without a
+#     version bump is a no-op (mirrors release.yml's once-per-version gate).
+#   - workflow_dispatch: the same, run by hand (no inputs: the version is
+#     always the bundle's frontmatter version).
 #
 # The ClawHub bundle version is DECOUPLED from package.json. To cut a ClawHub
 # release, bump `version` in providers/clawhub/skills/shippo/SKILL.md.template,
 # run `npm test`, and merge to main.
 #
 # Publishing is outward-facing and effectively irreversible, so the publish job
-# only runs after (a) the version is confirmed new AND (b) the full Validate
-# workflow passes (manifests, scans, .mcp.json schema, agentskills.io /
-# claude-plugin validators, four-way version match, ClawHub publish dry-run).
+# only runs after (a) the gate (scripts/release-gates.js clawhub-decision)
+# confirms the version is above the registry's latest, failing closed when the
+# registry does not answer, and (b) the Validate workflow passes. The called
+# Validate gets no secrets, so its authenticated `clawhub sync --dry-run` is
+# skipped here; the push-to-main Validate run on the same commit still runs it.
+# The last step waits until the registry serves the new version as latest.
 on:
   push:
     branches: [main]
@@ -26,70 +29,69 @@ on:
       - 'providers/clawhub/skills/shippo/**'
       - '.github/workflows/publish-clawhub.yml'
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version to publish (defaults to the bundle SKILL.md frontmatter version; must match if provided)"
-        required: false
 
 permissions:
   contents: read
-  # The reusable Validate workflow declares pull-requests: write; a called
-  # workflow cannot request more than the caller grants.
-  pull-requests: write
+
+concurrency:
+  # One publish at a time, so two quick merges cannot move `latest` backwards.
+  group: publish-clawhub
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash   # bash --noprofile --norc -eo pipefail {0}
 
 jobs:
   # Decide whether there is a NEW version to publish. The registry is queried
-  # without auth (clawhub inspect is public). Publish only when the bundle
-  # version differs from the registry's current latest.
+  # without auth (clawhub inspect is public).
   gate:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       publish: ${{ steps.decide.outputs.publish }}
       version: ${{ steps.decide.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Decide whether to publish
         id: decide
         run: |
-          set -e
-          FM=$(grep -E '^version:' providers/clawhub/skills/shippo/SKILL.md | head -1 | sed -E 's/^version:[[:space:]]*//')
-          IN="${{ github.event.inputs.version }}"
-          VER="${IN:-$FM}"
-          if [ "$VER" != "$FM" ]; then
-            echo "::error::requested version '$VER' does not match bundle frontmatter version '$FM'. Bump providers/clawhub/skills/shippo/SKILL.md.template (then npm test)."
-            exit 1
-          fi
-          echo "version=$VER" >> "$GITHUB_OUTPUT"
-          LATEST=$(npx -y clawhub@0.19.0 inspect shippo --json 2>/dev/null \
-            | python3 -c "import json,sys; print((json.load(sys.stdin).get('skill',{}).get('tags',{}) or {}).get('latest',''))" 2>/dev/null || echo "")
-          if [ -n "$LATEST" ] && [ "$VER" = "$LATEST" ]; then
-            echo "ClawHub already has shippo/shippo@$VER (registry latest=$LATEST); nothing to publish."
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Will publish shippo/shippo@$VER (registry latest='${LATEST:-none}')."
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
+          VER="$(grep -m1 -E '^version:' providers/clawhub/skills/shippo/SKILL.md | sed -E 's/^version:[[:space:]]*//')"
+          # Fail closed: without a registry answer there is no publish decision.
+          # Each attempt rewrites the file, so a failed attempt leaves no partial JSON.
+          bash scripts/retry.sh 3 sh -c 'npx -y clawhub@0.19.0 inspect shippo --json > "$1"' _ "$RUNNER_TEMP/inspect.json"
+          node scripts/release-gates.js clawhub-decision --version "$VER" --inspect "$RUNNER_TEMP/inspect.json" >> "$GITHUB_OUTPUT"
 
   # The "anthropic validate" gate: reuse the exact Validate workflow. Runs only
   # when there is a new version to publish.
   validate:
     needs: gate
     if: ${{ needs.gate.outputs.publish == 'true' }}
+    # validate.yml asks for pull-requests: write at its top level, and a called
+    # workflow cannot be granted less than it asks for.
+    permissions:
+      contents: read
+      pull-requests: write
     uses: ./.github/workflows/validate.yml
-    secrets: inherit
 
   publish:
     needs: [gate, validate]
     if: ${{ needs.gate.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20   # the last step polls the registry for up to 15 minutes
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
 
@@ -121,11 +123,24 @@ jobs:
             --slug shippo \
             --name "Shippo" \
             --version "$VERSION" \
-            --changelog "Release $VERSION: hosted OAuth MCP (mcp.shippo.com), 4-tool meta-API with PascalCase operation names." \
+            --changelog "Bundle $VERSION from goshippo/ai@${GITHUB_SHA::7}. Changes: https://github.com/goshippo/ai/blob/${GITHUB_SHA}/CHANGELOG.md" \
             --tags latest
           echo "Published shippo/shippo@$VERSION."
 
-      - name: Verify published version
+      - name: Verify the registry serves the new version
+        # The registry promotes a new version minutes after the upload (1.4.6 took
+        # about 7), so poll for up to 15 minutes instead of reading it once.
+        timeout-minutes: 16
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
         run: |
-          set -e
-          bash scripts/retry.sh 3 npx -y clawhub@0.19.0 inspect shippo | head -25
+          for i in $(seq 1 30); do
+            if npx -y clawhub@0.19.0 inspect shippo --json > "$RUNNER_TEMP/inspect.json" 2>/dev/null \
+              && node scripts/release-gates.js clawhub-is-latest --version "$VERSION" --inspect "$RUNNER_TEMP/inspect.json"; then
+              exit 0
+            fi
+            echo "Waiting for clawhub.ai to serve $VERSION as latest ($i/30)."
+            sleep 30
+          done
+          echo "::error::Published $VERSION, but clawhub.ai still does not serve it as latest after 15 minutes (moderation hold or failed publish). Check clawhub.ai/shippo/shippo."
+          exit 1
