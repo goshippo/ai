@@ -10,6 +10,8 @@
 - Account operations: the Shippo Accounts operations (`CreateShippoAccount`, `GetShippoAccount`, `ListShippoAccounts`, `UpdateShippoAccount`) are removed from `tool-reference.md`. No workflow uses them: they manage accounts, not shipments, which is outside what the skills are for.
 - ClawHub bundle paths: the bundle shipped 4 of the 10 shared references while its SKILL.md pointed at 8 of them with the canonical `shippo/references/` prefix, so none of those pointers resolved. `scripts/build-clawhub-bundle.js` now ships every reference, and `scripts/compose-clawhub-digest.js` rewrites both `shippo/references/` and `../shippo/references/` to `references/`.
 
+- ClawHub skill page icon and name: the bundle had no `agents/openai.yaml`, so ClawHub showed a generic icon and the slug as the name. It now ships `agents/openai.yaml` (display name Shippo, a short description, and `icon_small` / `icon_large`) and `assets/icon.png`, the navy-on-white Shippo icon. `.clawhubignore` also drops `SKILL.md.template`, the build input, from the published package.
+
 ### Added
 - `tests/clawhub-bundle.test.js` (`npm run test:clawhub-bundle`, part of `npm test`): the path rewrite handles both spellings; every reference path in the bundle resolves inside it; the bundle ships every shared reference; no shipped skill names the account operations; the Data Handling section names every folder a workflow writes to.
 

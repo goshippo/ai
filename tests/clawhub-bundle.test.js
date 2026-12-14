@@ -94,3 +94,27 @@ test('Data Handling names every folder a workflow writes files to', () => {
     assert.ok(dataHandling.includes(`\`${folder}\``), `Data Handling does not mention ${folder}`);
   }
 });
+
+test('the skill listing names Shippo and points at an icon ClawHub can host', () => {
+  // ClawHub reads agents/openai.yaml (interface.display_name, short_description,
+  // icon_small, icon_large) for the skill page; icons must be PNG or SVG in the
+  // bundle, at most 512 KB and 2048 x 2048 px.
+  const yaml = read(path.join(BUNDLE, 'agents', 'openai.yaml'));
+  const field = name => (yaml.match(new RegExp(`^  ${name}: "([^"]*)"$`, 'm')) || [])[1];
+  assert.equal(field('display_name'), 'Shippo');
+  assert.ok(field('short_description') && field('short_description').length <= 300);
+  const ignored = read(path.join(BUNDLE, '.clawhubignore')).split('\n').map(l => l.trim()).filter(Boolean);
+  assert.ok(ignored.includes('SKILL.md.template'), 'the build template must not ship to ClawHub');
+  for (const key of ['icon_small', 'icon_large']) {
+    const rel = field(key);
+    assert.ok(rel && !rel.startsWith('/') && !rel.split('/').includes('..'), `${key} must be a relative path in the bundle`);
+    assert.ok(!ignored.some(pattern => rel === pattern || rel.startsWith(pattern.replace(/\/$/, '') + '/')), `${key} is excluded by .clawhubignore`);
+    const png = fs.readFileSync(path.join(BUNDLE, rel));
+    assert.ok(png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), `${key} is not a PNG`);
+    assert.ok(png.length <= 512 * 1024, `${key} is over 512 KB`);
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    assert.equal(width, height, `${key} must be square`);
+    assert.ok(width >= 256 && width <= 2048, `${key} is ${width} px`);
+  }
+});

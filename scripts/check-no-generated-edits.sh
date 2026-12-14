@@ -48,6 +48,8 @@ ALLOWED_PATTERNS=(
   '^providers/claude/plugin/\.claude-plugin/plugin\.json$'
   '^providers/clawhub/skills/shippo/SKILL\.md\.template$'
   '^providers/clawhub/skills/shippo/\.clawhubignore$'
+  '^providers/clawhub/skills/shippo/agents/openai\.yaml$'
+  '^providers/clawhub/skills/shippo/assets/icon\.png$'
 )
 
 # === Get list of changed files (mode-dependent) ===
