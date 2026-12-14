@@ -138,3 +138,23 @@ test('every label purchase validates its addresses and a refreshed rate is confi
   const expired = section(read(path.join(BUNDLE, 'references', 'error-reference.md')), 'Rate expired');
   assert.match(expired, /confirmation/i, 'the expired-rate recovery must ask the user again');
 });
+
+test('the export-filing code and a national ID need the user, and label URLs are given as returned', () => {
+  // The eel_pfc code goes into the declaration the shipper certifies, so it is
+  // proposed and confirmed, never set silently; a recipient's national ID is
+  // asked for only when needed and the user is told who receives it.
+  const ref = name => read(path.join(BUNDLE, 'references', name));
+  const section = (text, heading) => (text.split(new RegExp(`^#+ ${heading}\\s*$`, 'm'))[1] || '').split(/^#+ /m)[0];
+  const eel = section(ref('customs-guide.md'), 'EEL/PFC for US Exports');
+  assert.ok(eel, 'customs-guide.md has no EEL/PFC section');
+  assert.doesNotMatch(eel, /without asking/i);
+  assert.match(eel, /purchase confirmation/i);
+  const intl = ref('international-shipping.md');
+  const id = intl.split('\n').find(l => /national ID/i.test(l)) || '';
+  assert.doesNotMatch(id, /if available/i);
+  assert.match(id, /Shippo, the carrier/);
+  assert.doesNotMatch(intl, /NOEEI_30_3[67][^\n]*by default/);
+  for (const file of bundleMarkdownFiles()) {
+    assert.doesNotMatch(read(file), /complete URL|without truncation/i, `${path.relative(ROOT, file)} still says to display the complete URL`);
+  }
+});

@@ -45,7 +45,7 @@ See `../shippo/references/csv-format.md` for the column specification.
 8. **Confirm purchase** (see Batch Purchase Confirmation Gate above).
 9. Call `PurchaseBatch` to buy labels for all valid shipments.
 10. Poll `GetBatch` until status is `PURCHASED` (or `INVALID`). See Polling Intervals below. To list the labels that failed to purchase, call `GetBatch` with `object_results=purchase_failed`.
-11. Report: total attempted, succeeded, failed. For successes: tracking_number and label_url (complete URL). For failures: error messages.
+11. Report: total attempted, succeeded, failed. For successes: tracking_number and label_url (exactly as returned). For failures: error messages.
 
 ### Retrieving batch labels
 

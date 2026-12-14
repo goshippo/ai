@@ -40,7 +40,7 @@ Before every call to `CreateTransaction`, summarize the following and ask the us
 4. **Confirm purchase** (see Purchase Confirmation Gate above).
 5. Call `CreateTransaction` with: `rate` (selected rate object_id), `label_file_type` (default `PDF_4x6`), `async: false`.
 6. Check response `status`:
-   - `SUCCESS`: return `tracking_number`, `label_url` (display the COMPLETE URL -- S3 signed URLs break if truncated), and `tracking_url_provider`.
+   - `SUCCESS`: return `tracking_number`, `label_url` (exactly as returned: a shortened S3 signed URL does not open), and `tracking_url_provider`.
    - `QUEUED`/`WAITING`: poll `GetTransaction` until resolved.
    - `ERROR`: report messages from the `messages` array.
 
@@ -54,7 +54,7 @@ All domestic steps apply, plus customs handling before shipment creation. See `.
 2. Collect each item's description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country and tariff_number. These go inline in the declaration (step 3); do not call `CreateCustomsItem`, because no hosted MCP field accepts its object_id.
 3. Build the customs declaration: contents_type, non_delivery_option, certify: true, certify_signer, eel_pfc for US exports (for most, `NOEEI_30_36` to Canada and `NOEEI_30_37_a` elsewhere; see the customs guide for when an AES filing is needed), incoterm (see Incoterms Decision Logic below), and the items as inline item objects (the hosted MCP does not accept customs item object_ids here). Do not call `CreateCustomsDeclaration` for this: `CreateShipment` takes the declaration inline, not its object_id. See `../shippo/references/customs-guide.md` for field details.
 4. Call `CreateShipment` with all standard fields plus `customs_declaration` as the full inline declaration object (the hosted MCP validates this field as an inline object, not an object_id string).
-5. Present rates, **confirm purchase** (see Purchase Confirmation Gate), then purchase label and return results as in the domestic flow.
+5. Present rates and **confirm purchase** (see Purchase Confirmation Gate). For a US export, the confirmation also names the `eel_pfc` code and asks the user to confirm it (see EEL/PFC for US Exports in the customs guide). Then purchase the label and return results as in the domestic flow.
 
 ### Contents Type Decision Tree
 

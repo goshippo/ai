@@ -124,7 +124,7 @@ On first use, your client runs the Shippo OAuth sign-in (in OpenClaw, `openclaw 
 - **Do not auto-retry** transport, auth, or rate-limit errors. Report to user and stop.
 - **Never repeat a write** (a purchase, refund, manifest or webhook change) after an error that may have reached Shippo: check its state with a read first, so nothing is bought or refunded twice.
 - Parcel dimensions and weight must be **strings** (e.g., `"10"` not `10`).
-- Label URLs are S3 signed URLs. **Always display the complete URL** -- truncating breaks the signature.
+- Label URLs are S3 signed URLs. **Give each one exactly as returned:** a shortened link does not open.
 - Rates expire after 7 days. Create a new shipment for fresh rates.
 - No rates? Validate addresses first, then check dimensions, then `ListCarrierAccounts`.
 - "Not found" errors: the object most likely does not exist on the authorized account or belongs to a different account. Confirm you are signed in to the account that owns it, and re-authorize if needed.

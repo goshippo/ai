@@ -79,7 +79,7 @@ Read the relevant skill or reference before answering integration questions or w
 - **Always confirm webhook changes.** Webhooks send account data to a URL outside Shippo. Before `createWebhook`, `updateWebhook`, `deleteWebhook` or `CreateTrack`, follow the Webhook Confirmation Gate in Tracking and require explicit user confirmation.
 - **Confirm every other write that has an effect beyond quoting.** Before a write that spends money, reaches a carrier or another party, changes account, carrier or checkout settings, or deletes something (for example `CreateManifest`, `CreatePickup`, service group and default parcel template changes, `UpdateAddress`, `DeleteAddress`, `CreateOrder`), show the operation and the exact values and wait for a yes. Creating a shipment to get rates, or validating an address, needs no separate confirmation. Carrier accounts are connected or changed in the Shippo dashboard, never with carrier credentials in the conversation.
 - **Parcel dimensions and weight must be strings, not numbers.** Use `"10"`, never `10`.
-- **Label URLs are S3 signed URLs.** Always display the complete URL, truncating breaks the signature.
+- **Label URLs are S3 signed URLs.** Give each one exactly as returned: its signature covers the whole URL, so a shortened link does not open.
 - **Rates expire after 7 days.** Re-create the shipment for fresh rates.
 - **By-id parameter names are case-sensitive** (mostly PascalCase: `ShipmentId`, `TransactionId`, `OrderId`). Use the exact name from `shippo_describe_tool`; do not guess snake_case.
 - **Never retry a 403/404 tool error with the same arguments.** Ownership and not-found errors are permanent for those inputs; verify the ID via the matching `List*` operation first. The generic `An internal error occurred. Please retry later.` relay most often traces to an input issue too, so verify inputs before retrying a read, and retry it at most once. Never repeat a write (a purchase, refund, manifest or webhook change) that may have reached Shippo: check its state with the matching read first, so nothing is bought or refunded twice. A `Parameter validation failed` error never reached Shippo: correct the arguments, and if that changes what the user approved, confirm again before sending.
@@ -288,7 +288,7 @@ Before every call to `CreateTransaction`, summarize the following and ask the us
 4. **Confirm purchase** (see Purchase Confirmation Gate above).
 5. Call `CreateTransaction` with: `rate` (selected rate object_id), `label_file_type` (default `PDF_4x6`), `async: false`.
 6. Check response `status`:
-   - `SUCCESS`: return `tracking_number`, `label_url` (display the COMPLETE URL -- S3 signed URLs break if truncated), and `tracking_url_provider`.
+   - `SUCCESS`: return `tracking_number`, `label_url` (exactly as returned: a shortened S3 signed URL does not open), and `tracking_url_provider`.
    - `QUEUED`/`WAITING`: poll `GetTransaction` until resolved.
    - `ERROR`: report messages from the `messages` array.
 
@@ -302,7 +302,7 @@ All domestic steps apply, plus customs handling before shipment creation. See `r
 2. Collect each item's description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country and tariff_number. These go inline in the declaration (step 3); do not call `CreateCustomsItem`, because no hosted MCP field accepts its object_id.
 3. Build the customs declaration: contents_type, non_delivery_option, certify: true, certify_signer, eel_pfc for US exports (for most, `NOEEI_30_36` to Canada and `NOEEI_30_37_a` elsewhere; see the customs guide for when an AES filing is needed), incoterm (see Incoterms Decision Logic below), and the items as inline item objects (the hosted MCP does not accept customs item object_ids here). Do not call `CreateCustomsDeclaration` for this: `CreateShipment` takes the declaration inline, not its object_id. See `references/customs-guide.md` for field details.
 4. Call `CreateShipment` with all standard fields plus `customs_declaration` as the full inline declaration object (the hosted MCP validates this field as an inline object, not an object_id string).
-5. Present rates, **confirm purchase** (see Purchase Confirmation Gate), then purchase label and return results as in the domestic flow.
+5. Present rates and **confirm purchase** (see Purchase Confirmation Gate). For a US export, the confirmation also names the `eel_pfc` code and asks the user to confirm it (see EEL/PFC for US Exports in the customs guide). Then purchase the label and return results as in the domestic flow.
 
 #### Contents Type Decision Tree
 
@@ -567,7 +567,7 @@ See `references/csv-format.md` for the column specification.
 8. **Confirm purchase** (see Batch Purchase Confirmation Gate above).
 9. Call `PurchaseBatch` to buy labels for all valid shipments.
 10. Poll `GetBatch` until status is `PURCHASED` (or `INVALID`). See Polling Intervals below. To list the labels that failed to purchase, call `GetBatch` with `object_results=purchase_failed`.
-11. Report: total attempted, succeeded, failed. For successes: tracking_number and label_url (complete URL). For failures: error messages.
+11. Report: total attempted, succeeded, failed. For successes: tracking_number and label_url (exactly as returned). For failures: error messages.
 
 #### Retrieving batch labels
 
@@ -1144,7 +1144,7 @@ WHAT WE NEED FROM SUPPORT
 - **Do not auto-retry** transport, auth, or rate-limit errors. Report to user and stop.
 - **Never repeat a write** (a purchase, refund, manifest or webhook change) after an error that may have reached Shippo: check its state with a read first, so nothing is bought or refunded twice.
 - Parcel dimensions and weight must be **strings** (e.g., `"10"` not `10`).
-- Label URLs are S3 signed URLs. **Always display the complete URL** -- truncating breaks the signature.
+- Label URLs are S3 signed URLs. **Give each one exactly as returned:** a shortened link does not open.
 - Rates expire after 7 days. Create a new shipment for fresh rates.
 - No rates? Validate addresses first, then check dimensions, then `ListCarrierAccounts`.
 - "Not found" errors: the object most likely does not exist on the authorized account or belongs to a different account. Confirm you are signed in to the account that owns it, and re-authorize if needed.
