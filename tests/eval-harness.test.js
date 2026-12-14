@@ -129,3 +129,37 @@ test('connector tool names are recognised with or without the plugin prefix', ()
   assert.equal(h.isSkillTool('shippo:tracking'), true);
   assert.equal(h.isSkillTool('ToolSearch'), false);
 });
+
+// A Skill tool call naming `skill`, streamed the way claude-cli emits it.
+function skillCall(state, skill, index = 0) {
+  h.processLine(ev({ type: 'content_block_start', index, content_block: { type: 'tool_use', name: 'Skill', input: {} } }), state);
+  h.processLine(ev({ type: 'content_block_delta', index, delta: { type: 'input_json_delta', partial_json: JSON.stringify({ skill }) } }), state);
+  h.processLine(ev({ type: 'content_block_stop', index }), state);
+}
+
+test('only bare or shippo: skill names activate one of the plugin skills', () => {
+  for (const name of ['shippo:tracking', 'tracking']) {
+    const state = { blocks: new Map(), activated: null, mcpDirect: null, otherSkill: null };
+    skillCall(state, name);
+    assert.equal(state.activated, 'tracking', name);
+    assert.equal(state.otherSkill, null, name);
+  }
+});
+
+test("another plugin's skill of the same name is recorded as other-skill, not activation", () => {
+  const state = { blocks: new Map(), activated: null, mcpDirect: null, otherSkill: null };
+  skillCall(state, 'other-plugin:tracking');
+  assert.equal(state.activated, null);
+  assert.equal(state.otherSkill, 'other-plugin:tracking');
+  assert.equal(h.isSkillTool('other-plugin:tracking'), false);
+});
+
+test('a skill outside the plugin (for example one bundled with Claude Code) is recorded as other-skill', () => {
+  const state = { blocks: new Map(), activated: null, mcpDirect: null, otherSkill: null };
+  skillCall(state, 'dataviz');
+  assert.equal(state.activated, null);
+  assert.equal(state.otherSkill, 'dataviz');
+  // A later Skill call for one of the plugin's skills still activates it.
+  skillCall(state, 'shippo:rate-shopping', 1);
+  assert.equal(state.activated, 'rate-shopping');
+});

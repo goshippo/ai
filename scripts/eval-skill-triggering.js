@@ -90,12 +90,24 @@ function readSkillNames(pluginDir) {
     .sort();
 }
 
+// The plugin's name, which Claude Code uses as the namespace of its skills
+// ("shippo:tracking").
+function readPluginName(pluginDir) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(pluginDir, '.claude-plugin', 'plugin.json'), 'utf8')).name || 'shippo';
+  } catch {
+    return 'shippo';
+  }
+}
+
 const SKILL_NAMES = new Set(readSkillNames(DEFAULT_PLUGIN_DIR));
+let PLUGIN_NAME = readPluginName(DEFAULT_PLUGIN_DIR);
 
 // --plugin-dir can point at another copy of the plugin; use its skills instead.
 function useSkillsFrom(pluginDir) {
   SKILL_NAMES.clear();
   for (const name of readSkillNames(pluginDir)) SKILL_NAMES.add(name);
+  PLUGIN_NAME = readPluginName(pluginDir);
 }
 
 function parseArgs(argv) {
@@ -233,11 +245,30 @@ function loadCases(file) {
  * State machine kept on the caller via `state`:
  *   { activated: string|null, blocks: Map<index, { name, jsonBuf }> }
  */
-// Only the Skill tool (or a tool named after a skill) can activate a skill. Every
-// other tool's input is ignored: with a signed-in connector, a call such as
-// shippo_list_tools({"query": "tracking"}) must not count as loading tracking.
+// "shippo:rate-shopping" -> { ns: 'shippo', bare: 'rate-shopping' };
+// "dataviz" -> { ns: null, bare: 'dataviz' }. A leading "/" (slash-command
+// form) is ignored.
+function splitSkillName(name) {
+  const s = String(name).replace(/^\//, '');
+  const i = s.indexOf(':');
+  return i === -1 ? { ns: null, bare: s } : { ns: s.slice(0, i), bare: s.slice(i + 1) };
+}
+
+// The bare name when `name` is one of this plugin's skills (bare, or in this
+// plugin's namespace), else null. Another plugin's skill of the same bare name
+// ("other:tracking") is not ours.
+function pluginSkill(name) {
+  if (typeof name !== 'string' || !name) return null;
+  const { ns, bare } = splitSkillName(name);
+  return (ns === null || ns === PLUGIN_NAME) && SKILL_NAMES.has(bare) ? bare : null;
+}
+
+// Only the Skill tool (or a tool named after one of the plugin's skills) can
+// activate a skill. Every other tool's input is ignored: with a signed-in
+// connector, a call such as shippo_list_tools({"query": "tracking"}) must not
+// count as loading tracking.
 function isSkillTool(name) {
-  return name === 'Skill' || SKILL_NAMES.has(stripNamespace(name || ''));
+  return name === 'Skill' || pluginSkill(name || '') !== null;
 }
 
 function isShippoMcpTool(name) {
@@ -289,8 +320,8 @@ function processLine(rawLine, state) {
       if (!isSkillTool(name)) return;
       // Some Claude builds use a generic "Skill" tool whose input is { skill_name: "..." };
       // others may name the tool after the skill itself.
-      const direct = stripNamespace(name);
-      if (SKILL_NAMES.has(direct)) state.activated ||= direct;
+      const direct = pluginSkill(name);
+      if (direct) state.activated ||= direct;
       state.blocks.set(idx, { name, jsonBuf: '' });
       checkInputForSkill(e.content_block.input, state);
       return;
@@ -326,26 +357,25 @@ function processLine(rawLine, state) {
       if (c.type !== 'tool_use') continue;
       if (isShippoMcpTool(c.name)) { if (!state.activated) state.mcpDirect ||= c.name; continue; }
       if (!isSkillTool(c.name)) continue;
-      const direct = stripNamespace(c.name || '');
-      if (SKILL_NAMES.has(direct)) { state.activated ||= direct; continue; }
+      const direct = pluginSkill(c.name || '');
+      if (direct) { state.activated ||= direct; continue; }
       checkInputForSkill(c.input, state);
     }
   }
 }
 
-function stripNamespace(name) {
-  // "shippo:rate-shopping" -> "rate-shopping"; "Skill" -> "Skill"
-  const i = name.indexOf(':');
-  return i === -1 ? name : name.slice(i + 1);
-}
-
+// The skill a Skill tool call names. One of the plugin's skills activates; any
+// other skill (another plugin's, or one bundled with Claude Code) is recorded as
+// otherSkill and does not count.
 function checkInputForSkill(input, state) {
   if (!input || typeof input !== 'object') return;
-  const candidates = [input.skill, input.skill_name, input.name, input.command];
-  for (const v of candidates) {
-    if (typeof v !== 'string') continue;
-    const s = stripNamespace(v);
-    if (SKILL_NAMES.has(s)) { state.activated ||= s; return; }
+  for (const field of ['skill', 'skill_name', 'name', 'command']) {
+    const v = input[field];
+    if (typeof v !== 'string' || !v) continue;
+    const mine = pluginSkill(v);
+    if (mine) state.activated ||= mine;
+    else if (!state.activated) state.otherSkill ||= v;
+    return;
   }
 }
 
@@ -382,7 +412,7 @@ function runOne(testCase, opts) {
       : process.env;
     const cwd = opts.runEnv ? opts.runEnv.cwd : undefined;
     const child = spawn('claude', args, { stdio: ['ignore', 'pipe', 'pipe'], env: spawnEnv, cwd });
-    const state = { activated: null, mcpDirect: null, blocks: new Map(), model: null, cliVersion: null, toolsCount: 0, hasSkillTool: false, mcpServers: [], isError: false, text: '', resultText: '' };
+    const state = { activated: null, mcpDirect: null, otherSkill: null, blocks: new Map(), model: null, cliVersion: null, toolsCount: 0, hasSkillTool: false, mcpServers: [], isError: false, text: '', resultText: '' };
     let stderrBuf = '';
     let buf = '';
 
@@ -421,6 +451,7 @@ function runOne(testCase, opts) {
         ...testCase,
         activated: state.activated,
         mcpDirect: state.mcpDirect,
+        otherSkill: state.otherSkill,
         isError: state.isError,
         exitCode: code,
         signal,
@@ -614,7 +645,10 @@ function formatMarkdown(summary, results, opts) {
   // for retried prompts.
   const detail = (r) => {
     const d = [];
-    const got = r.activated ? `\`${r.activated}\`` : r.mcpDirect ? `_(none: called \`${r.mcpDirect}\` directly)_` : '_(none, no skill activated)_';
+    const got = r.activated ? `\`${r.activated}\``
+      : r.mcpDirect ? `_(none: called \`${r.mcpDirect}\` directly)_`
+        : r.otherSkill ? `_(none: loaded \`${r.otherSkill}\`, which is not one of this plugin's skills)_`
+          : '_(none, no skill activated)_';
     const exp = r.shouldTrigger ? `\`${r.skill}\`` : '_(none, should NOT trigger)_';
     d.push(`> ${r.prompt.replace(/\r?\n/g, ' ')}`);
     d.push('');
