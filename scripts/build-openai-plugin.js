@@ -123,7 +123,7 @@ const MAX_ICON_BYTES = 5 * 1024 * 1024;
 
 // Keys that must not appear at any depth of the manifest or an openai.yaml.
 const FORBIDDEN_KEYS = {
-  mcpServers: 'the MCP connection is configured in OpenAI\'s dashboard, never in the package',
+  mcpServers: 'this listing\'s MCP server is attached in OpenAI\'s dashboard and the live 2.0.0 package has no MCP file; do not add one here',
   hooks: 'plugins with lifecycle hooks are not eligible for the public directory',
   apps: 'packages with app references (apps / .app.json) cannot be submitted',
   test_credentials: 'OpenAI rejects it in ZIP metadata; reviewer credentials go in the dashboard\'s Review details',
@@ -134,8 +134,8 @@ const CREDENTIAL_KEY_RE = /(secret|passw(or)?d|credential|api[_-]?key|token|bear
 
 // Files that must never be packaged (matched on the file name at any depth).
 const FORBIDDEN_FILES = {
-  '.mcp.json': 'the MCP connection is configured in OpenAI\'s dashboard, never in the package',
-  'mcp.json': 'the MCP connection is configured in OpenAI\'s dashboard, never in the package',
+  '.mcp.json': 'this listing\'s MCP server is attached in OpenAI\'s dashboard and the live 2.0.0 package has no MCP file; do not add one here',
+  'mcp.json': 'this listing\'s MCP server is attached in OpenAI\'s dashboard and the live 2.0.0 package has no MCP file; do not add one here',
   '.app.json': 'packages with app references (apps / .app.json) cannot be submitted',
   'hooks.json': 'plugins with lifecycle hooks are not eligible for the public directory',
   'README.md': 'READMEs are not part of the package',
@@ -516,6 +516,19 @@ function citesReferences(skillMd) {
   return skillMd.includes(`${REFS_REL}/`);
 }
 
+// Canonical skills cite a shared reference as `../shippo/references/<file>.md`,
+// relative to skills/<skill>/ in this repo. The package gives each skill its own
+// copy at skills/<skill>/shippo/references/, so the citation must drop the `../`
+// to resolve from the skill's folder (compose-clawhub-digest.js does the same for
+// the ClawHub bundle).
+function rewriteReferencePaths(text) {
+  return text.replace(/(^|[^\w./-])\.\.\/shippo\/references\//g, `$1${REFS_REL}/`);
+}
+
+// Any path that ends in references/<file>.md, whatever prefix it carries, so a
+// wrong prefix is resolved and reported rather than substring-matched.
+const REFERENCE_PATH_RE = /(?<![\w./-])(?:\.{1,2}\/)*(?:[\w-]+\/)*references\/[\w.-]+\.md/g;
+
 // Relative Markdown link targets ([text](target)), minus URLs and anchors.
 function relativeLinks(text) {
   const out = [];
@@ -610,7 +623,8 @@ function collectPackage(opts = {}) {
     const dir = path.join(skillsDir, skill);
     for (const f of walk(dir)) {
       if (path.posix.basename(f.rel) === 'README.md') continue;
-      add(`skills/${skill}/${f.rel}`, fs.readFileSync(f.abs));
+      const data = fs.readFileSync(f.abs);
+      add(`skills/${skill}/${f.rel}`, f.rel.endsWith('.md') ? Buffer.from(rewriteReferencePaths(data.toString('utf8')), 'utf8') : data);
     }
     if (!yamls.includes(skill)) {
       errors.push(`skills/${skill}: missing providers/openai/plugin/skills/${skill}/${OPENAI_YAML_REL}`);
@@ -668,6 +682,15 @@ function checkPackageEntries(errors, files, manifest, canonical) {
     const cited = new Set(text.match(new RegExp(`${REFS_REL}/[A-Za-z0-9_.-]+`, 'g')) || []);
     for (const ref of cited) {
       if (!files.has(`${prefix}${ref}`)) errors.push(`${rel}: cites ${ref}, which does not exist in skills/${REFS_REL}/`);
+    }
+  }
+
+  // Every reference path in a bundled Markdown file must resolve from that file's folder.
+  for (const [name, data] of files) {
+    if (!name.endsWith('.md')) continue;
+    for (const ref of data.toString('utf8').match(REFERENCE_PATH_RE) || []) {
+      const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(name), ref));
+      if (!files.has(resolved)) errors.push(`${name}: cites ${ref}, which does not resolve inside the package`);
     }
   }
 
@@ -845,6 +868,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  rewriteReferencePaths,
   checkPlugin,
   collectPackage,
   buildPlugin,

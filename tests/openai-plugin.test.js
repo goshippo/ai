@@ -15,7 +15,7 @@ const zlib = require('zlib');
 const { spawnSync } = require('child_process');
 
 const {
-  checkPlugin, buildPlugin, run, parseOpenAIYaml, DEFAULTS, PLUGIN_NAME, ZIP_NAME,
+  checkPlugin, buildPlugin, run, parseOpenAIYaml, rewriteReferencePaths, DEFAULTS, PLUGIN_NAME, ZIP_NAME,
 } = require('../scripts/build-openai-plugin.js');
 
 const SCRIPT = path.resolve(__dirname, '..', 'scripts', 'build-openai-plugin.js');
@@ -132,8 +132,9 @@ test('builds a deterministic root-level ZIP of the canonical skills, without REA
     assert.ok(files.get('assets/icon.png').equals(fs.readFileSync(path.join(DEFAULTS.sourceDir, 'assets', 'icon.png'))), 'icon must be the committed listing icon');
     assert.equal(JSON.parse(manifestSrc).name, PLUGIN_NAME);
     for (const skill of CANONICAL_SKILLS) {
-      const canonical = fs.readFileSync(path.join(DEFAULTS.skillsDir, skill, 'SKILL.md'));
-      assert.ok(files.get(`skills/${skill}/SKILL.md`).equals(canonical), `${skill}/SKILL.md must equal canonical`);
+      const canonical = fs.readFileSync(path.join(DEFAULTS.skillsDir, skill, 'SKILL.md'), 'utf8');
+      // The only change from canonical: ../shippo/references/ citations point at the skill's own copy.
+      assert.equal(files.get(`skills/${skill}/SKILL.md`).toString('utf8'), rewriteReferencePaths(canonical), `${skill}/SKILL.md must equal canonical after the reference-path rewrite`);
     }
     for (const name of files.keys()) {
       assert.doesNotMatch(name, /(^|\/)(README\.md|\.mcp\.json|mcp\.json|\.app\.json|hooks\.json)$/);
@@ -283,7 +284,7 @@ test('rejects an asset the manifest does not name', () => {
 });
 
 test('rejects MCP configuration in the package', () => {
-  assertRejects(withCopy(o => writeFile(o.sourceDir, '.mcp.json', '{"mcpServers":{}}\n')), /\.mcp\.json is not allowed: the MCP connection is configured in OpenAI's dashboard/);
+  assertRejects(withCopy(o => writeFile(o.sourceDir, '.mcp.json', '{"mcpServers":{}}\n')), /\.mcp\.json is not allowed: this listing's MCP server is attached in OpenAI's dashboard/);
   assertRejects(withCopy(o => writeFile(o.sourceDir, 'mcp.json', '{"mcpServers":{}}\n')), /mcp\.json is not allowed/);
   assertRejects(withCopy(o => editManifest(o, m => { m.mcpServers = './.mcp.json'; })), /mcpServers is not allowed/);
 });
@@ -325,6 +326,40 @@ test('rejects a skill without name and description frontmatter', () => {
   assertRejects(withCopy(o => editFile(o.skillsDir, 'tracking/SKILL.md', s => s.replace(/^description:.*\n/m, ''))), /tracking\/SKILL\.md: frontmatter description must be 1 to 1024/);
   assertRejects(withCopy(o => editFile(o.skillsDir, 'tracking/SKILL.md', s => s.replace(/^name: tracking$/m, 'name: package-tracking'))), /must match its folder "tracking"/);
   assertRejects(withCopy(o => editFile(o.skillsDir, 'tracking/SKILL.md', s => s.replace(/^---\n[\s\S]*?\n---\n/, ''))), /tracking\/SKILL\.md: missing YAML frontmatter/);
+});
+
+test('reference citations resolve from each packaged skill to its own copy', () => {
+  const out = tmpDir('openai-plugin-refs-');
+  try {
+    const { errors, zipPath } = buildPlugin({ outDir: out });
+    assert.deepEqual(errors, []);
+    const files = readZip(fs.readFileSync(zipPath));
+    let cited = 0;
+    for (const [name, data] of files) {
+      if (!name.startsWith('skills/') || !name.endsWith('.md')) continue;
+      const text = data.toString('utf8');
+      assert.doesNotMatch(text, /(^|[^\w./-])\.\.\/shippo\/references\//, `${name} still cites ../shippo/references/, which points outside the skill`);
+      for (const ref of text.match(/(?<![\w./-])(?:\.{1,2}\/)*(?:[\w-]+\/)*references\/[\w.-]+\.md/g) || []) {
+        cited += 1;
+        const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(name), ref));
+        assert.ok(files.has(resolved), `${name}: ${ref} does not resolve inside the ZIP`);
+      }
+    }
+    assert.ok(cited > 0, 'expected the packaged skills to cite shared references');
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('rewrites ../shippo/references/ citations and leaves other paths alone', () => {
+  assert.equal(rewriteReferencePaths('See `../shippo/references/a.md` and [b](../shippo/references/b.md).'),
+    'See `shippo/references/a.md` and [b](shippo/references/b.md).');
+  assert.equal(rewriteReferencePaths('Repo path skills/shippo/references/a.md stays.'), 'Repo path skills/shippo/references/a.md stays.');
+});
+
+test('rejects a reference path that does not resolve from the citing file', () => {
+  assertRejects(withCopy(o => editFile(o.skillsDir, 'shippo/references/carrier-guide.md', s => `${s}\nSee \`../shippo/references/customs-guide.md\`.\n`)),
+    /carrier-guide\.md: cites \.\.\/shippo\/references\/customs-guide\.md, which does not resolve inside the package/);
 });
 
 test('rejects a cited shared reference that does not exist', () => {
