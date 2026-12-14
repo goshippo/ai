@@ -118,3 +118,23 @@ test('the skill listing names Shippo and points at an icon ClawHub can host', ()
     assert.ok(width >= 256 && width <= 2048, `${key} is ${width} px`);
   }
 });
+
+test('every label purchase validates its addresses and a refreshed rate is confirmed again', () => {
+  // shippo-best-practices requires address validation before every label
+  // purchase; the purchase workflows must not call it optional, and buying from
+  // an existing rate must check that rate's addresses. A refreshed rate can
+  // differ from the one the user approved, so it is never bought without a new yes.
+  const hits = [];
+  for (const dir of ['skills', 'providers']) {
+    for (const file of walk(path.join(ROOT, dir))) {
+      const m = read(file).match(/optionally validate|\(optional\) `ValidateAddress`|purchase immediately/i);
+      if (m) hits.push(`${path.relative(ROOT, file)}: ${m[0]}`);
+    }
+  }
+  assert.deepEqual(hits, []);
+  const section = (text, heading) => (text.split(new RegExp(`^#+ ${heading}\\s*$`, 'm'))[1] || '').split(/^#+ /m)[0];
+  const existingRate = section(read(path.join(ROOT, 'skills', 'label-purchase', 'SKILL.md')), 'Label from Existing Rate');
+  assert.match(existingRate, /validate/i, 'buying from an existing rate must validate its addresses');
+  const expired = section(read(path.join(BUNDLE, 'references', 'error-reference.md')), 'Rate expired');
+  assert.match(expired, /confirmation/i, 'the expired-rate recovery must ask the user again');
+});

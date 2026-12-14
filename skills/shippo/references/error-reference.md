@@ -33,7 +33,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Address not validated
 - **Pattern:** `GetShipment` shows `status` `SUCCESS` and an empty `rates` array. (With `async` true, the default, an empty array before `SUCCESS` only means rates are still being generated, so poll first.)
 - **Cause:** One or both addresses failed validation. Carriers will not return rates for unverifiable addresses.
-- **Recovery:** Before creating the shipment, validate both the origin and the destination address with `ValidateAddress` (v2 fields: `address_line_1`, `city_locality`, `state_province`, `postal_code`, `country_code`). Then check `analysis.validation_result.value` and `analysis.validation_result.reasons` in the result.
+- **Recovery:** Before creating the shipment, validate both the origin and the destination address with `ValidateAddress` (v2 fields: `address_line_1`, `city_locality`, `state_province`, `postal_code`, `country_code`). Like every Shippo call, this sends the addresses to Shippo. Then check `analysis.validation_result.value` and `analysis.validation_result.reasons` in the result.
 
 ### Unsupported route
 - **Pattern:** Empty rates or `"No rates available for this lane"`
@@ -57,7 +57,7 @@ Common Shippo API errors, their causes, and recovery steps.
 ### Rate expired
 - **Pattern:** `"Rate has expired"` or `"Rate is no longer valid"`
 - **Cause:** Rates expire after 7 days. The user waited too long between getting rates and purchasing.
-- **Recovery:** Create a new shipment to get fresh rates, then purchase immediately.
+- **Recovery:** Create a new shipment to get fresh rates. The new rate's price or service can differ from what the user approved, so show it and get a new confirmation (see the Purchase Confirmation Gate in Label Purchase) before you purchase.
 
 ### Address mismatch
 - **Pattern:** `"Address validation failed"` at purchase time

@@ -14,7 +14,7 @@ description: Compare multi-carrier shipping rates, find cheapest/fastest options
 ## Get Rates for a Shipment
 
 1. Collect: origin address, destination address, parcel (length, width, height, distance_unit, weight, mass_unit). All dimension and weight values must be **strings** (e.g., `"10"` not `10`).
-2. Optionally validate both addresses with `ValidateAddress` (see Address Validation).
+2. Validate both addresses with `ValidateAddress` (see Address Validation). A quote only for comparison can skip this, but validate both before buying a label from these rates.
 3. Call `CreateShipment` with `address_from`, `address_to` (as inline address objects using v1 field names -- `street1`, `city`, `state`, `zip`, `country` -- not object IDs), and `parcels`.
 4. The response `rates` array contains available options. Present a table: carrier, service level, price, estimated days.
 5. Note: the same carrier may return duplicate rates from multiple carrier accounts. Present the best rate per carrier/service combination.
@@ -24,7 +24,7 @@ description: Compare multi-carrier shipping rates, find cheapest/fastest options
 
 ## Rate Expiration
 
-Rates expire after 7 days. If a user tries to purchase a rate that was retrieved more than 7 days ago, create a new shipment to get fresh rates.
+Rates expire after 7 days. If a user tries to purchase a rate that was retrieved more than 7 days ago, create a new shipment to get fresh rates. The new price or service can differ from what the user approved, so show the new rate and confirm the purchase again (see Label Purchase).
 
 ---
 
@@ -63,11 +63,11 @@ Read each rate's `attributes` array: it already marks the cheapest, fastest, and
 - Verify both addresses passed validation (most common cause).
 - Confirm parcel dimensions are reasonable (not zero, not exceeding carrier limits).
 - Shippo provides managed carrier accounts by default for major carriers. If no rates are returned, the issue is more likely address validation, unsupported route, or parcel dimensions -- not missing carrier accounts. You can verify with `ListCarrierAccounts` if needed.
-- Rates expire after 7 days. If stale, create a new shipment to get fresh rates.
+- Rates expire after 7 days. If stale, create a new shipment to get fresh rates, and confirm the new rate with the user before buying.
 
 ---
 
 ## Quick Reference
 
 **Get rates:**
-(optional) `ValidateAddress` (x2) -> `CreateShipment` (with inline addresses) -> read `rates` array
+`ValidateAddress` (x2) -> `CreateShipment` (with inline addresses) -> read `rates` array

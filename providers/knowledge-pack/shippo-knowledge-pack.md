@@ -192,7 +192,7 @@ If `CreateAddress` returns a "Duplicate address" error, the address already exis
 ### Get Rates for a Shipment
 
 1. Collect: origin address, destination address, parcel (length, width, height, distance_unit, weight, mass_unit). All dimension and weight values must be **strings** (e.g., `"10"` not `10`).
-2. Optionally validate both addresses with `ValidateAddress` (see Address Validation).
+2. Validate both addresses with `ValidateAddress` (see Address Validation). A quote only for comparison can skip this, but validate both before buying a label from these rates.
 3. Call `CreateShipment` with `address_from`, `address_to` (as inline address objects using v1 field names -- `street1`, `city`, `state`, `zip`, `country` -- not object IDs), and `parcels`.
 4. The response `rates` array contains available options. Present a table: carrier, service level, price, estimated days.
 5. Note: the same carrier may return duplicate rates from multiple carrier accounts. Present the best rate per carrier/service combination.
@@ -202,7 +202,7 @@ If `CreateAddress` returns a "Duplicate address" error, the address already exis
 
 ### Rate Expiration
 
-Rates expire after 7 days. If a user tries to purchase a rate that was retrieved more than 7 days ago, create a new shipment to get fresh rates.
+Rates expire after 7 days. If a user tries to purchase a rate that was retrieved more than 7 days ago, create a new shipment to get fresh rates. The new price or service can differ from what the user approved, so show the new rate and confirm the purchase again (see Label Purchase).
 
 ---
 
@@ -241,14 +241,14 @@ Read each rate's `attributes` array: it already marks the cheapest, fastest, and
 - Verify both addresses passed validation (most common cause).
 - Confirm parcel dimensions are reasonable (not zero, not exceeding carrier limits).
 - Shippo provides managed carrier accounts by default for major carriers. If no rates are returned, the issue is more likely address validation, unsupported route, or parcel dimensions -- not missing carrier accounts. You can verify with `ListCarrierAccounts` if needed.
-- Rates expire after 7 days. If stale, create a new shipment to get fresh rates.
+- Rates expire after 7 days. If stale, create a new shipment to get fresh rates, and confirm the new rate with the user before buying.
 
 ---
 
 ### Quick Reference
 
 **Get rates:**
-(optional) `ValidateAddress` (x2) -> `CreateShipment` (with inline addresses) -> read `rates` array
+`ValidateAddress` (x2) -> `CreateShipment` (with inline addresses) -> read `rates` array
 
 ---
 
@@ -274,7 +274,7 @@ Before every call to `CreateTransaction`, summarize the following and ask the us
 
 ### Domestic Label
 
-1. Optionally validate both addresses with `ValidateAddress` (see Address Validation).
+1. Validate both addresses with `ValidateAddress` (see Address Validation). If either comes back `invalid`, or `partially_valid` with corrections, resolve it with the user as Address Validation describes before you create the shipment.
 2. Call `CreateShipment` with `address_from`, `address_to` (as inline address objects using v1 field names -- `street1`, `city`, `state`, `zip`, `country`), `parcels`, and `async: false`.
 3. Present rates to the user. Let them choose.
 4. **Confirm purchase** (see Purchase Confirmation Gate above).
@@ -290,7 +290,7 @@ Before every call to `CreateTransaction`, summarize the following and ask the us
 
 All domestic steps apply, plus customs handling before shipment creation. See the "Customs Declaration Guide" section in the Reference Guides below for the full customs workflow.
 
-1. Optionally validate addresses with `ValidateAddress`. Sender must include `email` and `phone`; recipient must include `phone`. Ask if missing.
+1. Validate both addresses with `ValidateAddress`, as in domestic step 1. Sender must include `email` and `phone`; recipient must include `phone`. Ask if missing.
 2. Collect each item's description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country and tariff_number. These go inline in the declaration (step 3); do not call `CreateCustomsItem`, because no hosted MCP field accepts its object_id.
 3. Build the customs declaration: contents_type, non_delivery_option, certify: true, certify_signer, eel_pfc for US exports (for most, `NOEEI_30_36` to Canada and `NOEEI_30_37_a` elsewhere; see the customs guide for when an AES filing is needed), incoterm (see Incoterms Decision Logic below), and the items as inline item objects (the hosted MCP does not accept customs item object_ids here). Do not call `CreateCustomsDeclaration` for this: `CreateShipment` takes the declaration inline, not its object_id. See the "Customs Declaration Guide" section in the Reference Guides below for field details.
 4. Call `CreateShipment` with all standard fields plus `customs_declaration` as the full inline declaration object (the hosted MCP validates this field as an inline object, not an object_id string).
@@ -347,7 +347,7 @@ When purchasing a label via `CreateTransaction`, the following options may be se
 
 ### Label from Existing Rate
 
-If the user already has a rate object_id: optionally call `GetRate` to confirm details, then **confirm purchase** (see Purchase Confirmation Gate), then call `CreateTransaction` directly.
+If the user already has a rate object_id: call `GetRate` (`RateId`) for the carrier, service and cost, and `GetShipment` (`ShipmentId` set to the rate's `shipment`) for the addresses. If those addresses were not validated in this conversation, validate them first (domestic step 1). Then **confirm purchase** (see Purchase Confirmation Gate) and call `CreateTransaction` directly.
 
 ---
 
@@ -362,10 +362,10 @@ Call `CreateRefund` with the transaction object_id.
 ### Quick Reference
 
 **Domestic label:**
-(optional) `ValidateAddress` (x2) -> `CreateShipment` (with inline addresses) -> user picks rate -> confirm -> `CreateTransaction`
+`ValidateAddress` (x2) -> `CreateShipment` (with inline addresses) -> user picks rate -> confirm -> `CreateTransaction`
 
 **International label:**
-(optional) `ValidateAddress` (x2) -> `CreateShipment` (with inline addresses and an inline `customs_declaration` that holds the items inline) -> user picks rate -> confirm -> `CreateTransaction`
+`ValidateAddress` (x2) -> `CreateShipment` (with inline addresses and an inline `customs_declaration` that holds the items inline) -> user picks rate -> confirm -> `CreateTransaction`
 
 **Return label:**
 Same as domestic/international, but swap `address_from` and `address_to`.
@@ -1076,7 +1076,7 @@ How to compare shipping rates effectively, understand pricing factors, and prese
 
 ### Basic Flow
 
-1. **Create a shipment** with `CreateShipment` (addresses + parcels).
+1. **Create a shipment** with `CreateShipment` (addresses + parcels). This sends the addresses and parcel details to Shippo, which asks the carriers for rates.
 2. **Retrieve rates** from the shipment response (or poll via `GetShipment` if async).
 3. **Compare rates** by price, transit time, and carrier.
 4. **Purchase the selected rate** with `CreateTransaction`.
@@ -2064,7 +2064,7 @@ Common Shippo API errors, their causes, and recovery steps.
 #### Address not validated
 - **Pattern:** `GetShipment` shows `status` `SUCCESS` and an empty `rates` array. (With `async` true, the default, an empty array before `SUCCESS` only means rates are still being generated, so poll first.)
 - **Cause:** One or both addresses failed validation. Carriers will not return rates for unverifiable addresses.
-- **Recovery:** Before creating the shipment, validate both the origin and the destination address with `ValidateAddress` (v2 fields: `address_line_1`, `city_locality`, `state_province`, `postal_code`, `country_code`). Then check `analysis.validation_result.value` and `analysis.validation_result.reasons` in the result.
+- **Recovery:** Before creating the shipment, validate both the origin and the destination address with `ValidateAddress` (v2 fields: `address_line_1`, `city_locality`, `state_province`, `postal_code`, `country_code`). Like every Shippo call, this sends the addresses to Shippo. Then check `analysis.validation_result.value` and `analysis.validation_result.reasons` in the result.
 
 #### Unsupported route
 - **Pattern:** Empty rates or `"No rates available for this lane"`
@@ -2088,7 +2088,7 @@ Common Shippo API errors, their causes, and recovery steps.
 #### Rate expired
 - **Pattern:** `"Rate has expired"` or `"Rate is no longer valid"`
 - **Cause:** Rates expire after 7 days. The user waited too long between getting rates and purchasing.
-- **Recovery:** Create a new shipment to get fresh rates, then purchase immediately.
+- **Recovery:** Create a new shipment to get fresh rates. The new rate's price or service can differ from what the user approved, so show it and get a new confirmation (see the Purchase Confirmation Gate in Label Purchase) before you purchase.
 
 #### Address mismatch
 - **Pattern:** `"Address validation failed"` at purchase time

@@ -6,7 +6,7 @@ How to compare shipping rates effectively, understand pricing factors, and prese
 
 ## Basic Flow
 
-1. **Create a shipment** with `CreateShipment` (addresses + parcels).
+1. **Create a shipment** with `CreateShipment` (addresses + parcels). This sends the addresses and parcel details to Shippo, which asks the carriers for rates.
 2. **Retrieve rates** from the shipment response (or poll via `GetShipment` if async).
 3. **Compare rates** by price, transit time, and carrier.
 4. **Purchase the selected rate** with `CreateTransaction`.

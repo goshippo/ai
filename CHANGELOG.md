@@ -2,19 +2,21 @@
 
 ## [Unreleased]
 
-`package.json:version` 1.5.8 -> 1.5.11 and ClawHub bundle 1.4.7 -> 1.4.9 (1.5.9, 1.5.10 and 1.4.8 are held by changes already in review). Fixes the findings of ClawHub's security audit of the ClawHub bundle 1.4.7 that were real.
+`package.json:version` 1.5.8 -> 1.5.11 and ClawHub bundle 1.4.7 -> 1.4.11 (1.5.9, 1.5.10 and 1.4.10 are held by changes already in review, and 1.4.9 was published to ClawHub from an earlier commit of this change). Fixes the findings of ClawHub's security audits of the ClawHub bundle 1.4.7 and 1.4.9 that were real.
 
 ### Fixed
 - Local files: `shipping-analysis` always wrote its results to an `analysis/` folder, while the ClawHub bundle's Data Handling section said nothing was stored locally. It now shows results in the conversation and writes the markdown report and CSV only when the user asks to save them, telling them where the files are and what they hold. Data Handling now says what is sent to Shippo and which files the skill writes.
 - Personal data in batch files: `csv-format.md` and `batch-shipping` now say that processing a file sends each row's names, addresses, email addresses and phone numbers to Shippo, which passes them to the carrier, and the agent tells the user before it processes a file.
 - Account operations: the Shippo Accounts operations (`CreateShippoAccount`, `GetShippoAccount`, `ListShippoAccounts`, `UpdateShippoAccount`) are removed from `tool-reference.md`. No workflow uses them: they manage accounts, not shipments, which is outside what the skills are for.
 - ClawHub bundle paths: the bundle shipped 4 of the 10 shared references while its SKILL.md pointed at 8 of them with the canonical `shippo/references/` prefix, so none of those pointers resolved. `scripts/build-clawhub-bundle.js` now ships every reference, and `scripts/compose-clawhub-digest.js` rewrites both `shippo/references/` and `../shippo/references/` to `references/`.
-
+- Address validation before purchase: `shippo-best-practices` says to always validate addresses before buying a label, but the label-purchase and rate-shopping workflows and their quick references called validation optional. They now validate both addresses before a purchase and resolve `invalid` or corrected results with the user, and buying from an existing rate first checks the addresses on its shipment. A rate quote for comparison can still skip validation.
+- Expired rates: the recovery for an expired rate said to get fresh rates and purchase immediately. A fresh rate can differ in price or service from the one the user approved, so `error-reference.md` and `rate-shopping` now show the new rate and ask for a new confirmation before buying.
+- Address data: the address-validation recovery in `error-reference.md` and the create-a-shipment step in `rate-shopping-guide.md` now say that the call sends the addresses (and parcel details) to Shippo.
 - Wording the audit misread, with no change in meaning: "Shippo access tokens do not expire" is now "Your Shippo sign-in does not expire", and the "Token does not exist" explanation says the sign-in (not the credential) is invalid, both read as credential-file access; `tracking` says "a request with no date bound" instead of "an unbounded request"; and the integration routing table in `shippo-best-practices` no longer pads its cells with long runs of spaces, which read as hidden-text padding.
 - ClawHub skill page icon and name: the bundle had no `agents/openai.yaml`, so ClawHub showed a generic icon and the slug as the name. It now ships `agents/openai.yaml` (display name Shippo, a short description, and `icon_small` / `icon_large`) and `assets/icon.png`, the navy-on-white Shippo icon. `.clawhubignore` also drops `SKILL.md.template`, the build input, from the published package.
 
 ### Added
-- `tests/clawhub-bundle.test.js` (`npm run test:clawhub-bundle`, part of `npm test`): the path rewrite handles both spellings; every reference path in the bundle resolves inside it; the bundle ships every shared reference; no shipped skill names the account operations; the Data Handling section names every folder a workflow writes to.
+- `tests/clawhub-bundle.test.js` (`npm run test:clawhub-bundle`, part of `npm test`): the path rewrite handles both spellings; every reference path in the bundle resolves inside it; the bundle ships every shared reference; no shipped skill names the account operations; the Data Handling section names every folder a workflow writes to; the skill listing names Shippo and points at a bundled icon ClawHub can host; no purchase workflow calls address validation optional or buys a refreshed rate without a new confirmation.
 
 ## 1.5.8
 
