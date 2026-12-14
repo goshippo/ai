@@ -36,7 +36,7 @@ Map user requests: "overnight" = estimated_days 1, "2-day" = estimated_days <= 2
 
 ## International Rates
 
-For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see `../shippo/references/customs-guide.md`). Some carriers also require a phone number on the destination address for international rate retrieval.
+For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see `references/customs-guide.md`). Some carriers also require a phone number on the destination address for international rate retrieval.
 
 ---
 

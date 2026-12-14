@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { render, extract } = require('../scripts/build-openclaw-readme.js');
+const { citedReferences, referenceClosure, toSelfContained } = require('../scripts/sync.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = path.join(ROOT, 'providers', 'openclaw', 'plugin');
@@ -206,8 +207,74 @@ test('the icon is a square PNG large enough for the catalog', () => {
   assert.ok(width >= 256, `icon is ${width} px`);
 });
 
-test('the plugin ships every canonical skill', () => {
-  const canonical = fs.readdirSync(path.join(ROOT, 'skills'), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
+test('the plugin ships every canonical skill, and only skills', () => {
+  // skills/shippo holds the shared guides and has no SKILL.md. OpenClaw publishes skills only, so
+  // that folder is not shipped here; each skill carries the guides it cites instead.
+  const canonical = fs.readdirSync(path.join(ROOT, 'skills'), { withFileTypes: true })
+    .filter(e => e.isDirectory() && fs.existsSync(path.join(ROOT, 'skills', e.name, 'SKILL.md'))).map(e => e.name).sort();
   const shipped = fs.readdirSync(path.join(PLUGIN, 'skills'), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
   assert.deepEqual(shipped, canonical);
+  assert.ok(shipped.length > 0);
+});
+
+// OpenClaw publishes each plugin skill on its own (a link to that skill's folder) and tells the agent
+// to resolve a skill's relative paths inside that folder. A path that climbs out with ../ lands in
+// the folder of links, where the shared guides are not, so every skill must hold what it cites.
+const SKILLS = path.join(PLUGIN, 'skills');
+const GUIDES = path.join(ROOT, 'skills', 'shippo', 'references');
+const withoutBanner = text => text.replace(/^<!--[\s\S]*?-->\n\n/, '');
+const filesUnder = dir => fs.readdirSync(dir, { withFileTypes: true })
+  .flatMap(e => (e.isDirectory() ? filesUnder(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+
+test('no path in a shipped skill climbs out of the skill, except to a sibling skill', () => {
+  const skillNames = new Set(fs.readdirSync(SKILLS));
+  const problems = [];
+  for (const file of filesUnder(SKILLS)) {
+    for (const m of read(file).matchAll(/\.\.\/([\w.-]+)/g)) {
+      // A link to another skill resolves, because every skill is published beside this one.
+      if (!skillNames.has(m[1])) problems.push(`${path.relative(PLUGIN, file)}: ../${m[1]}`);
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
+test('each skill carries exactly the guides it cites, unchanged', () => {
+  const guideNames = fs.readdirSync(GUIDES).filter(n => n.endsWith('.md'));
+  let cited = 0;
+  for (const skill of fs.readdirSync(SKILLS)) {
+    const dir = path.join(SKILLS, skill);
+    const refs = path.join(dir, 'references');
+    const carried = fs.existsSync(refs) ? fs.readdirSync(refs).sort() : [];
+    // What the canonical skill cites, and what those guides name in turn.
+    const canonicalText = filesUnder(path.join(ROOT, 'skills', skill)).map(read).join('\n');
+    const wanted = [...referenceClosure(citedReferences(canonicalText), n => read(path.join(GUIDES, n)), guideNames)].sort();
+    assert.deepEqual(carried, wanted, `skills/${skill}/references`);
+    cited += wanted.length;
+    for (const name of carried) {
+      assert.equal(withoutBanner(read(path.join(refs, name))), read(path.join(GUIDES, name)), `skills/${skill}/references/${name} differs from the canonical guide`);
+    }
+    // The skill's own files differ from canonical only in where the citations point.
+    for (const file of ['SKILL.md', 'README.md']) {
+      const shipped = path.join(dir, file);
+      if (!fs.existsSync(shipped)) continue;
+      const canonical = toSelfContained(read(path.join(ROOT, 'skills', skill, file)));
+      assert.equal(read(shipped).replace(/<!--[\s\S]*?-->\n\n/, ''), canonical, `skills/${skill}/${file}`);
+    }
+  }
+  assert.ok(cited > 0, 'no skill cites a guide: the check is not looking at anything');
+});
+
+test('the sync finds cited guides, follows the guides they name, and repoints the citations', () => {
+  const skill = 'See `../shippo/references/a.md` and ../shippo/references/b.md.\nNot these: ../../shippo/references/x.md, x../shippo/references/y.md.';
+  assert.deepEqual([...citedReferences(skill)].sort(), ['a.md', 'b.md']);
+  // a names c, c names a again (a circle), b names nothing, d is never reached.
+  const guides = { 'a.md': 'see c.md', 'b.md': 'plain', 'c.md': 'back to a.md and `references/b.md`', 'd.md': 'unused' };
+  assert.deepEqual([...referenceClosure(['a.md'], n => guides[n], Object.keys(guides))].sort(), ['a.md', 'b.md', 'c.md']);
+  assert.deepEqual([...referenceClosure([], n => guides[n], Object.keys(guides))], []);
+  assert.throws(() => referenceClosure(['missing.md'], n => guides[n], Object.keys(guides)), /cited reference does not exist/);
+  assert.equal(
+    toSelfContained(skill),
+    'See `references/a.md` and references/b.md.\nNot these: ../../shippo/references/x.md, x../shippo/references/y.md.',
+  );
+  assert.equal(toSelfContained('[`../shippo/references/`](../shippo/references/)'), '[`references/`](references/)');
 });

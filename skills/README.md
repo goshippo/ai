@@ -28,7 +28,8 @@ When a canonical skill references another skill, use sentence-case section names
 Auto-generated files have inline "DO NOT EDIT" banners that explain themselves:
 
 - `providers/claude/plugin/skills/<name>/SKILL.md`: 1:1 mirror of canonical
-- `providers/codex/plugin/skills/`, `providers/antigravity/plugin/skills/` and `providers/openclaw/plugin/skills/`: 1:1 mirrors of canonical
+- `providers/codex/plugin/skills/` and `providers/antigravity/plugin/skills/`: 1:1 mirrors of canonical
+- `providers/openclaw/plugin/skills/`: the same skills, self-contained. Each skill carries a copy of the reference guides it cites in its own `references/` folder and cites them as `references/<file>.md`; the shared `skills/shippo/` folder is not shipped there
 - `providers/clawhub/skills/shippo/SKILL.md`: composed from `SKILL.md.template` + canonical bodies
 - `providers/clawhub/skills/shippo/references/*.md`: every canonical reference
 

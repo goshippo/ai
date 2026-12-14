@@ -115,6 +115,13 @@ canonical_reference_changed() {
   echo "$CHANGED_ALL" | grep -q '^skills/shippo/references/' && return 0 || return 1
 }
 
+# sync_generator_changed: returns 0 if the mirror generator itself changed. A
+# layout change there rewrites mirror files with no canonical edit; check-drift
+# still enforces that the committed mirror is exactly what the generator writes.
+sync_generator_changed() {
+  echo "$CHANGED_ALL" | grep -q '^scripts/sync\.js$' && return 0 || return 1
+}
+
 # canonical_skill_changed_for: returns 0 if skills/<name>/SKILL.md or
 # skills/<name>/README.md changed (matching the file's basename and parent)
 canonical_skill_changed_for() {
@@ -210,21 +217,32 @@ for file in $CHANGED_PROVIDERS; do
     fi
   fi
 
-  # (b-openclaw) OpenClaw skills mirror, same rule as Codex: explained by
-  # a matching canonical skill change or by being a newly-added mirror file.
+  # (b-openclaw) OpenClaw skills mirror: explained by a matching canonical
+  # skill change, by being a newly-added mirror file, or by a change to the
+  # generator (the mirror is self-contained, so its citations are rewritten).
   if echo "$file" | grep -qE '^providers/openclaw/plugin/skills/[^/]+/(SKILL|README)\.md$'; then
     name=$(echo "$file" | sed -E 's|^providers/openclaw/plugin/skills/([^/]+)/.*$|\1|')
     if [ -n "$name" ] && echo "$CHANGED_ALL" | grep -qE "^skills/${name}/(SKILL|README)\.md$"; then
       continue
     fi
-    if is_added "$file"; then
+    if is_added "$file" || sync_generator_changed; then
       continue
     fi
   fi
 
-  # (c-openclaw) OpenClaw shared references, explained by canonical references or a new-file add
-  if echo "$file" | grep -qE '^providers/openclaw/plugin/skills/shippo/references/'; then
-    if canonical_reference_changed || is_added "$file"; then
+  # (c-openclaw) OpenClaw per-skill copies of the shared references
+  # (skills/<name>/references/): each skill carries the guides it cites.
+  # Explained by a canonical reference change, by that skill's canonical files
+  # changing (a new or dropped citation adds or removes a copy), by a new-file
+  # add, or by a change to the generator. The shared folder
+  # (skills/shippo/references/) is not shipped there; this rule also covers
+  # its removal.
+  if echo "$file" | grep -qE '^providers/openclaw/plugin/skills/[^/]+/references/'; then
+    name=$(echo "$file" | sed -E 's|^providers/openclaw/plugin/skills/([^/]+)/.*$|\1|')
+    if canonical_reference_changed || is_added "$file" || sync_generator_changed; then
+      continue
+    fi
+    if [ -n "$name" ] && echo "$CHANGED_ALL" | grep -qE "^skills/${name}/(SKILL|README)\.md$"; then
       continue
     fi
   fi

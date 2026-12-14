@@ -34,4 +34,4 @@ Track packages across carriers, view tracking history, and register webhooks for
 
 - `label-purchase`: generates the tracking number in the first place
 - `batch-shipping`: for tracking many packages from a batch
-- `../shippo/references/carrier-guide.md`: carrier-token mapping (`usps`, `ups`, `fedex`, `dhl_express`) and tracking number format hints
+- `references/carrier-guide.md`: carrier-token mapping (`usps`, `ups`, `fedex`, `dhl_express`) and tracking number format hints
