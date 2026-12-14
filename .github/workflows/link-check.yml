@@ -1,0 +1,55 @@
+name: Link check
+
+# Weekly check that the docs.goshippo.com links in the skills and repo docs
+# still resolve. A docs page can move without any change in this repo, so this
+# runs on a schedule and on demand, not on pull requests, and it is not a
+# required check.
+#
+# Only docs.goshippo.com is checked: it answers 404 for a missing page, so the
+# status code means something. support.goshippo.com is left out on purpose: it
+# answers 302 and then 403 to any client that is not a browser.
+
+on:
+  schedule:
+    - cron: '17 13 * * 1' # Mondays 13:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check docs.goshippo.com links
+        run: |
+          set -euo pipefail
+          urls="$RUNNER_TEMP/urls.txt"
+          # Every distinct docs.goshippo.com URL in the canonical skills, the
+          # repo's markdown (mirrors included; duplicates fold) and the ClawHub
+          # template. Trailing punctuation from prose is trimmed.
+          { git grep -ohE 'https://docs\.goshippo\.com[A-Za-z0-9._~/%-]*' -- \
+              'skills/' '*.md' 'providers/clawhub/skills/shippo/SKILL.md.template' || true; } \
+            | sed -E 's/[.,;:)]+$//' | sort -u > "$urls"
+          if [ ! -s "$urls" ]; then
+            echo "::error::Found no docs.goshippo.com URLs; the extraction above is broken."
+            exit 1
+          fi
+          bad=0
+          while read -r url; do
+            code="$(curl -sS -o /dev/null -L --retry 2 --max-time 20 -w '%{http_code}' "$url" || true)"
+            if [ "$code" = "200" ]; then
+              echo "ok   $url"
+            else
+              echo "::error::HTTP ${code:-000} for $url"
+              bad=1
+            fi
+          done < "$urls"
+          echo "checked $(wc -l < "$urls" | tr -d ' ') URL(s)"
+          exit "$bad"
