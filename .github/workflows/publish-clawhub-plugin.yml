@@ -1,0 +1,149 @@
+name: Publish OpenClaw plugin
+
+# Publishes the OpenClaw bundle plugin @shippo/shippo
+# (https://clawhub.ai/plugins/@shippo/shippo) from providers/openclaw/plugin.
+#
+# Triggers:
+#   - push to main touching the plugin folder, this workflow or its gate script:
+#     publishes the plugin's version when it is ABOVE ClawHub's latest. The
+#     version comes from package.json through `npm run sync`, so each plugin
+#     release (a package.json bump) publishes once, and a merge with no bump is a
+#     no-op.
+#   - workflow_dispatch: re-run the same gate by hand, for example after a
+#     transient registry error. It publishes nothing the gate would refuse.
+#
+# Publishing is outward-facing, so it fails closed (scripts/clawhub-plugin-gate.js):
+# no publish without a registry answer, never a downgrade, and the plugin's
+# package.json, openclaw.plugin.json and the repo's package.json must agree. The
+# publish job runs only after the full Validate workflow passes on the same
+# commit, after `clawhub package validate` passes, and it checks afterwards that
+# ClawHub serves the new version with every file the dry run counted.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'providers/openclaw/plugin/**'
+      - '.github/workflows/publish-clawhub-plugin.yml'
+      - 'scripts/clawhub-plugin-gate.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-clawhub-plugin
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.decide.outputs.publish }}
+      version: ${{ steps.decide.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Ask ClawHub for @shippo/shippo's latest version
+        # A failed lookup leaves no answer file, and the gate then refuses to
+        # publish rather than guess.
+        run: |
+          if [ -f providers/openclaw/plugin/openclaw.plugin.json ]; then
+            bash scripts/retry.sh 3 npx -y clawhub@0.28.0 package inspect @shippo/shippo --json > "$RUNNER_TEMP/inspect.json" \
+              || rm -f "$RUNNER_TEMP/inspect.json"
+          fi
+      - name: Decide whether to publish
+        id: decide
+        run: node scripts/clawhub-plugin-gate.js --plugin providers/openclaw/plugin --root-package package.json --inspect "$RUNNER_TEMP/inspect.json"
+
+  validate:
+    needs: gate
+    if: ${{ needs.gate.outputs.publish == 'true' }}
+    uses: ./.github/workflows/validate.yml
+    secrets: inherit
+
+  publish:
+    needs: [gate, validate]
+    if: ${{ needs.gate.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      PLUGIN_DIR: providers/openclaw/plugin
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Authenticate ClawHub CLI
+        env:
+          CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
+        run: |
+          set -e
+          if [ -z "$CLAWHUB_TOKEN" ]; then
+            echo "::error::CLAWHUB_TOKEN secret is not set; cannot publish."
+            exit 1
+          fi
+          mkdir -p "$HOME/.config/clawhub"
+          printf '{"registry":"https://clawhub.ai","token":"%s"}\n' "$CLAWHUB_TOKEN" > "$HOME/.config/clawhub/config.json"
+          chmod 600 "$HOME/.config/clawhub/config.json"
+          bash scripts/retry.sh 3 npx -y clawhub@0.28.0 whoami
+      - name: Validate the plugin package
+        # `package validate` writes a reports/ folder into the folder it checks, so
+        # it runs on a copy and the published folder stays as committed.
+        run: |
+          set -e
+          cp -R "$PLUGIN_DIR" "$RUNNER_TEMP/plugin-validate"
+          npx -y clawhub@0.28.0 package validate "$RUNNER_TEMP/plugin-validate"
+      - name: Publish to ClawHub (@shippo/shippo)
+        id: publish
+        run: |
+          set -e
+          # 0.28.0 needs an absolute folder path. The dry run records how many
+          # files ClawHub would publish, for the check after publishing.
+          COMMON=(--family bundle-plugin --name @shippo/shippo --display-name Shippo --owner shippo
+            --version "$VERSION" --source-repo goshippo/ai --source-commit "$GITHUB_SHA"
+            --source-path "$PLUGIN_DIR")
+          npx -y clawhub@0.28.0 package publish "$PWD/$PLUGIN_DIR" "${COMMON[@]}" --dry-run --json > "$RUNNER_TEMP/dry-run.json"
+          node -e 'const d=require(process.argv[1]); if(!Number.isInteger(d.files)||d.files<1){console.error("dry run gave no file count");process.exit(1)} require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "file_count=" + d.files + "\n")' "$RUNNER_TEMP/dry-run.json"
+          npx -y clawhub@0.28.0 package publish "$PWD/$PLUGIN_DIR" "${COMMON[@]}" \
+            --changelog "Release $VERSION from goshippo/ai@${GITHUB_SHA::7}. Changes: https://github.com/goshippo/ai/blob/${GITHUB_SHA}/CHANGELOG.md" \
+            --wait --wait-timeout 600
+          echo "Published @shippo/shippo $VERSION."
+      - name: Verify ClawHub serves the new version with every file
+        # Poll on a wall-clock deadline: the latest tag must be the new version,
+        # and the version must list as many files as the dry run counted,
+        # including the listing icon and the manifest.
+        timeout-minutes: 20
+        env:
+          EXPECTED: ${{ steps.publish.outputs.file_count }}
+        run: |
+          deadline=$((SECONDS + 900))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            if npx -y clawhub@0.28.0 package inspect @shippo/shippo --json > "$RUNNER_TEMP/latest.json" 2>/dev/null \
+              && [ "$(node -e 'const d=require(process.argv[1]); process.stdout.write(String((d.package&&d.package.tags&&d.package.tags.latest)||""))' "$RUNNER_TEMP/latest.json")" = "$VERSION" ] \
+              && npx -y clawhub@0.28.0 package inspect @shippo/shippo --version "$VERSION" --files > "$RUNNER_TEMP/files.txt" 2>/dev/null; then
+              # File lines start with "- "; header lines such as "Artifact SHA-256:" also end
+              # in a hash and must not count.
+              listed=$(grep -cE '^- .*[0-9a-f]{64}$' "$RUNNER_TEMP/files.txt")
+              if [ "$listed" = "$EXPECTED" ] && grep -q ' assets/icon.png ' "$RUNNER_TEMP/files.txt" && grep -q ' openclaw.plugin.json ' "$RUNNER_TEMP/files.txt"; then
+                echo "ClawHub serves @shippo/shippo $VERSION as latest with all $listed files."
+                exit 0
+              fi
+              echo "::error::@shippo/shippo $VERSION lists $listed files (the dry run counted $EXPECTED), or is missing assets/icon.png or openclaw.plugin.json."
+              cat "$RUNNER_TEMP/files.txt"
+              exit 1
+            fi
+            echo "Waiting for ClawHub to serve @shippo/shippo $VERSION as latest ($((deadline - SECONDS))s left)."
+            sleep 30
+          done
+          echo "::error::Published $VERSION, but ClawHub does not serve it as latest after 15 minutes. Check https://clawhub.ai/plugins/@shippo/shippo."
+          exit 1

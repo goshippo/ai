@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+No version change.
+
+### Added
+- The OpenClaw plugin `@shippo/shippo` now publishes to ClawHub automatically: `publish-clawhub-plugin.yml` publishes `providers/openclaw/plugin/` from main whenever its version is above ClawHub's latest, after the full Validate workflow and `clawhub package validate` pass, and then checks that ClawHub serves the new version with every file the dry run counted. `scripts/clawhub-plugin-gate.js` (tests in `tests/clawhub-plugin-gate.test.js`) refuses a downgrade, a run without an answer from ClawHub, and mismatched plugin versions. Until now the plugin was published by hand.
+
+## 1.5.10
+
 `package.json:version` 1.5.9 -> 1.5.10 and ClawHub bundle 1.4.7 -> 1.4.12 (1.4.9, 1.4.10 and 1.4.11 were published to ClawHub from earlier commits of this change). Fixes the findings of ClawHub's security audits of the ClawHub bundle 1.4.7, 1.4.9 and 1.4.10; ClawHub rated 1.4.11 clean, with no findings. This change also lands #43 (AI-742), whose entry follows under Changed: #43 does not merge on its own, so ClawHub publishes once, with both sets of fixes.
 
 ### Fixed

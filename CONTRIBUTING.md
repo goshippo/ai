@@ -178,11 +178,10 @@ When adding a cross-tool prerequisite to a skill, do **NOT** also add it to an M
 
 ## Releasing to ClawHub
 
-```bash
-npx clawhub@latest skill publish providers/clawhub/skills/shippo
-```
+Both ClawHub listings publish from `main` by workflow; nobody publishes by hand. To retry after a transient error, re-run the workflow with `workflow_dispatch`.
 
-The slug is `shippo` (set via `--slug shippo` in the publish workflow; the SKILL.md frontmatter `name` is also `shippo`). New versions are published as updates under the same slug.
+- **Skill `shippo`** (https://clawhub.ai/shippo/shippo): `publish-clawhub.yml` publishes the bundle in `providers/clawhub/skills/shippo/` when its version (the `SKILL.md.template` frontmatter) changes on main. The slug is `shippo`, set with `--slug shippo`; new versions are updates under the same slug.
+- **Plugin `@shippo/shippo`** (https://clawhub.ai/plugins/@shippo/shippo): `publish-clawhub-plugin.yml` publishes `providers/openclaw/plugin/` when its version, which `npm run sync` stamps from `package.json`, is above ClawHub's latest. So each plugin release publishes it once. `scripts/clawhub-plugin-gate.js` refuses a downgrade, a run without an answer from ClawHub, and a plugin whose `package.json`, `openclaw.plugin.json` and the repo's `package.json` disagree. The workflow runs the full Validate workflow and `clawhub package validate` first, and afterwards checks that ClawHub serves the new version as latest with every file the dry run counted.
 
 ## Releasing the app-plugin ZIP (Claude apps)
 
