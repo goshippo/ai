@@ -126,20 +126,19 @@ function extractCandidates(text) {
   return found;
 }
 
-function main() {
-  if (!fs.existsSync(CATALOG_PATH)) {
-    console.error(`ERROR: catalog file missing at ${CATALOG_PATH}`);
-    process.exit(1);
-  }
-  const catalog = new Set(JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8')));
-  const skillSlugs = loadSkillSlugs();
-
-  const files = walk(SKILLS_DIR);
+/**
+ * Pure check over already-read files, so tests can feed it fixtures.
+ *
+ * @param {{ rel: string, text: string }[]} files  markdown files to scan
+ * @param {Set<string>} catalog     tool names (tools/mcp-catalog.json)
+ * @param {Set<string>} skillSlugs  sibling skill folder names (kebab exemptions)
+ * @returns {{ violationsByFile: Map<string, string[]>, totalReferences: number }}
+ */
+function findViolations(files, catalog, skillSlugs) {
   const violationsByFile = new Map();
   let totalReferences = 0;
 
-  for (const file of files) {
-    const text = fs.readFileSync(file, 'utf8');
+  for (const { rel, text } of files) {
     const candidates = extractCandidates(text);
     totalReferences += candidates.size;
     const unknown = [...candidates].filter((c) => !catalog.has(c));
@@ -148,9 +147,25 @@ function main() {
     const kebab = [...extractKebabTokens(text, skillSlugs)];
     const all = [...unknown, ...kebab];
     if (all.length) {
-      violationsByFile.set(path.relative(REPO_ROOT, file), all.sort());
+      violationsByFile.set(rel, all.sort());
     }
   }
+  return { violationsByFile, totalReferences };
+}
+
+function main() {
+  if (!fs.existsSync(CATALOG_PATH)) {
+    console.error(`ERROR: catalog file missing at ${CATALOG_PATH}`);
+    process.exit(1);
+  }
+  const catalog = new Set(JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8')));
+  const skillSlugs = loadSkillSlugs();
+
+  const files = walk(SKILLS_DIR).map((file) => ({
+    rel: path.relative(REPO_ROOT, file),
+    text: fs.readFileSync(file, 'utf8'),
+  }));
+  const { violationsByFile, totalReferences } = findViolations(files, catalog, skillSlugs);
 
   if (violationsByFile.size === 0) {
     console.log(
@@ -181,4 +196,8 @@ function main() {
   process.exit(1);
 }
 
-main();
+module.exports = { extractCandidates, extractKebabTokens, findViolations, loadSkillSlugs };
+
+// Run the check only when executed directly (npm run check-tool-references),
+// not when a test loads this file for its functions.
+if (require.main === module) main();
