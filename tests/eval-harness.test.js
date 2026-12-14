@@ -520,3 +520,12 @@ test('a crash still replaces the summary', () => {
     fs.rmSync(emptyPlugin, { recursive: true, force: true });
   }
 });
+
+test('--help prints the whole docblock, including the flags and exit codes at the end', () => {
+  const res = spawnSync(process.execPath, [SCRIPT, '--help'], { encoding: 'utf8' });
+  assert.equal(res.status, 0);
+  for (const flag of ['--tests', '--mcp-url', '--stagger-ms', 'Exit codes:', 'Every run is hermetic']) {
+    assert.ok(res.stdout.includes(flag), `--help is missing ${flag}`);
+  }
+  assert.ok(!/^\s*\*/m.test(res.stdout), 'comment markers are stripped');
+});

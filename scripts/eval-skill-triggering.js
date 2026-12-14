@@ -3,10 +3,14 @@
  * Skill-triggering evaluation harness.
  *
  * Reads test cases from tests/skill-triggering.json and, for each prompt,
- * invokes `claude -p --plugin-dir ./providers/claude/plugin
+ * invokes `claude -p --plugin-dir <temp copy of ./providers/claude/plugin>
  *   --output-format=stream-json --include-partial-messages "<prompt>"`,
- * parses the streaming JSON output to detect which (if any) of our 9 skills
- * was activated, and aggregates pass/fail.
+ * parses the streaming JSON output to detect which of the plugin's skills (if
+ * any) was activated, and aggregates pass/fail. The skill list is read from the
+ * plugin's skills/<name>/SKILL.md folders, so a new skill needs no registration.
+ *
+ * Outputs: eval-summary.md (the job summary and PR comment) and
+ * eval-results.json (every run of every prompt), both in the working directory.
  *
  * Reliability: skill triggering is mildly nondeterministic, so a prompt that
  * fails on its first attempt is retried (up to --attempts total) and passes if
@@ -169,8 +173,12 @@ function parseArgs(argv) {
   return args;
 }
 
+// --help: the whole leading docblock, without the comment markers.
 function printHelp() {
-  console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 30).join('\n').replace(/^\/\*\*?|\s*\*\/?$/gm, ''));
+  const src = fs.readFileSync(__filename, 'utf8');
+  const start = src.indexOf('/**');
+  const end = src.indexOf('*/', start);
+  printOut(src.slice(start + 3, end).split('\n').map((l) => l.replace(/^\s*\* ?/, '')).join('\n').trim());
 }
 
 // The bearer must never appear in anything the harness writes: the summary
@@ -332,7 +340,7 @@ function loadCases(file) {
 }
 
 /**
- * Detect which of our 9 skills (if any) was activated in a single stream-json line.
+ * Detect which of the plugin's skills (if any) was activated in a single stream-json line.
  * The harness accumulates JSON-input deltas across lines per content_block_index,
  * and also handles full tool_use blocks emitted as part of complete assistant messages.
  *
