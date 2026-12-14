@@ -53,7 +53,7 @@ The ClawHub bundle (`providers/clawhub/skills/shippo/SKILL.md`) is auto-generate
 |---|---|
 | A workflow body (steps, tables, examples for any of the 9 skills) | Canonical `skills/<name>/SKILL.md`. The change automatically lands in the digest on next `npm test`. |
 | The Setup section, Error Handling, Security, or section ordering | The template at `providers/clawhub/skills/shippo/SKILL.md.template` |
-| A reference doc (carrier-guide, csv-format, customs-guide, tool-reference) | Canonical `skills/shippo/references/<name>.md`. `scripts/build-clawhub-bundle.js` (run by `npm run sync`) syncs the curated subset into the bundle. |
+| A reference doc (any file in `skills/shippo/references/`) | Canonical `skills/shippo/references/<name>.md`. `scripts/build-clawhub-bundle.js` (run by `npm run sync`) copies every reference into the bundle, and the compose step rewrites `shippo/references/` and `../shippo/references/` paths to the bundle's `references/`. |
 
 ### Cross-reference phrasing rule
 
@@ -89,7 +89,7 @@ Bump `package.json:version` when the change affects Claude Code distribution, i.
 
 This is CI-enforced: `scripts/check-app-plugin-version-drift.sh` (the "Reject app-plugin content change without a version bump" step in `validate.yml`) fails a PR that changes any of the above without a version bump. Without it, `release.yml` (version-gated) would not re-cut the release and the published zip would silently strand behind `main`.
 
-Don't bump the plugin version for ClawHub-only changes (edits to the digest's framing template, ClawHub-bundled references that aren't in canonical, etc.). The ClawHub publish version is independent.
+Don't bump the plugin version for ClawHub-only changes (edits to the digest's framing template, the bundle scripts, etc.). The ClawHub publish version is independent.
 
 ### ClawHub bundle version (decoupled)
 

@@ -471,7 +471,7 @@ Before every call to `PurchaseBatch`, summarize the following and ask the user f
 
 See the "CSV Batch Format Specification" section in the Reference Guides below for the column specification.
 
-1. Read and parse the CSV. Validate required columns are present. Report row count.
+1. Read and parse the CSV. Validate required columns are present. Report the row count, and tell the user that processing the file sends each row's names, addresses, email addresses and phone numbers to Shippo, which passes them to the carrier for each label.
 2. Validate each row for non-empty required fields. Report invalid rows with reasons.
 3. Detect international rows (sender_country != recipient_country). For those rows, build the customs declaration inline in each row's `shipment.customs_declaration`; the hosted MCP accepts only an inline object there, not a declaration object_id. See the "Customs Declaration Guide" section in the Reference Guides below. Use correct customs enum values: `RETURN_MERCHANDISE` (not `RETURN`) for returned goods, `HUMANITARIAN_DONATION` (not `HUMANITARIAN`) for charitable donations.
 4. Build the `batch_shipments` array with inline address and parcel objects per row.
@@ -556,7 +556,7 @@ Parse CSV -> build inline customs declarations (international rows) -> `CreateBa
 1. Confirm origin address, destination list (or use representative cities), and parcel details.
 2. Call `ListCarrierAccounts` to see configured carriers.
 3. Call `CreateShipment` per destination to collect rates. Creating a shipment does not buy a label; labels are bought with `CreateTransaction` (or `PurchaseBatch` for a batch). Check [Shippo API pricing](https://goshippo.com/pricing/api) for what rate requests cost on the user's plan, and keep the destination list deliberate.
-4. Write results to `analysis/` directory (markdown report + CSV). Columns: Route, Destination, Carrier, Service, Cost, Currency, EstimatedDays, Zone.
+4. Show the results in the conversation with these columns: Route, Destination, Carrier, Service, Cost, Currency, EstimatedDays, Zone. Save them to files only if the user asks (see Output Conventions).
 
 ---
 
@@ -590,7 +590,7 @@ Parse CSV -> build inline customs declarations (international rows) -> `CreateBa
 
 ### Output Conventions
 
-Write reports to the `analysis/` directory. Create it if it does not exist. Include both markdown and CSV. CSV must have a header row. Markdown must include a timestamp and input parameters.
+Show results in the conversation. Write files only when the user asks to save the report. Then write a markdown report and a CSV to an `analysis/` folder in the working directory (create it if it does not exist). The CSV must have a header row; the markdown must include a timestamp and the input parameters. Tell the user the file paths, and that the files hold their shipping data (destinations and costs, and for a historical analysis, details of past shipments) and stay on their machine.
 
 ---
 
@@ -1054,8 +1054,9 @@ WHAT WE NEED FROM SUPPORT
 
 ## Data Handling
 
-- **Hosted MCP:** requests go to Shippo's hosted MCP at `https://mcp.shippo.com`, authenticated by your per-user Shippo OAuth token. The server forwards each call to `api.goshippo.com` on your behalf. Nothing runs or is stored locally.
-- No data is stored by the skill itself; all persistence is handled by Shippo's API.
+- **Hosted MCP:** requests go to Shippo's hosted MCP at `https://mcp.shippo.com`, signed in with your per-user Shippo OAuth. The server forwards each call to `api.goshippo.com` on your behalf. The server runs at Shippo; nothing is installed on your machine.
+- **What is sent to Shippo:** the addresses, parcels, customs details and contact details in each request, including every row of a batch CSV you ask to process. Shippo passes them to the carrier to rate, buy and deliver labels.
+- **Files on your machine:** the skill writes files only when you ask it to save a shipping analysis report: a markdown report and a CSV in an `analysis/` folder in the working directory. They can hold destinations, addresses and shipping costs. Nothing else is written.
 - Label and tracking data are subject to Shippo's data retention policies.
 
 
@@ -1922,6 +1923,8 @@ When in doubt, use `PDF_4x6`: it works for USPS, UPS, FedEx and DHL Express. A f
 
 This document defines the CSV column format for batch shipment processing.
 
+**Personal data.** A batch file holds the sender's and each recipient's name, address, and often email address and phone number. Processing the file sends those details to Shippo's API, and Shippo passes them to each carrier to rate, buy and deliver the labels. Tell the user this before processing a file.
+
 ---
 
 ### Required Columns
@@ -2630,26 +2633,6 @@ Update an existing webhook.
 #### `deleteWebhook`
 Delete a webhook.
 - **Required:** `webhookId` (string)
-
----
-
-### Shippo Accounts
-
-#### `ListShippoAccounts`
-List all Shippo accounts. Supports pagination.
-- **Optional:** `page` (integer), `results` (integer)
-
-#### `CreateShippoAccount`
-Create a Shippo account.
-- **Required:** `email` (string), `first_name` (string), `last_name` (string), `company_name` (string)
-
-#### `GetShippoAccount`
-Retrieve a Shippo account.
-- **Required:** `ShippoAccountId` (string)
-
-#### `UpdateShippoAccount`
-Update a Shippo account.
-- **Required:** `ShippoAccountId` (string), `email` (string), `first_name` (string), `last_name` (string), `company_name` (string)
 
 ---
 

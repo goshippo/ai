@@ -392,26 +392,6 @@ Delete a webhook.
 
 ---
 
-## Shippo Accounts
-
-### `ListShippoAccounts`
-List all Shippo accounts. Supports pagination.
-- **Optional:** `page` (integer), `results` (integer)
-
-### `CreateShippoAccount`
-Create a Shippo account.
-- **Required:** `email` (string), `first_name` (string), `last_name` (string), `company_name` (string)
-
-### `GetShippoAccount`
-Retrieve a Shippo account.
-- **Required:** `ShippoAccountId` (string)
-
-### `UpdateShippoAccount`
-Update a Shippo account.
-- **Required:** `ShippoAccountId` (string), `email` (string), `first_name` (string), `last_name` (string), `company_name` (string)
-
----
-
 ## Async Tools Summary
 
 These tools return immediately and require polling to get final results:

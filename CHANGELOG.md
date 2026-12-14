@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+`package.json:version` 1.5.8 -> 1.5.11 and ClawHub bundle 1.4.7 -> 1.4.9 (1.5.9, 1.5.10 and 1.4.8 are held by changes already in review). Fixes the findings of ClawHub's security audit of the ClawHub bundle 1.4.7 that were real.
+
+### Fixed
+- Local files: `shipping-analysis` always wrote its results to an `analysis/` folder, while the ClawHub bundle's Data Handling section said nothing was stored locally. It now shows results in the conversation and writes the markdown report and CSV only when the user asks to save them, telling them where the files are and what they hold. Data Handling now says what is sent to Shippo and which files the skill writes.
+- Personal data in batch files: `csv-format.md` and `batch-shipping` now say that processing a file sends each row's names, addresses, email addresses and phone numbers to Shippo, which passes them to the carrier, and the agent tells the user before it processes a file.
+- Account operations: the Shippo Accounts operations (`CreateShippoAccount`, `GetShippoAccount`, `ListShippoAccounts`, `UpdateShippoAccount`) are removed from `tool-reference.md`. No workflow uses them: they manage accounts, not shipments, which is outside what the skills are for.
+- ClawHub bundle paths: the bundle shipped 4 of the 10 shared references while its SKILL.md pointed at 8 of them with the canonical `shippo/references/` prefix, so none of those pointers resolved. `scripts/build-clawhub-bundle.js` now ships every reference, and `scripts/compose-clawhub-digest.js` rewrites both `shippo/references/` and `../shippo/references/` to `references/`.
+
+### Added
+- `tests/clawhub-bundle.test.js` (`npm run test:clawhub-bundle`, part of `npm test`): the path rewrite handles both spellings; every reference path in the bundle resolves inside it; the bundle ships every shared reference; no shipped skill names the account operations; the Data Handling section names every folder a workflow writes to.
+
+## 1.5.8
+
 `package.json:version` 1.5.7 -> 1.5.8 and ClawHub bundle 1.4.6 -> 1.4.7. Ships the corrections below to the Claude app-plugin release, the knowledge pack (`shippo-knowledge-pack.md`) and the ClawHub digest. They come from a line-by-line check of every skill, shared reference and repo doc against the live hosted MCP operation schemas, the public API spec and the live docs, followed by a second, independent verification pass that also re-read every file in full.
 
 ### Fixed

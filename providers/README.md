@@ -18,7 +18,7 @@ Skill content under `providers/` (the per-channel skill mirrors, the ClawHub `SK
 - **`clawhub/skills/shippo/`**: ClawHub bundle distribution. Single consolidated skill:
   - `SKILL.md.template` (editable) → hand-curated framing + workflow placeholders.
   - `SKILL.md` (auto-generated) → composed by `scripts/compose-clawhub-digest.js` from template + canonical bodies.
-  - `references/` (auto-synced) → curated subset of canonical references, copied by `scripts/build-clawhub-bundle.js`.
+  - `references/` (auto-synced) → every canonical reference, copied by `scripts/build-clawhub-bundle.js`.
 
 ## Editing flow
 

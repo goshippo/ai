@@ -33,7 +33,7 @@ Before every call to `PurchaseBatch`, summarize the following and ask the user f
 
 See `shippo/references/csv-format.md` for the column specification.
 
-1. Read and parse the CSV. Validate required columns are present. Report row count.
+1. Read and parse the CSV. Validate required columns are present. Report the row count, and tell the user that processing the file sends each row's names, addresses, email addresses and phone numbers to Shippo, which passes them to the carrier for each label.
 2. Validate each row for non-empty required fields. Report invalid rows with reasons.
 3. Detect international rows (sender_country != recipient_country). For those rows, build the customs declaration inline in each row's `shipment.customs_declaration`; the hosted MCP accepts only an inline object there, not a declaration object_id. See `shippo/references/customs-guide.md`. Use correct customs enum values: `RETURN_MERCHANDISE` (not `RETURN`) for returned goods, `HUMANITARIAN_DONATION` (not `HUMANITARIAN`) for charitable donations.
 4. Build the `batch_shipments` array with inline address and parcel objects per row.
