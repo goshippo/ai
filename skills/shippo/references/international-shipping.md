@@ -56,7 +56,7 @@ Country-specific requirements, duty/tax considerations, and international shippi
 ### China
 
 - **Cross-border e-commerce tax:** Combined rate of approximately 9.1% on most consumer goods under CNY 5,000 per transaction.
-- **Personal ID:** Chinese customs may require the recipient's national ID number for clearance. Ask for it only for a shipment to China. Before you add it to `importer_reference`, tell the user that it goes to Shippo, the carrier and Chinese customs, and that the recipient should agree to share it. Do not repeat the number in summaries or reports.
+- **Personal ID:** Chinese customs may ask for the recipient's national ID number for clearance. It is optional: offer to add it only for a shipment to China. If the user does not have it, do not hold up the purchase, but tell them that leaving it out can delay clearance, depending on the carrier and Chinese customs. Before you add it to `importer_reference`, tell the user that it goes to Shippo, the carrier and Chinese customs, that it may be printed on the customs form on the package, where anyone who handles the parcel can see it, and that it stays on the customs declaration in the Shippo dashboard and API. The recipient should agree to share it. Do not repeat the number in summaries or reports.
 - **State field:** Use province names (e.g., `Guangdong`, `Beijing`).
 
 ---

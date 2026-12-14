@@ -142,7 +142,8 @@ test('every label purchase validates its addresses and a refreshed rate is confi
 test('the export-filing code and a national ID need the user, and label URLs are given as returned', () => {
   // The eel_pfc code goes into the declaration the shipper certifies, so it is
   // proposed and confirmed, never set silently; a recipient's national ID is
-  // asked for only when needed and the user is told who receives it.
+  // optional, offered only for China, and the user is told who receives it and
+  // that it can be printed on the customs form on the package.
   const ref = name => read(path.join(BUNDLE, 'references', name));
   const section = (text, heading) => (text.split(new RegExp(`^#+ ${heading}\\s*$`, 'm'))[1] || '').split(/^#+ /m)[0];
   const eel = section(ref('customs-guide.md'), 'EEL/PFC for US Exports');
@@ -153,6 +154,9 @@ test('the export-filing code and a national ID need the user, and label URLs are
   const id = intl.split('\n').find(l => /national ID/i.test(l)) || '';
   assert.doesNotMatch(id, /if available/i);
   assert.match(id, /Shippo, the carrier/);
+  assert.match(id, /optional/i);
+  assert.match(id, /do not hold up the purchase/i);
+  assert.match(id, /customs form on the package/i);
   assert.doesNotMatch(intl, /NOEEI_30_3[67][^\n]*by default/);
   for (const file of bundleMarkdownFiles()) {
     assert.doesNotMatch(read(file), /complete URL|without truncation/i, `${path.relative(ROOT, file)} still says to display the complete URL`);
