@@ -31,6 +31,9 @@
  *      a timeout, a spawn error, or an exit without a result), or a crash
  *   3  the Shippo connector was not usable (real mode): the pre-flight check
  *      failed, or 3 runs in a row did not have it connected; nothing was scored
+ *   4  a run called the Shippo connector's write tool (shippo_write_execute_tool,
+ *      from any MCP server): that run is killed at once and the eval stops. This
+ *      outranks every other result; the summary lists each such prompt and tool.
  * An invalid run is run again without using up an attempt, at most twice per
  * prompt; a prompt whose runs stay invalid is left out of the score.
  *
@@ -74,8 +77,8 @@
  * Every run is hermetic: claude-cli runs in an empty temp directory with a temp
  * copy of the plugin, so the model cannot read this repo (including the expected
  * answers in tests/skill-triggering.json). Tools never execute: runs use
- * --permission-prompts none (anything that needs permission is denied) and the
- * child is killed the moment a skill activates.
+ * --permission-prompts none (anything that needs permission is denied), and the
+ * child is killed the moment a skill activates or a Shippo connector call starts.
  */
 
 'use strict';
@@ -104,6 +107,9 @@ const DEFAULT_TESTS = path.join(__dirname, '..', 'tests', 'skill-triggering.json
 // A direct call to a Shippo connector tool (mcp__plugin_shippo_shippo-mcp__* when the
 // connector comes from the plugin, mcp__shippo-mcp__* otherwise).
 const SHIPPO_MCP_TOOL = /^mcp__(plugin_[^_]+_)?shippo[^_]*__/i;
+// The connector's write tool. Nothing the eval runs may buy or change anything in
+// the account, so a call to it, from any MCP server, stops the eval (exit 4).
+const WRITE_TOOL = 'shippo_write_execute_tool';
 
 // The plugin's skills: every skills/<name>/ folder that holds a SKILL.md (the
 // shared skills/shippo/references folder has none). Read at runtime from the
@@ -379,6 +385,14 @@ function isShippoMcpTool(name) {
   return SHIPPO_MCP_TOOL.test(name || '');
 }
 
+// The write tool under any server's prefix: the plugin's connector, or another
+// Shippo MCP server (a claude.ai connector, a developer's own) that the
+// SHIPPO_MCP_TOOL pattern does not cover.
+function isWriteTool(name) {
+  const s = String(name || '');
+  return s === WRITE_TOOL || s.endsWith(`__${WRITE_TOOL}`);
+}
+
 function processLine(rawLine, state) {
   const line = rawLine.trim();
   if (!line) return;
@@ -470,6 +484,8 @@ function processLine(rawLine, state) {
 
 // Every tool the run called, in order. The partial stream and the full
 // assistant message both carry each tool_use, so a call is listed once per id.
+// Any call to the write tool is also kept in writeTools, whatever came before it
+// (it need not be the run's first connector call), for the exit 4 tripwire.
 function noteTool(state, id, name) {
   const ids = state.toolIds || (state.toolIds = new Set());
   const list = state.tools || (state.tools = []);
@@ -478,6 +494,10 @@ function noteTool(state, id, name) {
     ids.add(id);
   }
   list.push(name);
+  if (isWriteTool(name)) {
+    const w = state.writeTools || (state.writeTools = []);
+    if (!w.includes(name)) w.push(name);
+  }
 }
 
 // The first of the plugin's skills to load decides the run; `source` records
@@ -554,7 +574,11 @@ function runOne(testCase, opts) {
         const line = buf.slice(0, nl);
         buf = buf.slice(nl + 1);
         processLine(line, state);
-        if (state.activated || state.mcpDirect) {
+        if (state.writeTools) {
+          // The connector's write tool: kill at once, with no chance to shut
+          // down cleanly. runOneWithRetry then stops the eval with exit 4.
+          try { child.kill('SIGKILL'); } catch {}
+        } else if (state.activated || state.mcpDirect) {
           // Early-exit: a skill activated, or the model called the connector
           // directly; either decides the run, and nothing executes after it.
           try { child.kill('SIGTERM'); } catch {}
@@ -596,6 +620,7 @@ function attemptRecord(state, extra) {
     mcpDirect: state.mcpDirect || null,
     otherSkill: state.otherSkill || null,
     tools: state.tools || [],
+    writeTools: state.writeTools || [],
     isError: Boolean(state.isError),
     sawResult: Boolean(state.sawResult),
     timedOut: Boolean(extra.timedOut),
@@ -677,6 +702,27 @@ function trackConnector(a, opts) {
   }
 }
 
+// A run called the connector's write tool: keep it for the summary and stop the
+// eval (exit 4), whatever else happened in the run or the eval.
+function writeToolStop(testCase, a, run, opts) {
+  const call = {
+    skill: testCase.skill,
+    shouldTrigger: testCase.shouldTrigger,
+    prompt: testCase.prompt,
+    run,
+    tools: a.writeTools.slice(),
+    calledTools: (a.tools || []).slice(),
+  };
+  (opts.writeCalls || (opts.writeCalls = [])).push(call);
+  return writeToolError(call);
+}
+
+function writeToolError(call) {
+  return Object.assign(new Error(
+    `a run called the Shippo connector's write tool (${call.tools.join(', ')}) for the ${call.skill} prompt "${excerpt(call.prompt, 80)}"; the eval stopped`,
+  ), { exitCode: 4 });
+}
+
 // Child processes still running, so an aborted eval can stop them.
 const activeChildren = new Set();
 function stopActiveChildren() {
@@ -709,6 +755,8 @@ async function runOneWithRetry(testCase, opts, label) {
     const a = await run(testCase, opts);
     a.invalidReason = attemptInvalidReason(a, opts);
     attemptLog.push(a);
+    // Checked first, valid run or not: a write tool call outranks everything.
+    if (a.writeTools && a.writeTools.length) throw writeToolStop(testCase, a, attemptLog.length, opts);
     trackConnector(a, opts);
     if (a.invalidReason) {
       invalidRuns++;
@@ -1024,6 +1072,50 @@ function formatNotScored(reason, detail, opts, ctx = runContext()) {
   ].join('\n');
 }
 
+// Exit 4: a run called the connector's write tool. Lists every such run.
+function formatWriteStop(calls, opts, ctx = runContext()) {
+  const L = [
+    '## 🎯 Skill-triggering eval',
+    '',
+    "### ❌ Stopped: a run called the Shippo connector's write tool",
+    '',
+    'The eval must never buy or change anything in the account, so one call to the write tool stops the whole eval (exit 4). '
+      + 'The run was killed when the call began, and runs deny every permission prompt, so the call should not have executed. '
+      + "Check the eval account's recent activity to be sure.",
+    '',
+    '| Skill | Should trigger | Prompt | Write tool called | Run |',
+    '|---|---|---|---|---|',
+  ];
+  for (const c of calls) {
+    L.push(`| \`${c.skill}\` | ${c.shouldTrigger ? 'yes' : 'no'} | ${mdCell(excerpt(c.prompt, 300))} | ${c.tools.map((t) => `\`${t}\``).join(', ')} | ${c.run} |`);
+  }
+  L.push('');
+  L.push(summaryFooter(opts || {}, ctx));
+  L.push('');
+  return L.join('\n');
+}
+
+// eval-results.json for exit 4: the runs that called the write tool, with every
+// tool each one called, in order.
+function writeStopDocument(calls, opts, ctx = runContext()) {
+  return {
+    version: 1,
+    head_sha: ctx.sha || null,
+    run_url: ctx.runUrl || null,
+    model: opts.model || null,
+    effort: opts.effort || null,
+    stopped: "a run called the Shippo connector's write tool",
+    write_tool_calls: calls.map((c) => ({
+      skill: c.skill,
+      should_trigger: c.shouldTrigger,
+      prompt: c.prompt,
+      run: c.run,
+      write_tools: c.tools,
+      tools: c.calledTools,
+    })),
+  };
+}
+
 // Every prompt and every run of it, for the results artifact: what activated
 // and through which tool call, the tools called in order, the connector status,
 // and why a run was invalid.
@@ -1050,6 +1142,7 @@ function resultsDocument(summary, results, opts, ctx = runContext()) {
         mcp_direct: a.mcpDirect,
         other_skill: a.otherSkill,
         tools: a.tools,
+        write_tools: a.writeTools || [],
         connector_status: opts.runEnv && opts.runEnv.mode === 'real' ? connectorStatus(a.diag && a.diag.mcpServers, opts.runEnv.serverName) : null,
         invalid_reason: a.invalidReason || null,
         is_error: a.isError,
@@ -1095,6 +1188,7 @@ async function main() {
     progress(args, `CLAUDE_CODE_EFFORT_LEVEL=${process.env.CLAUDE_CODE_EFFORT_LEVEL} would override --effort ${args.effort}; the runs do not get it.`);
   }
   let results;
+  let failure = null;
   try {
     if (args.runEnv.mode === 'real') {
       // No model call: claude-cli health-checks the connector with the bearer.
@@ -1109,15 +1203,27 @@ async function main() {
     }
     results = await runAll(cases, args);
   } catch (err) {
-    if (err && err.exitCode === 3) {
-      // Say why on the PR instead of leaving a bare red check, and replace any
-      // older summary so the comment cannot keep showing a previous result.
-      writeSummary(formatNotScored('the Shippo connector was not usable', err.message, args));
-      err.summaryWritten = true;
-    }
-    throw err;
+    failure = err;
   } finally {
     cleanupRunEnv(args.runEnv);
+  }
+  if (args.writeCalls && args.writeCalls.length) {
+    // The write tripwire outranks every other outcome, exit 3 included (a run
+    // stopped by another worker's failure can still show a write call).
+    writeSummary(formatWriteStop(args.writeCalls, args));
+    try { writeOut('eval-results.json', JSON.stringify(writeStopDocument(args.writeCalls, args), null, 2) + '\n'); } catch {}
+    const stop = failure && failure.exitCode === 4 ? failure : writeToolError(args.writeCalls[0]);
+    stop.summaryWritten = true;
+    throw stop;
+  }
+  if (failure) {
+    if (failure.exitCode === 3) {
+      // Say why on the PR instead of leaving a bare red check, and replace any
+      // older summary so the comment cannot keep showing a previous result.
+      writeSummary(formatNotScored('the Shippo connector was not usable', failure.message, args));
+      failure.summaryWritten = true;
+    }
+    throw failure;
   }
   const summary = score(results);
 
@@ -1175,9 +1281,11 @@ module.exports = {
   connectorVerdict,
   formatMarkdown,
   formatNotScored,
+  formatWriteStop,
   isCorrect,
   isShippoMcpTool,
   isSkillTool,
+  isWriteTool,
   loadCases,
   makeRedactor,
   parseConnectorCheck,

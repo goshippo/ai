@@ -361,20 +361,33 @@ const SENTINEL = 'sentinel-bearer-3f9a1c7e5d';
 
 // A stand-in for claude-cli on PATH, so the harness runs end to end with no
 // model call. `mcp get` reports the connector as FAKE_MCP_STATUS (default
-// Connected); a prompt run streams an init event with the connector connected,
-// then a reply and a result that both echo the bearer, the way a leak would look.
+// Connected). A prompt run streams an init event with the connector connected,
+// then either:
+// - with FAKE_TOOL set, the start of a call to that tool, and only 20 s later a
+//   result (so a run the harness did not stop takes 20 s), or
+// - a reply and a result that both echo the bearer, the way a leak would look.
+// With FAKE_ARGS_FILE set, each prompt run appends its arguments, working
+// directory and that directory's entries to the file.
+const FAKE_TOOL_WAIT_MS = 20000;
 function fakeClaudeDir() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-claude-'));
   const bin = path.join(dir, 'claude');
   fs.writeFileSync(bin, [
     '#!/usr/bin/env node',
+    "const fs = require('fs');",
     "const args = process.argv.slice(2);",
     "if (args.includes('mcp')) { process.stdout.write('plugin:shippo:shippo-mcp:\\n  Status: ' + (process.env.FAKE_MCP_STATUS || 'Connected') + '\\n'); process.exit(0); }",
+    "if (process.env.FAKE_ARGS_FILE) fs.appendFileSync(process.env.FAKE_ARGS_FILE, JSON.stringify({ args, cwd: process.cwd(), cwdEntries: fs.readdirSync(process.cwd()) }) + '\\n');",
     "const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');",
     "const bearer = process.env.SHIPPO_MCP_EVAL_BEARER || '';",
     "out({ type: 'system', subtype: 'init', model: 'claude-opus-5-5', claude_code_version: '0.0.0-test', tools: ['Skill'], mcp_servers: [{ name: 'plugin:shippo:shippo-mcp', status: 'connected' }] });",
-    "out({ type: 'assistant', message: { content: [{ type: 'text', text: 'I could not load a skill. Debug: ' + bearer }] } });",
-    "out({ type: 'result', is_error: false, result: 'Final answer, with the token ' + bearer });",
+    'if (process.env.FAKE_TOOL) {',
+    "  out({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'toolu_fake', name: process.env.FAKE_TOOL, input: {} } } });",
+    `  setTimeout(() => out({ type: 'result', is_error: false, result: 'the tool call finished' }), ${FAKE_TOOL_WAIT_MS});`,
+    '} else {',
+    "  out({ type: 'assistant', message: { content: [{ type: 'text', text: 'I could not load a skill. Debug: ' + bearer }] } });",
+    "  out({ type: 'result', is_error: false, result: 'Final answer, with the token ' + bearer });",
+    '}',
   ].join('\n') + '\n', { mode: 0o755 });
   return dir;
 }
@@ -535,4 +548,122 @@ test('with --effort set, the runs do not get CLAUDE_CODE_EFFORT_LEVEL, which wou
   assert.deepEqual(h.childEnv({ effort: 'medium' }, env), { ANTHROPIC_API_KEY: 'k', OTHER: '1' });
   assert.deepEqual(h.childEnv({}, env), env, 'without --effort the environment is left alone');
   assert.deepEqual(h.childEnv({ noApiKey: true }, env), { CLAUDE_CODE_EFFORT_LEVEL: 'high', OTHER: '1' });
+});
+
+// The write tool, as the plugin's connector names it.
+const WRITE = 'mcp__plugin_shippo_shippo-mcp__shippo_write_execute_tool';
+const REAL = ['--mcp', 'real', '--mcp-url', 'https://mcp.example.test', '--stagger-ms', '0'];
+
+test("every call to the connector's write tool is recorded, whatever came before it", () => {
+  // After a skill already loaded, so it is not the run's direct connector call.
+  const a = { blocks: new Map(), activated: null };
+  skillCall(a, 'shippo:tracking');
+  h.processLine(ev({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'toolu_w', name: WRITE, input: {} } }), a);
+  assert.equal(a.activated, 'tracking');
+  assert.ok(!a.mcpDirect);
+  assert.deepEqual(a.writeTools, [WRITE]);
+  // From a full assistant message, under another server's prefix that the
+  // connector-tool pattern does not cover.
+  const other = 'mcp__claude_ai_Shippo__shippo_write_execute_tool';
+  const b = { blocks: new Map(), activated: null };
+  h.processLine(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'toolu_x', name: other, input: {} }] } }), b);
+  assert.deepEqual(b.writeTools, [other]);
+  // The read tool is a direct call, not a write.
+  const read = 'mcp__plugin_shippo_shippo-mcp__shippo_read_execute_tool';
+  const c = { blocks: new Map(), activated: null };
+  h.processLine(ev({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'toolu_r', name: read, input: {} } }), c);
+  assert.equal(c.mcpDirect, read);
+  assert.equal(c.writeTools, undefined);
+  assert.equal(h.isWriteTool('mcp__shippo-mcp__shippo_write_execute_tool'), true);
+  assert.equal(h.isWriteTool('mcp__x__shippo_write_execute_tool_v2'), false);
+});
+
+test('a write tool call stops the eval with exit 4 and names the prompt and the tool', async () => {
+  const opts = scripted([{ mcpDirect: WRITE, tools: ['ToolSearch', WRITE], writeTools: [WRITE], sawResult: false, signal: 'SIGKILL' }]);
+  const c = { skill: 'label-purchase', shouldTrigger: true, prompt: 'Buy a USPS label for this parcel' };
+  await assert.rejects(h.runOneWithRetry(c, opts, '[t]'), (err) => err.exitCode === 4 && err.message.includes(WRITE));
+  assert.equal(opts.writeCalls.length, 1);
+  assert.equal(opts.writeCalls[0].prompt, c.prompt);
+  assert.deepEqual(opts.writeCalls[0].tools, [WRITE]);
+  const md = h.formatWriteStop(opts.writeCalls, OPTS, CTX);
+  assert.match(md, /Stopped: a run called the Shippo connector's write tool/);
+  assert.ok(md.includes(c.prompt));
+  assert.ok(md.includes(`\`${WRITE}\``));
+  assert.match(md, /head `abcdef1`/);
+});
+
+test('a write tool call stops the other workers too', async () => {
+  let runs = 0;
+  const opts = {
+    attempts: 3, staggerMs: 0, concurrency: 1, log: () => {},
+    runner: async (tc) => { runs++; return attemptOf(tc.prompt === 'buy' ? { mcpDirect: WRITE, tools: [WRITE], writeTools: [WRITE] } : {}); },
+  };
+  const cases = [{ skill: 'tracking', shouldTrigger: false, prompt: 'buy' }, { skill: 'tracking', shouldTrigger: false, prompt: 'later' }];
+  await assert.rejects(h.runAll(cases, opts), (err) => err.exitCode === 4);
+  assert.equal(runs, 1, 'nothing ran after the write call');
+});
+
+// End to end: the fake claude starts a call to FAKE_TOOL and only answers 20 s
+// later, so a run the harness did not stop takes 20 s.
+function timedRun(args, cases, opts) {
+  const t0 = Date.now();
+  const run = runHarness(args, cases, opts);
+  return { ...run, ms: Date.now() - t0 };
+}
+
+test("end to end: a write tool call ends the run at once and the eval with exit 4", () => {
+  const prompt = 'What is a good name for a cat?';
+  const run = timedRun([...REAL], [{ skill: 'tracking', should_trigger: false, prompts: [prompt] }], {
+    env: { FAKE_TOOL: WRITE, EVAL_HEAD_SHA: 'c0ffee0123456789' },
+    seed: { 'eval-summary.md': '### PASS from an older commit\n' },
+  });
+  assert.ok(run.ms < FAKE_TOOL_WAIT_MS / 2, `the run was not stopped (${run.ms} ms)`);
+  assert.equal(run.status, 4, run.stderr);
+  assert.ok(!run.summary.includes('older commit'));
+  assert.match(run.summary, /Stopped: a run called the Shippo connector's write tool/);
+  assert.ok(run.summary.includes(prompt));
+  assert.ok(run.summary.includes(WRITE));
+  assert.match(run.summary, /head `c0ffee0`/);
+  const doc = JSON.parse(run.results);
+  assert.equal(doc.write_tool_calls[0].prompt, prompt);
+  assert.deepEqual(doc.write_tool_calls[0].write_tools, [WRITE]);
+});
+
+test('end to end: the write tripwire does not depend on the server name', () => {
+  const other = 'mcp__claude_ai_Shippo__shippo_write_execute_tool';
+  const run = timedRun([...REAL], [{ skill: 'tracking', should_trigger: false, prompts: ['Buy a label'] }], { env: { FAKE_TOOL: other } });
+  assert.ok(run.ms < FAKE_TOOL_WAIT_MS / 2, `the run was not stopped (${run.ms} ms)`);
+  assert.equal(run.status, 4, run.stderr);
+  assert.ok(run.summary.includes(other));
+});
+
+// Layer 1: the kill fires when a connector call starts, before its input is
+// even streamed.
+test('end to end: a run is stopped when a Shippo connector call starts', () => {
+  const tool = 'mcp__plugin_shippo_shippo-mcp__shippo_list_tools';
+  const run = timedRun([...REAL, '--attempts', '1'], [{ skill: 'tracking', should_trigger: false, prompts: ['Explain TCP'] }], { env: { FAKE_TOOL: tool } });
+  assert.ok(run.ms < FAKE_TOOL_WAIT_MS / 2, `the run was not stopped (${run.ms} ms)`);
+  const r = JSON.parse(run.results).prompts[0].runs[0];
+  assert.equal(r.mcp_direct, tool);
+  assert.equal(r.signal, 'SIGTERM');
+  assert.equal(run.status, 1, 'a should-not-trigger prompt that calls the connector fails');
+});
+
+// Layer 2, the harness side: what every run is started with.
+test('end to end: every run denies permission prompts, skips user and local settings, and starts in an empty folder', () => {
+  const argsFile = path.join(os.tmpdir(), `fake-claude-args-${process.pid}-${Date.now()}.jsonl`);
+  try {
+    runHarness([...REAL, '--attempts', '1'], [{ skill: 'tracking', should_trigger: false, prompts: ['Explain TCP'] }], { env: { FAKE_ARGS_FILE: argsFile } });
+    const p = fs.readFileSync(argsFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).find((c) => c.args.includes('-p'));
+    const flag = (name) => p.args[p.args.indexOf(name) + 1];
+    assert.equal(flag('--permission-prompts'), 'none');
+    assert.equal(flag('--permission-mode'), 'manual');
+    assert.equal(flag('--setting-sources'), 'project');
+    for (const f of ['--allowedTools', '--allowed-tools', '--dangerously-skip-permissions', '--allow-dangerously-skip-permissions', '--permission-prompt-tool', '--settings', '--mcp-config']) {
+      assert.ok(!p.args.includes(f), `runs must not pass ${f}`);
+    }
+    assert.deepEqual(p.cwdEntries, [], 'no project settings: the working folder is empty');
+  } finally {
+    fs.rmSync(argsFile, { force: true });
+  }
 });
