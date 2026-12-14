@@ -61,8 +61,9 @@
  *                           none  no connector at all (skills only)
  *                           auto  real when SHIPPO_MCP_EVAL_BEARER is set, else none
  *   --mcp-url <url>       connector URL for --mcp real (default: https://mcp.shippodev.com)
- *   --stagger-ms <ms>     minimum gap between session starts (default: 750), so the
- *                         connector's rate limits are not hit
+ *   --stagger-ms <ms>     minimum gap between session starts (default: 2500 in real
+ *                         mode, 750 otherwise). Every session opens the connector,
+ *                         and its host rate-limits new connections per address.
  *
  * Every run is hermetic: claude-cli runs in an empty temp directory with a temp
  * copy of the plugin, so the model cannot read this repo (including the expected
@@ -83,6 +84,11 @@ const FP_THRESHOLD = 0.20;     // false-positive rate ceiling
 const INVALID_SHARE_LIMIT = 0.05; // more invalid attempts than this: exit 2, the numbers are unreliable
 const MAX_INVALID_RETRIES = 2;    // extra runs per prompt after invalid runs, before it is left unscored
 const CONNECTOR_INVALID_LIMIT = 3; // real mode: this many runs in a row without a connected connector: exit 3
+// Minimum gap between session starts. Every session opens the connector, and
+// its host rate-limits new connections per address, so real mode spaces them
+// further apart.
+const REAL_STAGGER_MS = 2500;
+const DEFAULT_STAGGER_MS = 750;
 const BEARER_ENV = 'SHIPPO_MCP_EVAL_BEARER';
 const DEFAULT_MCP_URL = 'https://mcp.shippodev.com';
 const DEFAULT_PLUGIN_DIR = path.join(__dirname, '..', 'providers', 'claude', 'plugin');
@@ -137,7 +143,7 @@ function parseArgs(argv) {
     effort: null,
     mcp: 'auto',
     mcpUrl: DEFAULT_MCP_URL,
-    staggerMs: 750,
+    staggerMs: null, // resolveStaggerMs picks the default once the mode is known
   };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
@@ -163,6 +169,13 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 30).join('\n').replace(/^\/\*\*?|\s*\*\/?$/gm, ''));
+}
+
+// --stagger-ms when given, else REAL_STAGGER_MS in real mode and
+// DEFAULT_STAGGER_MS otherwise.
+function resolveStaggerMs(staggerMs, mode) {
+  if (staggerMs !== null && staggerMs !== undefined) return staggerMs;
+  return mode === 'real' ? REAL_STAGGER_MS : DEFAULT_STAGGER_MS;
 }
 
 function resolveMcpMode(mcp, env = process.env) {
@@ -958,6 +971,7 @@ async function main() {
   }
 
   args.runEnv = prepareRunEnv(args);
+  args.staggerMs = resolveStaggerMs(args.staggerMs, args.runEnv.mode);
   let results;
   try {
     if (args.runEnv.mode === 'real') {
@@ -1048,6 +1062,7 @@ module.exports = {
   processLine,
   readSkillNames,
   resolveMcpMode,
+  resolveStaggerMs,
   resultsDocument,
   runAll,
   runOneWithRetry,

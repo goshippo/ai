@@ -346,3 +346,10 @@ test('a connected run resets the count of runs without a connector', async () =>
   assert.deepEqual(results.map((r) => r.invalid), [false, false]);
   assert.deepEqual(results.map((r) => r.attemptLog.length), [3, 3]);
 });
+
+test('real mode spaces session starts 2.5 s apart unless --stagger-ms says otherwise', () => {
+  assert.equal(h.resolveStaggerMs(null, 'real'), 2500);
+  assert.equal(h.resolveStaggerMs(null, 'none'), 750);
+  assert.equal(h.resolveStaggerMs(1000, 'real'), 1000);
+  assert.equal(h.resolveStaggerMs(0, 'real'), 0);
+});
