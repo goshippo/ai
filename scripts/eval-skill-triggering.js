@@ -54,7 +54,9 @@
  *                         OAuth/Pro+Max, Sonnet for API-key). Pin it in CI to
  *                         keep eval results reproducible across auth modes.
  *   --effort <level>      pass --effort to claude-cli (low|medium|high|xhigh|max).
- *                         Without it the CLI's per-model default applies.
+ *                         Without it the CLI's per-model default applies. With it,
+ *                         CLAUDE_CODE_EFFORT_LEVEL (which outranks --effort) is
+ *                         left out of the runs' environment. CI pins medium.
  *   --mcp <mode>          how the plugin's Shippo connector is wired (default: auto):
  *                           real  connect to --mcp-url with a static bearer from the
  *                                 SHIPPO_MCP_EVAL_BEARER env var, as a signed-in user
@@ -529,9 +531,7 @@ function runOne(testCase, opts) {
     if (opts.effort) args.push('--effort', opts.effort);
     // In none mode, also ignore any other MCP configuration on the machine.
     if (opts.runEnv && opts.runEnv.mode === 'none') args.push('--strict-mcp-config');
-    const spawnEnv = opts.noApiKey
-      ? Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'ANTHROPIC_API_KEY'))
-      : process.env;
+    const spawnEnv = childEnv(opts);
     const cwd = opts.runEnv ? opts.runEnv.cwd : undefined;
     const started = Date.now();
     const child = spawn('claude', args, { stdio: ['ignore', 'pipe', 'pipe'], env: spawnEnv, cwd });
@@ -576,6 +576,16 @@ function runOne(testCase, opts) {
       resolve(attemptRecord(state, { error: err.message, durationMs: Date.now() - started }));
     });
   });
+}
+
+// The environment each claude-cli run gets. CLAUDE_CODE_EFFORT_LEVEL outranks
+// --effort, so when --effort is given the runs do not get it and the pinned
+// effort holds.
+function childEnv(opts, env = process.env) {
+  const out = { ...env };
+  if (opts.noApiKey) delete out.ANTHROPIC_API_KEY;
+  if (opts.effort) delete out.CLAUDE_CODE_EFFORT_LEVEL;
+  return out;
 }
 
 // What one run of one prompt produced. runOneWithRetry keeps every one of these.
@@ -1081,6 +1091,9 @@ async function main() {
 
   args.runEnv = prepareRunEnv(args);
   args.staggerMs = resolveStaggerMs(args.staggerMs, args.runEnv.mode);
+  if (args.effort && process.env.CLAUDE_CODE_EFFORT_LEVEL) {
+    progress(args, `CLAUDE_CODE_EFFORT_LEVEL=${process.env.CLAUDE_CODE_EFFORT_LEVEL} would override --effort ${args.effort}; the runs do not get it.`);
+  }
   let results;
   try {
     if (args.runEnv.mode === 'real') {
@@ -1156,6 +1169,7 @@ module.exports = {
   SKILL_NAMES,
   attemptInvalidReason,
   checkConnector,
+  childEnv,
   cleanupRunEnv,
   connectorStatus,
   connectorVerdict,

@@ -529,3 +529,10 @@ test('--help prints the whole docblock, including the flags and exit codes at th
   }
   assert.ok(!/^\s*\*/m.test(res.stdout), 'comment markers are stripped');
 });
+
+test('with --effort set, the runs do not get CLAUDE_CODE_EFFORT_LEVEL, which would override it', () => {
+  const env = { CLAUDE_CODE_EFFORT_LEVEL: 'high', ANTHROPIC_API_KEY: 'k', OTHER: '1' };
+  assert.deepEqual(h.childEnv({ effort: 'medium' }, env), { ANTHROPIC_API_KEY: 'k', OTHER: '1' });
+  assert.deepEqual(h.childEnv({}, env), env, 'without --effort the environment is left alone');
+  assert.deepEqual(h.childEnv({ noApiKey: true }, env), { CLAUDE_CODE_EFFORT_LEVEL: 'high', OTHER: '1' });
+});
