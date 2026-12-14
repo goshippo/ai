@@ -7,6 +7,13 @@ ClawHub bundle 1.4.12 -> 1.4.13. No plugin version change.
 ### Fixed
 - ClawHub listing icon: 1.4.12 was published by the `Publish ClawHub bundle` workflow with `clawhub@0.19.0`, whose `skill publish` uploads text files only, so `assets/icon.png` was left out and the skill lost its icon on clawhub.ai (1.4.9 to 1.4.11, published by hand with 0.28.0, have it). The workflow now uses `clawhub@0.28.0`, passes the bundle folder as an absolute path (0.28.0 rejects a relative one), and after publishing checks that the new version lists `assets/icon.png` and `agents/openai.yaml`. 1.4.13 republishes the same content with the icon.
 
+### Added
+- The OpenClaw plugin `@shippo/shippo` now publishes to ClawHub automatically: `publish-clawhub-plugin.yml` publishes `providers/openclaw/plugin/` from main whenever its version is above ClawHub's latest, after the full Validate workflow and `clawhub package validate` pass. It then checks that ClawHub serves the new version with the folder's files: the count a dry run gives, the icon and the manifest, and the same SHA-256 for every listed file (`scripts/clawhub-plugin-verify.js`). `scripts/clawhub-plugin-gate.js` refuses a downgrade, a run without an answer from ClawHub, and mismatched plugin versions. A manual run on another branch does nothing, and a re-run that finds the version already on ClawHub only repeats the file check. Until now the plugin was published by hand.
+- `scripts/check-workflow-call-permissions.js` (part of `npm test`): a job that calls a workflow in this repo must grant every permission that workflow declares, because GitHub refuses to start a run that grants less. It checks every workflow in `.github/workflows`.
+
+### Changed
+- `validate.yml`: its concurrency group now includes the calling workflow's name. On main, the push Validate and each publish workflow's Validate shared one group, where a third waiting run replaces the second, which would cancel a publish when one commit bumps both ClawHub versions.
+
 ## 1.5.11
 
 `package.json:version` 1.5.10 -> 1.5.11. Ships a new icon in the Claude app-plugin release.
