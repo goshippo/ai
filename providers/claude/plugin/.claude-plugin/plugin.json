@@ -9,6 +9,7 @@
     "url": "https://goshippo.com"
   },
   "homepage": "https://docs.goshippo.com",
+  "privacyPolicyUrl": "https://goshippo.com/privacy",
   "repository": "https://github.com/goshippo/ai",
   "license": "MIT",
   "keywords": [

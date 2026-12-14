@@ -2,11 +2,26 @@
 
 ## [Unreleased]
 
-`package.json:version` 1.5.10 -> 1.5.13 and ClawHub bundle 1.4.12 -> 1.4.14 (1.5.11, 1.5.12 and 1.4.13 are claimed by #46, #50 and #51; this takes the next free versions at its final rebase).
+`package.json:version` 1.5.11 -> 1.5.13 and ClawHub bundle 1.4.13 -> 1.4.14. ClawHub 1.4.13 (the icon fix under Fixed) was published from main without a plugin version change. 1.5.12 is claimed by #50, which merges first; this takes the next free versions at its final rebase.
 
 ### Fixed
+- ClawHub listing icon: 1.4.12 was published by the `Publish ClawHub bundle` workflow with `clawhub@0.19.0`, whose `skill publish` uploads text files only, so `assets/icon.png` was left out and the skill lost its icon on clawhub.ai (1.4.9 to 1.4.11, published by hand with 0.28.0, have it). The workflow now uses `clawhub@0.28.0`, passes the bundle folder as an absolute path (0.28.0 rejects a relative one), and after publishing checks that the new version lists `assets/icon.png` and `agents/openai.yaml`. 1.4.13 republishes the same content with the icon.
 - Signed-out sessions: most clients load the skills before the user signs in to the Shippo MCP server, but show its four tools only after sign-in, and the skills said nothing about that case. In a signed-out Antigravity session the agent found the sign-in steps only by reading the plugin README. A new shared reference, `skills/shippo/references/sign-in.md`, says what to do when the tools are missing (tell the user, give their client's sign-in step, never try another way to reach Shippo) and gives the sign-in step for Claude Code, the Claude apps, Codex, Google Antigravity, OpenClaw and other MCP clients. Each workflow skill points to it before its first section, and Best Practices, `error-reference.md` and Upgrade Shippo point to it instead of a generic `/mcp`. The knowledge pack includes it.
 - Client-specific sign-in steps: the ClawHub skill's Setup told OpenClaw users "in Claude Code, `/mcp`"; it now gives OpenClaw's Settings > MCP > Sign in and `openclaw mcp login shippo`. The Codex README and the root README add the Codex app and IDE steps (Settings > MCP servers > Authenticate), the Antigravity README and the root README add the newer CLI path (`/plugin`, then Sign in), and the root README adds the Connect step for the Claude apps.
+
+## 1.5.11
+
+`package.json:version` 1.5.10 -> 1.5.11. Ships a new icon in the Claude app-plugin release.
+
+### Changed
+- Every icon this repo ships is now the navy hippo on a white background, the same mark as the ChatGPT and Codex listing: the Claude plugin icon (`providers/claude/plugin/.claude-plugin/icon.png`, now 1024 px), the Antigravity logo (`providers/antigravity/plugin/assets/logo.svg`), and the MCP bridge icons (`tools/modelcontextprotocol/shippo_icon.png` and `assets/shippo-logo.png`, which ship with the next bridge release). The ClawHub skill icon (`providers/clawhub/skills/shippo/assets/icon.png`, added in 1.5.10) already uses this mark.
+
+### Changed (listing)
+- The Claude plugin's `plugin.json` sets `privacyPolicyUrl` to the same privacy policy the README links. The Claude directory's validation now asks for it (a "No privacy policy URL" note), and `claude plugin validate --strict --profile directory` (Claude Code 2.1.346) accepts it with nothing to report. On 2026-12-11 the portal had reported the field as unrecognized, which is why it was removed then. `CONTRIBUTING.md` and the validate workflow's comment describe the new rule.
+
+### Added
+- `tests/claude-plugin-listing.test.js` (`npm run test:claude-plugin-listing`, part of `npm test`) fails when `plugin.json` has no https `privacyPolicyUrl` or when it differs from the README's "Privacy policy" link.
+- `tests/brand-icons.test.js` (`npm run test:brand-icons`, part of `npm test`) reads each icon's pixels, or the SVG's paint, and fails when an icon has a transparent background, is not square, still uses the old green, or when the Claude icon is outside the 512 to 2048 px the Claude directory accepts. It also fails when an image under `providers/` or `tools/` is missing from its list, so a new icon cannot skip the check.
 
 ## 1.5.10
 
