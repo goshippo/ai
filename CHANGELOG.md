@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+Local bridge `@shippo/shippo-mcp` 3.0.4 -> 3.0.5 (`tools/modelcontextprotocol`). `package.json:version` stays 1.5.10. Closes all 72 open Dependabot alerts in this repo, all of them in the bridge's lockfile.
+
+### Security
+- Bridge dependencies: the MCP SDK floor is `^1.32.2` (was `^1.26.0`; the lockfile held 1.29.0), and the lockfile is regenerated, so the SDK and the packages under it (hono, @hono/node-server, fast-uri, ip-address, body-parser, proxy-addr, cross-spawn, qs, zod) are on fixed versions. `npm audit` in the bridge reports 0 (was 17). `shippo.dxt` bundles these packages from the lockfile, so the 3.0.4 `.dxt` carries the affected versions. A fresh npm install of 3.0.4 already resolves fixed versions, because npm installs do not use the repo's lockfile.
+- Build tools: `@anthropic-ai/dxt` is removed (deprecated; it brought in node-forge, tmp and a second zod). esbuild is `^0.28.2`, and tsup is `^9.0.0` because tsup 8 holds esbuild at 0.27. Building with tsup 9 needs Node 22.18 or later. The published package still runs on Node 18 and later, and its `dist/index.js` is byte-identical to 3.0.4's.
+
+### Changed
+- `.dxt` packing: `build-dxt.ts` (replaces `build-dxt.js`) checks `manifest.json` against the official MCP Bundle manifest schema (`schemas/mcpb-manifest-v0.1.schema.json`, copied from `@anthropic-ai/mcpb` 2.1.2), checks that its version matches `package.json` and that its entry point and icon are packed, then zips a fixed list of files with fflate. It no longer uses a packer package: the successor, `@anthropic-ai/mcpb` 2.1.2, still pins zod 3 and tmp 0.0.33, which have open advisories with no fixed version in range (modelcontextprotocol/mcpb#308). The `.dxt` holds the same 8 files as 3.0.4. The file list replaces `.dxtignore`, so a build can neither drop the entry point (as 3.0.3 did) nor pick up `node_modules`. Zip entries now record Unix file modes.
+- `server.json` lists the bridge at 3.0.5. The listing version stays 1.0.1: the MCP Registry still has only 1.0.0, so 1.0.1 has never been published.
+
+### Added
+- `tools/modelcontextprotocol/test/dxt.test.ts`, part of the bridge's `npm test`, which runs on every pull request that touches the bridge. Until now the `.dxt` was built only at release time, on the tag. The tests check that the manifest passes the schema, and that unknown keys, a missing required field, a malformed URL, a version mismatch, or an entry point or icon outside the package are refused. They check that the zip holds exactly the listed files, with their contents and modes. They also build a real `.dxt`, unpack it with no `node_modules`, and check that its entry point runs and reports the package version.
+
+## 1.5.10
+
 `package.json:version` 1.5.9 -> 1.5.10 and ClawHub bundle 1.4.7 -> 1.4.12 (1.4.9, 1.4.10 and 1.4.11 were published to ClawHub from earlier commits of this change). Fixes the findings of ClawHub's security audits of the ClawHub bundle 1.4.7, 1.4.9 and 1.4.10; ClawHub rated 1.4.11 clean, with no findings. This change also lands #43 (AI-742), whose entry follows under Changed: #43 does not merge on its own, so ClawHub publishes once, with both sets of fixes.
 
 ### Fixed

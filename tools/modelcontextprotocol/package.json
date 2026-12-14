@@ -1,7 +1,7 @@
 {
   "name": "@shippo/shippo-mcp",
   "mcpName": "com.shippo/shippo-mcp",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "description": "Multi-carrier shipping for AI agents: compare rates, buy labels, track packages, validate addresses. Local bridge to the hosted Shippo MCP server.",
   "license": "MIT",
   "repository": {
@@ -27,17 +27,19 @@
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
-    "build-dxt": "node build-dxt.js",
+    "build-dxt": "node --import tsx build-dxt.ts",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.26.0"
+    "@modelcontextprotocol/sdk": "^1.32.2"
   },
   "devDependencies": {
-    "@anthropic-ai/dxt": "^0.1.0",
     "@types/node": "^20.0.0",
-    "esbuild": "^0.25.0",
-    "tsup": "^8.0.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.2",
+    "tsup": "^9.0.0",
     "tsx": "^4.0.0",
     "typescript": "^5.4.0"
   }
