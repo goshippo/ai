@@ -64,7 +64,7 @@ jobs:
             echo "::notice::eval skipped for fork/Dependabot PRs (no API key); a maintainer re-runs after review."
           # Here-string, not a pipe: with pipefail, grep -q can exit before git diff
           # finishes and the pipeline then reports failure (shellcheck SC2337).
-          elif grep -qE '^(skills/|tests/skill-triggering\.json|tests/eval-harness\.test\.js|scripts/eval-skill-triggering\.js|\.github/workflows/skill-eval\.yml)' \
+          elif grep -qE '^(skills/|tests/skill-triggering\.json|tests/eval-harness\.test\.js|tests/skill-triggering-cases\.test\.js|scripts/eval-skill-triggering\.js|\.github/workflows/skill-eval\.yml)' \
               <<< "$(git diff --name-only ${{ github.event.pull_request.base.sha }} HEAD)"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "Skill-relevant files changed; running the eval."
@@ -81,7 +81,7 @@ jobs:
 
       - name: Eval harness unit tests
         if: github.event_name == 'workflow_dispatch' || steps.changed.outputs.run == 'true'
-        run: node --test tests/eval-harness.test.js
+        run: node --test tests/eval-harness.test.js tests/skill-triggering-cases.test.js
 
       - name: Install Claude CLI
         if: github.event_name == 'workflow_dispatch' || steps.changed.outputs.run == 'true'

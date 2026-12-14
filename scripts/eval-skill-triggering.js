@@ -73,26 +73,35 @@ const PASS_THRESHOLD = 0.80;   // overall correctness
 const FP_THRESHOLD = 0.20;     // false-positive rate ceiling
 const BEARER_ENV = 'SHIPPO_MCP_EVAL_BEARER';
 const DEFAULT_MCP_URL = 'https://mcp.shippodev.com';
+const DEFAULT_PLUGIN_DIR = path.join(__dirname, '..', 'providers', 'claude', 'plugin');
+const DEFAULT_TESTS = path.join(__dirname, '..', 'tests', 'skill-triggering.json');
 // A direct call to a Shippo connector tool (mcp__plugin_shippo_shippo-mcp__* when the
 // connector comes from the plugin, mcp__shippo-mcp__* otherwise).
 const SHIPPO_MCP_TOOL = /^mcp__(plugin_[^_]+_)?shippo[^_]*__/i;
 
-const SKILL_NAMES = new Set([
-  'rate-shopping',
-  'tracking',
-  'address-validation',
-  'label-purchase',
-  'batch-shipping',
-  'shipping-analysis',
-  'shippo-best-practices',
-  'upgrade-shippo',
-  'shippo-support-ticket',
-]);
+// The plugin's skills: every skills/<name>/ folder that holds a SKILL.md (the
+// shared skills/shippo/references folder has none). Read at runtime from the
+// plugin under test, so a new skill is never missing from the eval.
+function readSkillNames(pluginDir) {
+  const dir = path.join(pluginDir, 'skills');
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'SKILL.md')))
+    .map((e) => e.name)
+    .sort();
+}
+
+const SKILL_NAMES = new Set(readSkillNames(DEFAULT_PLUGIN_DIR));
+
+// --plugin-dir can point at another copy of the plugin; use its skills instead.
+function useSkillsFrom(pluginDir) {
+  SKILL_NAMES.clear();
+  for (const name of readSkillNames(pluginDir)) SKILL_NAMES.add(name);
+}
 
 function parseArgs(argv) {
   const args = {
-    tests: 'tests/skill-triggering.json',
-    pluginDir: './providers/claude/plugin',
+    tests: DEFAULT_TESTS,
+    pluginDir: DEFAULT_PLUGIN_DIR,
     timeout: 30,
     concurrency: 4,
     limit: null,
@@ -190,15 +199,29 @@ function smokeVerdict(status) {
   return 'warn';
 }
 
+// Reads the cases file and checks its shape, so a typo in a skill name or in
+// should_trigger fails loudly instead of quietly scoring the wrong thing.
 function loadCases(file) {
   const abs = path.resolve(file);
   const groups = JSON.parse(fs.readFileSync(abs, 'utf8'));
+  if (!Array.isArray(groups)) throw new Error(`${file}: expected a JSON array of groups`);
   const cases = [];
-  for (const g of groups) {
+  groups.forEach((g, i) => {
+    const where = `${file}: group ${i + 1}`;
+    if (!g || typeof g !== 'object') throw new Error(`${where}: expected an object`);
+    if (!SKILL_NAMES.has(g.skill)) {
+      throw new Error(`${where}: unknown skill "${g.skill}" (the plugin's skills: ${[...SKILL_NAMES].join(', ')})`);
+    }
+    if (typeof g.should_trigger !== 'boolean') {
+      throw new Error(`${where} (${g.skill}): should_trigger must be true or false`);
+    }
+    if (!Array.isArray(g.prompts) || g.prompts.length === 0 || g.prompts.some((p) => typeof p !== 'string' || !p.trim())) {
+      throw new Error(`${where} (${g.skill}): prompts must be a non-empty list of non-empty strings`);
+    }
     for (const prompt of g.prompts) {
       cases.push({ skill: g.skill, shouldTrigger: g.should_trigger, prompt });
     }
-  }
+  });
   return cases;
 }
 
@@ -650,6 +673,7 @@ function formatMarkdown(summary, results, opts) {
 
 async function main() {
   const args = parseArgs(process.argv);
+  if (path.resolve(args.pluginDir) !== path.resolve(DEFAULT_PLUGIN_DIR)) useSkillsFrom(args.pluginDir);
   let cases = loadCases(args.tests);
   if (args.limit) cases = cases.slice(0, args.limit);
 
@@ -713,4 +737,18 @@ if (require.main === module) {
   });
 }
 
-module.exports = { resolveMcpMode, prepareRunEnv, cleanupRunEnv, connectorStatus, smokeVerdict, processLine, isCorrect, isSkillTool, isShippoMcpTool, BEARER_ENV };
+module.exports = {
+  BEARER_ENV,
+  SKILL_NAMES,
+  cleanupRunEnv,
+  connectorStatus,
+  isCorrect,
+  isShippoMcpTool,
+  isSkillTool,
+  loadCases,
+  prepareRunEnv,
+  processLine,
+  readSkillNames,
+  resolveMcpMode,
+  smokeVerdict,
+};

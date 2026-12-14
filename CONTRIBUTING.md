@@ -108,7 +108,7 @@ The `packages` entry must name the bridge version that is on npm. `scripts/check
 1. Create `skills/<new-skill-name>/SKILL.md` with valid frontmatter (`name`, `description` at minimum).
 2. Run `npm test` to propagate it to the Claude Code, Codex and Antigravity mirrors.
 3. Decide whether the ClawHub bundle should reflect the new skill's content; if yes, edit `providers/clawhub/skills/shippo/SKILL.md.template` to add a `{{skill:<new-skill-name>}}` placeholder where the new skill's section should appear in the digest. `npm test` will substitute the canonical body during compose, and the knowledge pack (built from the digest) picks it up too.
-4. Add should-trigger and should-NOT-trigger cases to `tests/skill-triggering.json` and register the skill in `SKILL_NAMES` in `scripts/eval-skill-triggering.js`. Without both, the eval cannot see the skill and reports a false pass.
+4. Add should-trigger and should-NOT-trigger cases to `tests/skill-triggering.json`. The eval reads its skill list from the plugin's `skills/<name>/SKILL.md` folders, so there is nothing to register, and `tests/skill-triggering-cases.test.js` fails until the new skill has both kinds of cases.
 5. Bump `package.json:version` (the single source of truth, `npm test` propagates it into the manifests; don't edit the manifest versions directly). This bump is also what triggers the app-plugin GitHub Release on merge.
 6. Update `CHANGELOG.md` under "Unreleased".
 7. Open a PR.
