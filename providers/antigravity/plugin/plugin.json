@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "shippo",
   "displayName": "Shippo",
-  "version": "1.5.8",
+  "version": "1.5.9",
   "description": "Shippo connects you to USPS, UPS, FedEx, DHL, and 40+ carriers, so you can handle a shipment end to end right in Antigravity.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
