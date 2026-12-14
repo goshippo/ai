@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+`package.json:version` 1.5.8 -> 1.5.10 (1.5.9 is reserved for a release already in review). Ships a new icon in the Claude app-plugin release.
+
+### Changed
+- Every icon this repo ships is now the navy hippo on a white background, the same mark as the ChatGPT and Codex listing: the Claude plugin icon (`providers/claude/plugin/.claude-plugin/icon.png`, now 1024 px), the Antigravity logo (`providers/antigravity/plugin/assets/logo.svg`), and the MCP bridge icons (`tools/modelcontextprotocol/shippo_icon.png` and `assets/shippo-logo.png`, which ship with the next bridge release).
+
+### Added
+- `tests/brand-icons.test.js` (`npm run test:brand-icons`, part of `npm test`) reads each icon's pixels, or the SVG's paint, and fails when an icon has a transparent background, is not square, still uses the old green, or when the Claude icon is outside the 512 to 2048 px the Claude directory accepts.
+
+## 1.5.8
+
 `package.json:version` 1.5.7 -> 1.5.8 and ClawHub bundle 1.4.6 -> 1.4.7. Ships the corrections below to the Claude app-plugin release, the knowledge pack (`shippo-knowledge-pack.md`) and the ClawHub digest. They come from a line-by-line check of every skill, shared reference and repo doc against the live hosted MCP operation schemas, the public API spec and the live docs, followed by a second, independent verification pass that also re-read every file in full.
 
 ### Fixed
