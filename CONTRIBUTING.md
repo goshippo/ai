@@ -129,7 +129,7 @@ Run locally:
 ```bash
 node scripts/eval-skill-triggering.js --dry-run    # prints the plan, no API calls
 node scripts/eval-skill-triggering.js --limit 4    # smoke test on 4 prompts
-node scripts/eval-skill-triggering.js              # full 73-prompt run (costs tokens)
+node scripts/eval-skill-triggering.js              # full run (costs tokens)
 ```
 
 Or trigger the GitHub Action manually: Actions → "Skill triggering eval" → Run workflow. Requires `ANTHROPIC_API_KEY` secret. The eval also runs on every pull request and is a required check (`eval`) on main; it does the model run only when skill-relevant files change, and skips with success for fork and Dependabot PRs.

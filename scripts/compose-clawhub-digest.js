@@ -70,6 +70,11 @@ async function loadCanonicalBody(skillName) {
   // nest correctly under the digest's ## section header.
   body = body.replace(/^(#+) /gm, '#$1 ');
 
+  // Skills name shared references relative to their own folder
+  // (`../shippo/references/x.md`). The digest is the shippo skill itself, so
+  // its bundled references sit at `references/x.md`.
+  body = body.replace(/`\.\.\/shippo\/references\//g, '`references/');
+
   return body.trimEnd();
 }
 

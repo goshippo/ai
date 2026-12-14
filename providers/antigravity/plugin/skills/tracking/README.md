@@ -8,7 +8,7 @@
 
 *Editing this skill? Edit [`SKILL.md`](SKILL.md): that's the contract the assistant loads. This README is human-facing orientation only; don't duplicate canonical facts here.*
 
-Track packages across carriers, view tracking history, and register webhooks for push updates via the Shippo API. Call `GetTrack` with a lowercase carrier token (`usps`, `ups`, `fedex`, `dhl_express`) and a tracking number to retrieve current status, ETA, and chronological event history. Tracking status uses six standard values, `PRE_TRANSIT`, `TRANSIT`, `DELIVERED`, `RETURNED`, `FAILURE`, `UNKNOWN`: and an event may include a `substatus` object (it can be null) with `code`, `text`, and an `action_required` boolean that flags shipments needing intervention. To find trackable packages, call `ListTransactions` and filter for `object_status: SUCCESS`. To receive push updates, register a webhook via `createWebhook` with `event: track_updated`.
+Track packages across carriers, view tracking history, and register webhooks for push updates via the Shippo API. Call `GetTrack` with a lowercase carrier token (`usps`, `ups`, `fedex`, `dhl_express`) and a tracking number to retrieve current status, ETA, and chronological event history. Tracking status uses six standard values, `PRE_TRANSIT`, `TRANSIT`, `DELIVERED`, `RETURNED`, `FAILURE`, `UNKNOWN`: and an event may include a `substatus` object (it can be null) with `code`, `text`, and an `action_required` boolean that flags shipments needing intervention. To find trackable packages, call `ListTransactions` and filter for `object_status: SUCCESS`. To receive push updates, register a webhook via `createWebhook` with `event: track_updated`. **Every webhook change and every `CreateTrack` call is confirmed with the user first** (see the Webhook Confirmation Gate in SKILL.md).
 
 ## When to use
 
@@ -34,4 +34,4 @@ Track packages across carriers, view tracking history, and register webhooks for
 
 - `label-purchase`: generates the tracking number in the first place
 - `batch-shipping`: for tracking many packages from a batch
-- `shippo/references/carrier-guide.md`: carrier-token mapping (`usps`, `ups`, `fedex`, `dhl_express`) and tracking number format hints
+- `../shippo/references/carrier-guide.md`: carrier-token mapping (`usps`, `ups`, `fedex`, `dhl_express`) and tracking number format hints

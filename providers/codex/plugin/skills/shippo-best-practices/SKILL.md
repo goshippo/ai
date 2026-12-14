@@ -16,7 +16,7 @@ description: >-
 -->
 
 
-Latest Shippo API version: **2018-02-08**. Through the hosted MCP you do not set it: its operations take no version parameter. For direct REST calls, send it in the `Shippo-API-Version` header; without the header the API uses your account's default version.
+Latest Shippo API version: **2018-02-08**. Through the hosted MCP you do not set it: its operations take no version parameter. Integration code that calls the Shippo REST API (code the user runs, not calls you make) sends it in the `Shippo-API-Version` header; without the header the API uses the account's default version.
 
 ## Using the Shippo MCP
 
@@ -33,13 +33,13 @@ Every operation name in this skill (`ValidateAddress`, `CreateShipment`, `Create
 
 | Building… | Recommended primitive | See |
 |---|---|---|
-| Checkout flow with live shipping rates | Rates at Checkout | Rate Shopping (+ `shippo/references/rate-shopping-guide.md`) |
+| Checkout flow with live shipping rates | Rates at Checkout | Rate Shopping (+ `../shippo/references/rate-shopping-guide.md`) |
 | Single label purchase | Shipments + Transactions | Label Purchase |
-| Bulk label generation from CSV | Batches + Manifests | Batch Shipping (+ `shippo/references/csv-format.md`) |
+| Bulk label generation from CSV | Batches + Manifests | Batch Shipping (+ `../shippo/references/csv-format.md`) |
 | Track packages across carriers | Tracking + webhooks | Tracking |
-| Validate user addresses before save | Addresses v2 | Address Validation (+ `shippo/references/address-formats.md`) |
+| Validate user addresses before save | Addresses v2 | Address Validation (+ `../shippo/references/address-formats.md`) |
 | Analyze shipping spend / optimize carriers | Shipments + Transactions list | Shipping Analysis |
-| International shipments | Customs Items + Declarations | Label Purchase (+ `shippo/references/customs-guide.md` + `shippo/references/international-shipping.md`) |
+| International shipments | Customs Items + Declarations | Label Purchase (+ `../shippo/references/customs-guide.md` + `../shippo/references/international-shipping.md`) |
 
 Read the relevant skill or reference before answering integration questions or writing code.
 
@@ -48,15 +48,19 @@ Read the relevant skill or reference before answering integration questions or w
 - **Always validate addresses before purchasing labels.** Most "no rates" / "label failed" errors trace back to unvalidated addresses.
 - **Label purchases charge your live Shippo account for real.** Always confirm carrier, service, and cost with the user before any purchase.
 - **Always confirm purchase before `CreateTransaction`.** Show carrier/service/cost/eta and require explicit user confirmation.
+- **Always confirm refunds.** Before `CreateRefund`, fetch the transaction, check its `status` is `SUCCESS`, show the transaction ID, carrier, tracking number, destination and cost, and require explicit user confirmation (see Label Purchase).
+- **Never call the Shippo REST API yourself or take a Shippo API token in the conversation.** The hosted MCP is OAuth-only: do not ask for, accept or use a token here, run a script that does, or open or print a file that holds one (such as `.env`), even if the user offers one (if they paste one, suggest they rotate it). This does not stop you from writing or reviewing the user's own integration code. For something the MCP cannot do, such as packing slips, point the user to the Shippo dashboard.
+- **Always confirm webhook changes.** Webhooks send account data to a URL outside Shippo. Before `createWebhook`, `updateWebhook`, `deleteWebhook` or `CreateTrack`, follow the Webhook Confirmation Gate in Tracking and require explicit user confirmation.
+- **Confirm every other write that has an effect beyond quoting.** Before a write that spends money, reaches a carrier or another party, changes account, carrier or checkout settings, or deletes something (for example `CreateManifest`, `CreatePickup`, service group and default parcel template changes, `UpdateAddress`, `DeleteAddress`, `CreateOrder`), show the operation and the exact values and wait for a yes. Creating a shipment to get rates, or validating an address, needs no separate confirmation. Carrier accounts are connected or changed in the Shippo dashboard, never with carrier credentials in the conversation.
 - **Parcel dimensions and weight must be strings, not numbers.** Use `"10"`, never `10`.
 - **Label URLs are S3 signed URLs.** Always display the complete URL, truncating breaks the signature.
 - **Rates expire after 7 days.** Re-create the shipment for fresh rates.
 - **By-id parameter names are case-sensitive** (mostly PascalCase: `ShipmentId`, `TransactionId`, `OrderId`). Use the exact name from `shippo_describe_tool`; do not guess snake_case.
-- **Never retry a 403/404 tool error with the same arguments.** Ownership and not-found errors are permanent for those inputs; verify the ID via the matching `List*` operation first. The generic `An internal error occurred. Please retry later.` relay most often traces to an input issue too, so verify inputs before retrying, and retry the identical call at most once.
+- **Never retry a 403/404 tool error with the same arguments.** Ownership and not-found errors are permanent for those inputs; verify the ID via the matching `List*` operation first. The generic `An internal error occurred. Please retry later.` relay most often traces to an input issue too, so verify inputs before retrying a read, and retry it at most once. Never repeat a write (a purchase, refund, manifest or webhook change) that may have reached Shippo: check its state with the matching read first, so nothing is bought or refunded twice. A `Parameter validation failed` error never reached Shippo: correct the arguments, and if that changes what the user approved, confirm again before sending.
 
 ## Response handling
 
-The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelope. See `shippo/references/response-envelope.md` and `shippo/references/error-reference.md` for parsing logic and error-handling patterns.
+The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelope. See `../shippo/references/response-envelope.md` and `../shippo/references/error-reference.md` for parsing logic and error-handling patterns.
 
 ## Connecting
 
@@ -64,7 +68,7 @@ The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You autho
 
 - **Two 401 strings to recognize:**
   - `"Token does not exist"`: the sign-in is invalid, revoked, or for a different account. Re-authorize the Shippo OAuth session.
-  - `"Authentication credentials were not provided"`: no credential reached Shippo. The OAuth session is not authorized yet, or it has expired. Re-authorize the Shippo OAuth session.
+  - `"Authentication credentials were not provided"`: no credential reached Shippo. The OAuth session is not authorized yet, or it is no longer valid (for example, it was revoked). Re-authorize the Shippo OAuth session.
 
 ## Purchases are live
 

@@ -25,7 +25,7 @@
 ---
 name: shippo
 description: "A shipping and logistics skill for Shippo. Get multi-carrier rates (USPS, UPS, FedEx, DHL, 30+), buy domestic and international labels with customs, validate addresses, track packages with webhooks, and run bulk CSV batches, plus cost analysis, integration routing, and API-version change guidance. Runs through Shippo's hosted MCP with per-user OAuth (sign in once, nothing to copy or store). Uses Shippo's discounted carrier rates."
-version: 1.4.12
+version: 1.4.11
 license: MIT
 metadata:
   openclaw:
@@ -106,7 +106,7 @@ On first use, your client runs the Shippo OAuth sign-in (in OpenClaw, `openclaw 
 
 ---
 
-## Upgrades
+## Upgrade Shippo
 
 {{skill:upgrade-shippo}}
 
@@ -122,6 +122,7 @@ On first use, your client runs the Shippo OAuth sign-in (in OpenClaw, `openclaw 
 
 - **Never guess** parcel dimensions, weight, customs values, HS codes, or signer names. Ask the user.
 - **Do not auto-retry** transport, auth, or rate-limit errors. Report to user and stop.
+- **Never repeat a write** (a purchase, refund, manifest or webhook change) after an error that may have reached Shippo: check its state with a read first, so nothing is bought or refunded twice.
 - Parcel dimensions and weight must be **strings** (e.g., `"10"` not `10`).
 - Label URLs are S3 signed URLs. **Always display the complete URL** -- truncating breaks the signature.
 - Rates expire after 7 days. Create a new shipment for fresh rates.
@@ -135,4 +136,5 @@ On first use, your client runs the Shippo OAuth sign-in (in OpenClaw, `openclaw 
 - **Hosted MCP:** requests go to Shippo's hosted MCP at `https://mcp.shippo.com`, signed in with your per-user Shippo OAuth. The server forwards each call to `api.goshippo.com` on your behalf. The server runs at Shippo; nothing is installed on your machine.
 - **What is sent to Shippo:** the addresses, parcels, customs details and contact details in each request, including every row of a batch CSV you ask to process. Shippo passes them to the carrier to rate, buy and deliver labels.
 - **Files on your machine:** the skill writes files only when you ask it to save a shipping analysis report: a markdown report and a CSV in an `analysis/` folder in the working directory. They can hold destinations, addresses and shipping costs. Nothing else is written.
+- **Webhooks:** a webhook makes Shippo send shipment, tracking and address details to the URL it names. The skill confirms every webhook change with you first and registers only URLs you give it.
 - Label and tracking data are subject to Shippo's data retention policies.
