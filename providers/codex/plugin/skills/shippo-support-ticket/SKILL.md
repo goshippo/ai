@@ -155,7 +155,7 @@ token + tracking number) for `tracking_status`, `tracking_history[]`, and `eta`.
   carrier/service-dependent, so **read the actual response fields rather than
   assuming names**: see Label Purchase for the common added-service options
   (signature, insurance, Saturday delivery) and
-  `shippo/references/carrier-guide.md` for per-carrier availability. Surface
+  `../shippo/references/carrier-guide.md` for per-carrier availability. Surface
   only what is actually present; omit the rest.
 - **`messages` noise:** a shipment's `messages` array often carries routine
   "carrier doesn't support option" / "out of service area" entries. These are
@@ -202,7 +202,7 @@ fill the matching section of the output. Skip branches that don't apply.
   registration status; an incomplete registration is the usual "no rates" cause.
 - **`tracking_webhook`**: `listWebhooks` + `getWebhook`. Report whether an
   `active` webhook exists with `event` `track_updated` or `all` (the catch-all
-  also delivers tracking events), and the configured `url`.
+  also delivers tracking events), and the configured `url` with any query string removed (it can hold a secret token).
 
 ## Timeline to compute
 
@@ -296,7 +296,7 @@ ISSUE-SPECIFIC FINDINGS
   [customs_international] Contents type: <...>; Incoterm: <...>;
                          Items missing HS code/value: <list or "none">
   [carrier_account]      Carrier: <...>; Active: <yes/no>; Registration: <status>
-  [tracking_webhook]     Active webhook for tracking events: <yes/no>; URL: <...>
+  [tracking_webhook]     Active webhook for tracking events: <yes/no>; URL (no query string): <...>
 
 TRACKING HISTORY (most recent first)
   <status_date>  <status>  <location>  <substatus/text>

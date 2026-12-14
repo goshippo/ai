@@ -104,7 +104,7 @@ function main() {
     const m = stripFrontmatterAndBanner(fs.readFileSync(rp, 'utf8')).match(/^#\s+(.+)$/m);
     if (m) refTitles[name] = m[1].trim();
   }
-  body = body.replace(/`(?:shippo\/)?references\/([a-z0-9-]+)\.md`/g, (full, slug) =>
+  body = body.replace(/`(?:\.\.\/)?(?:shippo\/)?references\/([a-z0-9-]+)\.md`/g, (full, slug) =>
     refTitles[slug]
       ? 'the "' + refTitles[slug] + '" section in the Reference Guides below'
       : 'the Reference Guides section below');

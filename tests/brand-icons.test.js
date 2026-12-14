@@ -20,6 +20,8 @@ const PNG_ICONS = [
   { file: 'providers/claude/plugin/.claude-plugin/icon.png', minSize: 512, maxSize: 2048 },
   { file: 'tools/modelcontextprotocol/shippo_icon.png' },
   { file: 'tools/modelcontextprotocol/assets/shippo-logo.png' },
+  // The ClawHub skill icon; the bundle's agents/openai.yaml points at it.
+  { file: 'providers/clawhub/skills/shippo/assets/icon.png' },
 ];
 const SVG_ICONS = ['providers/antigravity/plugin/assets/logo.svg'];
 
@@ -120,3 +122,20 @@ for (const file of SVG_ICONS) {
     assert.ok(!/<image\b/.test(svg), 'logo must be vector paths, not an embedded image');
   });
 }
+
+// Every image under providers/ and tools/ ships in a plugin, the ClawHub bundle
+// or the MCP bridge, so each one must be in the lists above.
+test('every image under providers/ and tools/ is checked here', () => {
+  const found = [];
+  const walk = dir => {
+    for (const entry of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      if (entry.name === 'node_modules') continue;
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(rel);
+      else if (/\.(png|svg|jpe?g|gif|webp|ico)$/i.test(entry.name)) found.push(rel);
+    }
+  };
+  walk('providers');
+  walk('tools');
+  assert.deepEqual(found.sort(), [...PNG_ICONS.map(i => i.file), ...SVG_ICONS].sort());
+});
