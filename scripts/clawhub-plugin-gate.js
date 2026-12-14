@@ -4,7 +4,8 @@
 // Decides whether the Publish OpenClaw plugin workflow publishes @shippo/shippo
 // to ClawHub. Publishing is outward-facing, so every unclear case fails closed:
 //   - publish only when the plugin version is ABOVE the registry's latest;
-//   - skip when the registry already has this version (a merge with no bump);
+//   - skip when the registry already has this version (a merge with no bump),
+//     and say so in already_latest, so a re-run can check the listed files;
 //   - refuse a version below the registry's latest (never a downgrade);
 //   - refuse when the registry did not answer, or answered without a latest;
 //   - refuse when the plugin's package.json, openclaw.plugin.json and the repo's
@@ -14,16 +15,21 @@
 // Usage (CI):
 //   node scripts/clawhub-plugin-gate.js --plugin providers/openclaw/plugin \
 //     --root-package package.json --inspect "$RUNNER_TEMP/inspect.json"
-// Prints the reason, writes publish=true|false and version=<v> to $GITHUB_OUTPUT
-// when set, and exits 1 on a refusal.
+// Prints the reason, writes publish=true|false, already_latest=true|false and
+// version=<v> to $GITHUB_OUTPUT when set, and exits 1 on a refusal.
+//
+//   node scripts/clawhub-plugin-gate.js --latest-of "$RUNNER_TEMP/inspect.json"
+// Prints the registry's latest version from a saved answer, or an empty line.
 
 const fs = require('fs');
 const path = require('path');
 
-const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
+// Exactly x.y.z: no leading zeros and no surrounding space, so two different
+// strings never compare as the same version.
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 function parseVersion(v) {
-  const m = typeof v === 'string' ? SEMVER.exec(v.trim()) : null;
+  const m = typeof v === 'string' ? SEMVER.exec(v) : null;
   return m ? m.slice(1, 4).map(Number) : null;
 }
 
@@ -50,7 +56,7 @@ function registryLatest(inspect) {
  * @param {string|null} input.manifestVersion its openclaw.plugin.json version
  * @param {string|null} input.rootVersion     the repo's package.json version
  * @param {object|null} input.inspect         parsed registry answer, or null if none
- * @returns {{action: 'publish'|'skip'|'refuse', version: string|null, reason: string}}
+ * @returns {{action: 'publish'|'skip'|'refuse', version: string|null, reason: string, alreadyLatest?: boolean}}
  */
 function decide({ pluginExists, pluginVersion, manifestVersion, rootVersion, inspect }) {
   if (!pluginExists) {
@@ -74,7 +80,7 @@ function decide({ pluginExists, pluginVersion, manifestVersion, rootVersion, ins
   }
   const order = compareVersions(v, latest);
   if (order === 0) {
-    return { action: 'skip', version: pluginVersion, reason: `ClawHub already serves @shippo/shippo ${pluginVersion} as latest; nothing to publish.` };
+    return { action: 'skip', version: pluginVersion, alreadyLatest: true, reason: `ClawHub already serves @shippo/shippo ${pluginVersion} as latest; nothing to publish.` };
   }
   if (order < 0) {
     return { action: 'refuse', version: pluginVersion, reason: `the plugin version ${pluginVersion} is lower than ClawHub's latest ${latestText}; publishing it would be a downgrade.` };
@@ -95,6 +101,12 @@ function main(argv) {
     const i = argv.indexOf(name);
     return i >= 0 ? argv[i + 1] : null;
   };
+  // --latest-of <inspect.json>: print the registry's latest version (or nothing).
+  const latestOf = arg('--latest-of');
+  if (latestOf) {
+    process.stdout.write(`${registryLatest(readJson(latestOf)) || ''}\n`);
+    return 0;
+  }
   const pluginDir = arg('--plugin') || 'providers/openclaw/plugin';
   const rootPackage = arg('--root-package') || 'package.json';
   const inspectFile = arg('--inspect');
@@ -112,7 +124,10 @@ function main(argv) {
   });
   console.log(result.reason);
   if (process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `publish=${result.action === 'publish'}\nversion=${result.version || ''}\n`);
+    fs.appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `publish=${result.action === 'publish'}\nalready_latest=${result.alreadyLatest === true}\nversion=${result.version || ''}\n`
+    );
   }
   return result.action === 'refuse' ? 1 : 0;
 }

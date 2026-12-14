@@ -178,10 +178,10 @@ When adding a cross-tool prerequisite to a skill, do **NOT** also add it to an M
 
 ## Releasing to ClawHub
 
-Both ClawHub listings publish from `main` by workflow; nobody publishes by hand. To retry after a transient error, re-run the workflow with `workflow_dispatch`.
+Both ClawHub listings publish from `main` by workflow; nobody publishes by hand. To retry after a transient error, re-run the workflow, or start it with `workflow_dispatch` on `main`.
 
 - **Skill `shippo`** (https://clawhub.ai/shippo/shippo): `publish-clawhub.yml` publishes the bundle in `providers/clawhub/skills/shippo/` when its version (the `SKILL.md.template` frontmatter) changes on main. The slug is `shippo`, set with `--slug shippo`; new versions are updates under the same slug.
-- **Plugin `@shippo/shippo`** (https://clawhub.ai/plugins/@shippo/shippo): `publish-clawhub-plugin.yml` publishes `providers/openclaw/plugin/` when its version, which `npm run sync` stamps from `package.json`, is above ClawHub's latest. So each plugin release publishes it once. `scripts/clawhub-plugin-gate.js` refuses a downgrade, a run without an answer from ClawHub, and a plugin whose `package.json`, `openclaw.plugin.json` and the repo's `package.json` disagree. The workflow runs the full Validate workflow and `clawhub package validate` first, and afterwards checks that ClawHub serves the new version as latest with every file the dry run counted.
+- **Plugin `@shippo/shippo`** (https://clawhub.ai/plugins/@shippo/shippo): `publish-clawhub-plugin.yml` publishes `providers/openclaw/plugin/` when its version, which `npm run sync` stamps from `package.json`, is above ClawHub's latest. So each plugin release publishes it once. `scripts/clawhub-plugin-gate.js` refuses a downgrade, a run without an answer from ClawHub, and a plugin whose `package.json`, `openclaw.plugin.json` and the repo's `package.json` disagree. The workflow runs the full Validate workflow and `clawhub package validate` first, and afterwards checks that ClawHub serves the new version as latest with the folder's files: the count a dry run gives, the icon and the manifest, and the same SHA-256 for every listed file (`scripts/clawhub-plugin-verify.js`). A manual run on a branch other than `main` does nothing. A publish can land after the step that waits for it has timed out, so a re-run never publishes the same version twice: when ClawHub already serves the version, it only runs that file check.
 
 ## Releasing the app-plugin ZIP (Claude apps)
 

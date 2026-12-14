@@ -18,7 +18,10 @@ concurrency:
   # never cancel a push-to-main run, since two main pushes landing seconds apart
   # would otherwise auto-cancel the earlier one and leave a misleading
   # "cancelled" Validate on main even though the commit is validated elsewhere.
-  group: validate-${{ github.event.pull_request.number || github.ref }}
+  # github.workflow is the calling workflow's name when Validate runs as a gate,
+  # so each publish workflow's Validate queues on its own. Sharing one group on
+  # main would let a third run replace a waiting one, cancelling that publish.
+  group: validate-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
