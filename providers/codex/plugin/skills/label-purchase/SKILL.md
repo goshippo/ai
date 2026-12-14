@@ -175,7 +175,7 @@ Use orders to represent e-commerce fulfillment requests. An order captures the s
 - **`CreateOrder`**: Create an order with line items, shipping address, and order details. It is a write that cannot be deleted through the MCP, so confirm the details first (Workflow step 1).
 - **`GetOrder`**: Retrieve an order by its object_id.
 - **`ListOrders`**: List all orders.
-- **Packing slips:** The Shippo MCP has no packing-slip tool. Packing slips come from the Shippo dashboard: on the Orders page, select the order(s), click **Download (#) Label** in the top right, then **Download Packing Slip(s)**. A packing slip is available once the order has a purchased label (see Workflow step 2). What it shows (store policy, prices) is set under **Settings > Labels & Packing Slips**. Never call the Shippo REST API yourself and never ask for, accept or use a Shippo API token, even if the user offers one (if they paste one, suggest they rotate it): the hosted MCP is OAuth-only.
+- **Packing slips:** The Shippo MCP has no packing-slip tool. Packing slips come from the Shippo dashboard: on the Orders page, select the order(s), click **Download (#) Label** in the top right, then **Download Packing Slip(s)**. A packing slip is available once the order has a purchased label (see Workflow step 2). What it shows (store policy, prices) is set under **Settings > Labels & Packing Slips**. Give only these dashboard steps: never call the Shippo REST API yourself, and never write a REST request or `curl` command for the user to run, even when they ask for one. Never ask for, accept or use a Shippo API token, even if the user offers one (if they paste one, suggest they rotate it): the hosted MCP is OAuth-only.
 
 ### Workflow
 

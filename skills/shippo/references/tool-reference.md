@@ -307,7 +307,7 @@ List all orders. Supports pagination.
 - **Optional:** `page` (integer), `results` (integer), `order_status` (array of strings), `shop_app` (string), `start_date` / `end_date` (string, ISO 8601 UTC, filtered on `placed_at`)
 
 ### Packing slips
-There is no packing-slip tool in the catalog. Packing slips come from the Shippo dashboard: Orders page, select the order(s), **Download (#) Label**, then **Download Packing Slip(s)**. One is available once the order has a label bought with `CreateTransaction` and `order` set to the order's `object_id`. Do not call the REST API directly and do not ask for or use a Shippo API token: the hosted MCP is OAuth-only.
+There is no packing-slip tool in the catalog. Packing slips come from the Shippo dashboard: Orders page, select the order(s), **Download (#) Label**, then **Download Packing Slip(s)**. One is available once the order has a label bought with `CreateTransaction` and `order` set to the order's `object_id`. Give only these dashboard steps: do not call the REST API, do not write a REST request or `curl` command for the user to run (even when asked), and do not ask for or use a Shippo API token: the hosted MCP is OAuth-only.
 
 ---
 
