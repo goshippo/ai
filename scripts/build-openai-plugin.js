@@ -125,10 +125,15 @@ const LISTING_MCP = {
     baseScopes: [],
     defaultScopes: ['*'],
     oidcEnabled: false,
+    // Not in OpenAI's auth field reference, but its "Review your MCP configuration"
+    // step compares them with the live connection and clears them if left out.
+    // Values from https://goshippo.com/.well-known/oauth-authorization-server.
+    scopesSupported: ['*'],
+    tokenEndpointAuthMethodsSupported: ['none'],
   },
 };
 // OAuth field names in the MCP auth block that are not credentials.
-const MCP_NON_CREDENTIAL_KEYS = new Set(['authorizationUrl', 'tokenUrl', 'registrationUrl', 'tokenEndpointAuthMethod', 'authorizationServerBase']);
+const MCP_NON_CREDENTIAL_KEYS = new Set(['authorizationUrl', 'tokenUrl', 'registrationUrl', 'tokenEndpointAuthMethod', 'tokenEndpointAuthMethodsSupported', 'authorizationServerBase']);
 const SKILLS_FIELD = './skills/';
 const OPENAI_YAML_REL = 'agents/openai.yaml';
 const REFS_REL = 'shippo/references';

@@ -307,6 +307,8 @@ test('the package declares the listing MCP server: one server, exact URL, OAuth 
     baseScopes: [],
     defaultScopes: ['*'],
     oidcEnabled: false,
+    scopesSupported: ['*'],
+    tokenEndpointAuthMethodsSupported: ['none'],
   });
   const manifest = JSON.parse(fs.readFileSync(path.join(DEFAULTS.sourceDir, '.codex-plugin', 'plugin.json'), 'utf8'));
   assert.equal(manifest.mcpServers, './.mcp.json');
@@ -332,6 +334,8 @@ test('rejects a package without the listing MCP declaration, or with a changed o
   // Leaving out a live setting clears it when the version goes live; without "*" Shippo refuses the sign-in.
   assertRejects(withCopy(o => editMcp(o, (d, srv) => { delete srv.extensions['com.openai'].auth.defaultScopes; })), /auth must be exactly/);
   assertRejects(withCopy(o => editMcp(o, (d, srv) => { srv.extensions['com.openai'].auth.resource = 'https://mcp.shippo.com/'; })), /auth must be exactly/);
+  assertRejects(withCopy(o => editMcp(o, (d, srv) => { delete srv.extensions['com.openai'].auth.scopesSupported; })), /auth must be exactly/);
+  assertRejects(withCopy(o => editMcp(o, (d, srv) => { srv.extensions['com.openai'].auth.tokenEndpointAuthMethodsSupported = ['client_secret_basic']; })), /auth must be exactly/);
   assertRejects(withCopy(o => writeFile(o.sourceDir, 'mcp.json', '{"mcpServers":{}}\n')), /mcp\.json is not allowed: a Codex-format package declares its MCP server in the root \.mcp\.json/);
 });
 

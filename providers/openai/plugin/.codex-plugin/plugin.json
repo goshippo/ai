@@ -1,6 +1,6 @@
 {
   "name": "app-6a3be8ce7d0c81918cb8bcc8f6d0008e",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "description": "Shipping, without the busywork.\n\nShippo connects you to USPS, UPS, FedEx, DHL, and 40+ carriers, so you can handle a shipment end to end right inside ChatGPT. Compare live rates and pick the cheapest or best option, buy and print labels (domestic and international, with customs declarations), validate and standardize addresses, and track packages across carriers.\n\nJust ask in plain language: rate-shop a parcel, buy the right label, check a delivery status, or confirm an address before you ship. Whether you run a store or just need to send a package, Shippo turns a pile of carrier accounts into one simple conversation.",
   "author": {
     "name": "Shippo"

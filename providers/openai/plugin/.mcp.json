@@ -18,7 +18,13 @@
             "defaultScopes": [
               "*"
             ],
-            "oidcEnabled": false
+            "oidcEnabled": false,
+            "scopesSupported": [
+              "*"
+            ],
+            "tokenEndpointAuthMethodsSupported": [
+              "none"
+            ]
           }
         }
       }
