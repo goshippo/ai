@@ -12,6 +12,10 @@ const h = require('../scripts/eval-skill-triggering.js');
 const PLUGIN = path.join(__dirname, '..', 'providers', 'claude', 'plugin');
 const readJson = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
+test('--mcp real without the bearer secret stops with exit 3, the connector code', () => {
+  assert.throws(() => h.resolveMcpMode('real', {}), (err) => err.exitCode === 3 && /SHIPPO_MCP_EVAL_BEARER/.test(err.message));
+});
+
 test('auto mode is real only when the bearer env var is set', () => {
   assert.equal(h.resolveMcpMode('auto', {}), 'none');
   assert.equal(h.resolveMcpMode('auto', { [h.BEARER_ENV]: 'x' }), 'real');

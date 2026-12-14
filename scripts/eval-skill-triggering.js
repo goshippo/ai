@@ -222,7 +222,8 @@ function resolveStaggerMs(staggerMs, mode) {
 function resolveMcpMode(mcp, env = process.env) {
   if (mcp === 'auto') return env[BEARER_ENV] ? 'real' : 'none';
   if (mcp === 'real') {
-    if (!env[BEARER_ENV]) throw new Error(`--mcp real needs the ${BEARER_ENV} environment variable`);
+    // exit 3, the connector code: a missing secret is a connector problem, not a crash.
+    if (!env[BEARER_ENV]) throw Object.assign(new Error(`--mcp real needs the ${BEARER_ENV} environment variable`), { exitCode: 3 });
     return 'real';
   }
   if (mcp === 'none') return 'none';
@@ -1264,7 +1265,7 @@ if (require.main === module) {
     if (!(err && err.summaryWritten)) {
       // A crash: still replace the summary, so the PR comment says so instead
       // of keeping an older commit's result.
-      writeSummary(formatNotScored('the harness stopped with an error', `\`${mdCell(String((err && err.message) || err)).slice(0, 500)}\` (exit 2; see the run log)`, mainArgs || {}));
+      writeSummary(formatNotScored('the harness stopped with an error', `\`${mdCell(String((err && err.message) || err)).slice(0, 500)}\` (exit ${(err && err.exitCode) || 2}; see the run log)`, mainArgs || {}));
     }
     process.exit((err && err.exitCode) || 2);
   });
