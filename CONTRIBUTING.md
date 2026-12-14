@@ -136,6 +136,28 @@ Or trigger the GitHub Action manually: Actions → "Skill triggering eval" → R
 
 Pass thresholds: ≥80% overall pass rate AND ≤20% false-positive rate.
 
+### The connector, run gating and local runs
+
+The plugin's Shippo connector signs in with OAuth, which a CI run cannot complete. Without a signed-in connector, Claude Code reports the server as `needs-auth`, and current models stop to ask the user to sign in instead of loading a skill, so the eval would measure the missing sign-in. The eval wires the connector itself (`--mcp`):
+
+- `real` (CI): the eval copies `providers/claude/plugin` to a temp folder and points the copy's connector at `--mcp-url` (a Shippo test environment) with a static `Authorization: Bearer ${SHIPPO_MCP_EVAL_BEARER}` header. The header holds the variable's name and Claude Code expands it when it connects, so the token is never written to disk. The value is the `SHIPPO_MCP_EVAL_BEARER` repository secret, a grant for a dedicated test account. CI passes `--mcp real`, so a missing secret fails the run; manual runs need the secret too. Fork and Dependabot PRs skip the eval, so the secret never reaches them. The harness replaces the secret's value with `[redacted]` in everything it writes.
+- `none`: no connector, skills only. Its results are not comparable with `real` runs.
+- `auto` (the script's default): `real` when `SHIPPO_MCP_EVAL_BEARER` is set, otherwise `none`.
+
+In `real` mode the eval asks Claude Code whether the connector connects before any model call (`claude mcp get`, which needs no model call) and stops with exit 3 if it does not. Every run's init event must then show the connector `connected`: a run with any other status, `pending` included, does not count and is run again, and 3 such runs in a row stop the eval with exit 3. Runs start at least 2.5 s apart (`--stagger-ms`, the real-mode default), because the connector's host rate-limits new connections per address.
+
+A run that never answered (a CLI error, a timeout, an exit without a result) is invalid: it is run again without using up an attempt, at most twice per prompt, and a prompt whose runs stay invalid is left out of the score. When more than 5% of runs are invalid the eval exits 2: that is a harness or auth problem, not a skill result. Exit 1 means a pass threshold was missed.
+
+CI pins `--effort medium` (the Opus 5.5 default), so a change in the CLI's default cannot move the baseline; a manual run can pick another level. `CLAUDE_CODE_EFFORT_LEVEL` outranks `--effort`, so the harness leaves it out of the runs' environment when `--effort` is set.
+
+Each run writes `eval-summary.md` (the PR comment, listing each prompt that needs a look once, with every run of it) and `eval-results.json` (every run of every prompt: what activated and through which tool call, the tools called in order, the connector status, and why a run was invalid). CI uploads both as the `skill-eval-results` artifact. Both files are gitignored.
+
+Local runs:
+
+- The eval passes `--setting-sources project`, which skips your user settings. A Claude Code sign-in kept there is not used, so runs fail with "Invalid API key": export `ANTHROPIC_API_KEY` before you run the eval.
+- MCP servers you added at user scope (`claude mcp add -s user`, kept in `~/.claude.json`) are not settings, so they can still load in `real` mode. If one of them is a Shippo connector, a call to it counts as a direct connector call.
+- Without `SHIPPO_MCP_EVAL_BEARER`, `--mcp auto` runs with no connector. To reproduce CI, export a test account's bearer in your shell (never commit it) and pass `--mcp real`.
+
 ## Division of labor: skills vs MCP tool descriptions
 
 Workflow content lives **here** (skills). Per-tool semantics are maintained by Shippo and surfaced through the [MCP server docs](https://docs.goshippo.com/guides/mcp-server). The two surfaces are intentionally disjoint, raw MCP users (Cursor, Claude Desktop with no plugin) get terse but accurate per-tool truth; skill-installed users (ClawHub + Claude Code plugin) get the workflow narrative on skill activation.
