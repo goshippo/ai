@@ -7,6 +7,7 @@
 #   scripts) and tools/modelcontextprotocol, the @shippo/shippo-mcp bridge that
 #   ships to npm and, bundled from its lockfile, inside shippo.dxt.
 # - cooldown skips releases younger than a week; security updates ignore it.
+# - security updates, once enabled in the repo settings, are grouped (npm-security).
 # Labels are left off: the labels this file used to ask for do not exist in the
 # repo, so Dependabot could not apply them (it said so on PR #27).
 version: 2
@@ -38,5 +39,10 @@ updates:
         dependency-type: "production"
       npm-dev:
         dependency-type: "development"
+      # Security fixes (once security updates are on in the repo settings)
+      # arrive as one grouped PR instead of one PR per vulnerable package.
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
     cooldown:
       default-days: 7
