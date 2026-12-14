@@ -118,10 +118,17 @@ const LISTING_MCP = {
     tokenUrl: 'https://goshippo.com/oauth/access_token',
     registrationUrl: 'https://goshippo.com/oauth/clients',
     client: { mode: 'dcr' },
+    // The live connection's settings. An upload that leaves one out clears or
+    // resets it when the version goes live; Shippo accepts only the scope "*".
+    authorizationServerBase: 'https://goshippo.com',
+    resource: 'https://mcp.shippo.com',
+    baseScopes: [],
+    defaultScopes: ['*'],
+    oidcEnabled: false,
   },
 };
 // OAuth field names in the MCP auth block that are not credentials.
-const MCP_NON_CREDENTIAL_KEYS = new Set(['authorizationUrl', 'tokenUrl', 'registrationUrl', 'tokenEndpointAuthMethod']);
+const MCP_NON_CREDENTIAL_KEYS = new Set(['authorizationUrl', 'tokenUrl', 'registrationUrl', 'tokenEndpointAuthMethod', 'authorizationServerBase']);
 const SKILLS_FIELD = './skills/';
 const OPENAI_YAML_REL = 'agents/openai.yaml';
 const REFS_REL = 'shippo/references';
@@ -743,6 +750,13 @@ function checkPackageEntries(errors, files, manifest, canonical) {
   checkMcp(errors, files);
 }
 
+// JSON with object keys sorted at every depth, so key order does not matter.
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (isObject(value)) return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+  return JSON.stringify(value);
+}
+
 // The root .mcp.json must declare the listing's existing MCP connection, exactly.
 function checkMcp(errors, files) {
   const where = MCP_REL;
@@ -788,7 +802,7 @@ function checkMcp(errors, files) {
     return;
   }
   const auth = ext['com.openai'].auth;
-  if (JSON.stringify(auth) !== JSON.stringify(LISTING_MCP.auth)) {
+  if (canonicalJson(auth) !== canonicalJson(LISTING_MCP.auth)) {
     errors.push(`${where}: extensions["com.openai"].auth must be exactly ${JSON.stringify(LISTING_MCP.auth)} (OAuth with Dynamic Client Registration against the endpoints Shippo publishes; got ${JSON.stringify(auth)})`);
   }
 }

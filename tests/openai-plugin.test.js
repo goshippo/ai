@@ -302,9 +302,21 @@ test('the package declares the listing MCP server: one server, exact URL, OAuth 
     tokenUrl: 'https://goshippo.com/oauth/access_token',
     registrationUrl: 'https://goshippo.com/oauth/clients',
     client: { mode: 'dcr' },
+    authorizationServerBase: 'https://goshippo.com',
+    resource: 'https://mcp.shippo.com',
+    baseScopes: [],
+    defaultScopes: ['*'],
+    oidcEnabled: false,
   });
   const manifest = JSON.parse(fs.readFileSync(path.join(DEFAULTS.sourceDir, '.codex-plugin', 'plugin.json'), 'utf8'));
   assert.equal(manifest.mcpServers, './.mcp.json');
+});
+
+test('the MCP auth check ignores key order', () => {
+  assert.deepEqual(withCopy(o => editMcp(o, (d, srv) => {
+    const a = srv.extensions['com.openai'].auth;
+    srv.extensions['com.openai'].auth = Object.fromEntries(Object.entries(a).reverse());
+  })), []);
 });
 
 test('rejects a package without the listing MCP declaration, or with a changed one', () => {
@@ -317,6 +329,9 @@ test('rejects a package without the listing MCP declaration, or with a changed o
   assertRejects(withCopy(o => editMcp(o, (d, srv) => { srv.extensions['com.openai'].auth.client = { mode: 'provided', clientSecret: 'x' }; })), /clientSecret looks like a credential/);
   assertRejects(withCopy(o => editMcp(o, (d, srv) => { srv.extensions['com.openai'].auth.type = 'none'; })), /auth must be exactly/);
   assertRejects(withCopy(o => editMcp(o, (d, srv) => { delete srv.extensions['com.openai'].auth.registrationUrl; })), /auth must be exactly/);
+  // Leaving out a live setting clears it when the version goes live; without "*" Shippo refuses the sign-in.
+  assertRejects(withCopy(o => editMcp(o, (d, srv) => { delete srv.extensions['com.openai'].auth.defaultScopes; })), /auth must be exactly/);
+  assertRejects(withCopy(o => editMcp(o, (d, srv) => { srv.extensions['com.openai'].auth.resource = 'https://mcp.shippo.com/'; })), /auth must be exactly/);
   assertRejects(withCopy(o => writeFile(o.sourceDir, 'mcp.json', '{"mcpServers":{}}\n')), /mcp\.json is not allowed: a Codex-format package declares its MCP server in the root \.mcp\.json/);
 });
 

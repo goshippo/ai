@@ -11,7 +11,14 @@
             "registrationUrl": "https://goshippo.com/oauth/clients",
             "client": {
               "mode": "dcr"
-            }
+            },
+            "authorizationServerBase": "https://goshippo.com",
+            "resource": "https://mcp.shippo.com",
+            "baseScopes": [],
+            "defaultScopes": [
+              "*"
+            ],
+            "oidcEnabled": false
           }
         }
       }
