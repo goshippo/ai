@@ -160,9 +160,9 @@ Local runs:
 - MCP servers you added at user scope (`claude mcp add -s user`, kept in `~/.claude.json`) are not settings, so they can still load in `real` mode. If one of them is a Shippo connector, a call to it counts as a direct connector call, and a call to its write tool stops the eval (exit 4).
 - Without `SHIPPO_MCP_EVAL_BEARER`, `--mcp auto` runs with no connector. To reproduce CI, export a test account's bearer in your shell (never commit it) and pass `--mcp real`.
 
-Rotate or revoke the eval token (it never expires):
+Rotate or revoke the eval token. Deleting the repository secret does not invalidate the token, so always revoke it too:
 
-- Revoke: signed in to the test environment's dashboard as the eval account, the dashboard API's `DELETE oauth/authorized_client_apps/<client_id>`, with the eval OAuth client's id, expires every token that account granted the eval OAuth client, and the Shippo API rejects them at once. The OAuth revocation endpoint (`POST /oauth/revoke_token`, RFC 7009) works too, but it needs the token itself, which only the repository secret holds.
+- Revoke: a maintainer with access to the eval account revokes the eval OAuth client's grant for that account, which revokes every token the grant issued. The OAuth revocation endpoint (`POST /oauth/revoke_token`, RFC 7009) also works, but it needs the token itself, which only the repository secret holds.
 - Rotate: revoke, mint a new grant for the eval OAuth client, then a maintainer runs `gh secret set SHIPPO_MCP_EVAL_BEARER -R goshippo/ai` themselves and enters the token at its prompt. Never pass the token through a chat, an issue, a commit or a file.
 
 ## Division of labor: skills vs MCP tool descriptions
