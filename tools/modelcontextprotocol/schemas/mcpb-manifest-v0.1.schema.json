@@ -1,5 +1,5 @@
 {
-  "$comment": "Copied unchanged, apart from this comment, from @anthropic-ai/mcpb 2.1.2 (dist/mcpb-manifest-v0.1.schema.json), the official MCP Bundle manifest schema that Claude Desktop extensions follow. Copyright 2025 Anthropic, PBC. MIT License: https://github.com/modelcontextprotocol/mcpb/blob/main/LICENSE",
+  "$comment": "Copied unchanged, apart from this comment, from @anthropic-ai/mcpb 2.1.2 (dist/mcpb-manifest-v0.1.schema.json), the official MCP Bundle manifest schema that Claude Desktop extensions follow. Copyright 2025 Anthropic, PBC. MIT License; its text is in mcpb-LICENSE.txt beside this file (https://github.com/modelcontextprotocol/mcpb/blob/v2.1.2/LICENSE).",
   "type": "object",
   "properties": {
     "$schema": {
