@@ -7,7 +7,7 @@
     "other"
   ],
   "skills": [
-    "skills"
+    "./skills"
   ],
   "configSchema": {
     "type": "object",

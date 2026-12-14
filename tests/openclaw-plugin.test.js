@@ -58,13 +58,18 @@ test('openclaw.plugin.json declares the plugin and one category ClawHub accepts'
 
 test('the skills are declared where ClawHub and OpenClaw look for them', () => {
   // ClawHub builds the plugin page's skill list from the `skills` folders named in the bundle
-  // manifest (.claude-plugin/plugin.json). With none named, the page lists no skills. The value
-  // must be exactly "skills", the folder OpenClaw loads by default: OpenClaw adds any other
-  // spelling ("./skills/") as a second root for the same folder.
-  assert.deepEqual(bundleManifest.skills, ['skills']);
+  // manifest (.claude-plugin/plugin.json). With none named, the page lists no skills. The Claude
+  // plugin manifest schema this file declares wants each path to start with "./". OpenClaw also
+  // loads skills/ by default; it then shows the folder under both spellings and loads each skill
+  // once (checked on OpenClaw 2026.12.11).
+  assert.deepEqual(bundleManifest.skills, ['./skills']);
   // OpenClaw's docs say a native manifest wins over a bundle manifest; OpenClaw 2026.12.11 does
-  // the opposite. A native load reads skills only from this field, so it is declared here too.
-  assert.deepEqual(manifest.skills, ['skills']);
+  // the opposite. A native load reads skills only from this field, so it is declared here too,
+  // written the way OpenClaw's own plugins write it.
+  assert.deepEqual(manifest.skills, ['./skills']);
+  for (const declared of [...bundleManifest.skills, ...manifest.skills]) {
+    assert.ok(fs.statSync(path.join(PLUGIN, declared)).isDirectory(), `${declared} is not a folder in the plugin`);
+  }
   // ClawHub lists each skills/<name>/SKILL.md under a declared folder: the same skills the repo
   // has. (skills/shippo holds the shared references and has no SKILL.md.)
   const withSkillMd = dir => fs.readdirSync(dir, { withFileTypes: true })
