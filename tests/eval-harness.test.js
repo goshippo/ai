@@ -163,3 +163,103 @@ test('a skill outside the plugin (for example one bundled with Claude Code) is r
   skillCall(state, 'shippo:rate-shopping', 1);
   assert.equal(state.activated, 'rate-shopping');
 });
+
+// A run record as runOne returns it; tests override the fields they care about.
+function attemptOf(overrides = {}) {
+  return {
+    activated: null, activationSource: null, mcpDirect: null, otherSkill: null, tools: [],
+    isError: false, sawResult: true, timedOut: false, exitCode: 0, signal: null, error: null,
+    durationMs: 1, stderr: '', response: '',
+    diag: { model: 'claude-opus-5-5', cliVersion: '2.1.346', toolsCount: 1, toolNames: ['Skill'], hasSkillTool: true, mcpServers: [] },
+    ...overrides,
+  };
+}
+
+// runOneWithRetry with a scripted runner instead of claude-cli.
+function scripted(attempts) {
+  const queue = attempts.slice();
+  const runner = async () => attemptOf(queue.length > 1 ? queue.shift() : queue[0]);
+  return { attempts: 3, staggerMs: 0, log: () => {}, runner };
+}
+
+test('a should-not-trigger prompt fails when the model calls the connector directly', () => {
+  const tool = 'mcp__plugin_shippo_shippo-mcp__shippo_list_tools';
+  assert.equal(h.isCorrect({ shouldTrigger: false, activated: null, mcpDirect: tool }), false);
+  assert.equal(h.isCorrect({ shouldTrigger: false, activated: null, mcpDirect: null }), true);
+});
+
+test('a CLI error, a timeout or an exit without a result is invalid; a decided run is not', () => {
+  assert.match(h.attemptInvalidReason(attemptOf({ isError: true })), /error result/);
+  assert.match(h.attemptInvalidReason(attemptOf({ timedOut: true, sawResult: false, signal: 'SIGKILL' })), /timed out/);
+  assert.match(h.attemptInvalidReason(attemptOf({ sawResult: false, exitCode: 1 })), /without a result \(exit 1\)/);
+  assert.match(h.attemptInvalidReason(attemptOf({ error: 'spawn claude ENOENT' })), /spawn error/);
+  assert.equal(h.attemptInvalidReason(attemptOf()), null, 'a run that ended with a result');
+  // Stopped by the harness on a decision: no result event, still valid.
+  assert.equal(h.attemptInvalidReason(attemptOf({ activated: 'tracking', sawResult: false, signal: 'SIGTERM', exitCode: null })), null);
+  assert.equal(h.attemptInvalidReason(attemptOf({ mcpDirect: 'mcp__shippo-mcp__shippo_list_tools', sawResult: false, signal: 'SIGTERM' })), null);
+});
+
+test('an invalid run is run again without using an attempt, and every run is kept', async () => {
+  const c = { skill: 'tracking', shouldTrigger: false, prompt: 'Explain TCP' };
+  const r = await h.runOneWithRetry(c, scripted([{ isError: true, sawResult: true }, {}]), '[t]');
+  assert.equal(r.invalid, false);
+  assert.equal(r.attempts, 1, 'the invalid run did not use up an attempt');
+  assert.equal(r.attemptLog.length, 2);
+  assert.match(r.attemptLog[0].invalidReason, /error result/);
+  assert.equal(r.attemptLog[1].invalidReason, null);
+  assert.equal(h.isCorrect(r), true);
+});
+
+test('a prompt whose runs stay invalid is left unscored after the capped retries', async () => {
+  const c = { skill: 'tracking', shouldTrigger: false, prompt: 'Explain TCP' };
+  const r = await h.runOneWithRetry(c, scripted([{ timedOut: true, sawResult: false, signal: 'SIGKILL' }]), '[t]');
+  assert.equal(r.invalid, true);
+  assert.equal(r.attemptLog.length, h.MAX_INVALID_RETRIES + 1);
+});
+
+test('every attempt is recorded, not only the last', async () => {
+  const c = { skill: 'tracking', shouldTrigger: true, prompt: 'Track it' };
+  const r = await h.runOneWithRetry(c, scripted([{}, { activated: 'rate-shopping' }, { activated: 'tracking' }]), '[t]');
+  assert.equal(r.attempts, 3);
+  assert.deepEqual(r.attemptLog.map((a) => a.activated), [null, 'rate-shopping', 'tracking']);
+  assert.equal(h.isCorrect(r), true);
+});
+
+test('score leaves unscored prompts out and flags more than 5% invalid attempts', () => {
+  const ok = (skill, n = 1) => ({ skill, shouldTrigger: true, activated: skill, invalid: false, attemptLog: Array.from({ length: n }, () => attemptOf({ activated: skill })) });
+  const bad = { skill: 'tracking', shouldTrigger: true, prompt: 'x', invalid: true, invalidReason: 'timed out', attemptLog: [1, 2, 3].map(() => ({ ...attemptOf({ timedOut: true }), invalidReason: 'timed out' })) };
+  const s = h.score([ok('tracking'), ok('rate-shopping', 30), bad]);
+  assert.equal(s.total, 2, 'the unscored prompt is not in the denominator');
+  assert.equal(s.pass, 2);
+  assert.equal(s.notScored, 1);
+  assert.equal(s.attempts, 34);
+  assert.equal(s.invalidAttempts, 3);
+  assert.equal(s.tooManyInvalid, true, '3 of 34 is more than 5%');
+  assert.equal(h.score([ok('tracking', 40), { ...bad, attemptLog: bad.attemptLog.slice(0, 1) }]).tooManyInvalid, false, '1 of 41 is under 5%');
+});
+
+test('each run records the tools it called, in order, and which call loaded the skill', () => {
+  const state = { blocks: new Map(), activated: null, mcpDirect: null, otherSkill: null, text: '' };
+  h.processLine(ev({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'toolu_1', name: 'ToolSearch', input: {} } }), state);
+  h.processLine(ev({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'toolu_2', name: 'Skill', input: {} } }), state);
+  h.processLine(ev({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"skill": "shippo:tracking"}' } }), state);
+  h.processLine(ev({ type: 'content_block_stop', index: 1 }), state);
+  // The full assistant message repeats both calls; they are listed once.
+  h.processLine(JSON.stringify({ type: 'assistant', message: { content: [
+    { type: 'tool_use', id: 'toolu_1', name: 'ToolSearch', input: { query: 'shippo' } },
+    { type: 'tool_use', id: 'toolu_2', name: 'Skill', input: { skill: 'shippo:tracking' } },
+  ] } }), state);
+  assert.deepEqual(state.tools, ['ToolSearch', 'Skill']);
+  assert.equal(state.activated, 'tracking');
+  assert.deepEqual(state.activationSource, { tool: 'Skill', field: 'skill', value: 'shippo:tracking' });
+});
+
+test('a skill name elsewhere in a Skill call input does not activate that skill', () => {
+  const state = { blocks: new Map(), activated: null, mcpDirect: null, otherSkill: null };
+  h.processLine(ev({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', name: 'Skill', input: {} } }), state);
+  h.processLine(ev({ type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '{"skill": "dataviz", "args": "tracking"}' } }), state);
+  assert.equal(state.activated, null, 'nothing activates before the input is complete');
+  h.processLine(ev({ type: 'content_block_stop', index: 0 }), state);
+  assert.equal(state.activated, null);
+  assert.equal(state.otherSkill, 'dataviz');
+});

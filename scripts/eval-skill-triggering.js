@@ -71,6 +71,8 @@ const path = require('path');
 
 const PASS_THRESHOLD = 0.80;   // overall correctness
 const FP_THRESHOLD = 0.20;     // false-positive rate ceiling
+const INVALID_SHARE_LIMIT = 0.05; // more invalid attempts than this: exit 2, the numbers are unreliable
+const MAX_INVALID_RETRIES = 2;    // extra runs per prompt after invalid runs, before it is left unscored
 const BEARER_ENV = 'SHIPPO_MCP_EVAL_BEARER';
 const DEFAULT_MCP_URL = 'https://mcp.shippodev.com';
 const DEFAULT_PLUGIN_DIR = path.join(__dirname, '..', 'providers', 'claude', 'plugin');
@@ -287,8 +289,9 @@ function processLine(rawLine, state) {
   if (evt.type === 'system' && evt.subtype === 'init') {
     state.model = evt.model || null;
     state.cliVersion = evt.claude_code_version || null;
-    state.toolsCount = Array.isArray(evt.tools) ? evt.tools.length : 0;
-    state.hasSkillTool = Array.isArray(evt.tools) && evt.tools.includes('Skill');
+    state.toolNames = Array.isArray(evt.tools) ? evt.tools.slice() : [];
+    state.toolsCount = state.toolNames.length;
+    state.hasSkillTool = state.toolNames.includes('Skill');
     state.mcpServers = Array.isArray(evt.mcp_servers)
       ? evt.mcp_servers.map((m) => ({ name: m.name, status: m.status }))
       : [];
@@ -298,8 +301,10 @@ function processLine(rawLine, state) {
   // Capture the terminal result so we can tell a real triggering miss apart from
   // a CLI/auth FAILURE. An invalid ANTHROPIC_API_KEY makes every run
   // is_error=true with no skill firing, which previously masqueraded as a skill
-  // regression for weeks. score()/main() surface this loudly.
+  // regression for weeks. A run that errors or ends without a result is invalid,
+  // not a miss and not a pass (see attemptInvalidReason).
   if (evt.type === 'result') {
+    state.sawResult = true;
     state.isError = evt.is_error === true;
     if (typeof evt.result === 'string') state.resultText = evt.result;
     return;
@@ -311,6 +316,7 @@ function processLine(rawLine, state) {
     if (e.type === 'content_block_start' && e.content_block && e.content_block.type === 'tool_use') {
       const idx = e.index;
       const name = e.content_block.name || '';
+      noteTool(state, e.content_block.id, name);
       if (isShippoMcpTool(name)) {
         // The model went straight to the connector. Record the first such call;
         // the caller stops the run before it can execute.
@@ -321,29 +327,24 @@ function processLine(rawLine, state) {
       // Some Claude builds use a generic "Skill" tool whose input is { skill_name: "..." };
       // others may name the tool after the skill itself.
       const direct = pluginSkill(name);
-      if (direct) state.activated ||= direct;
+      if (direct) activate(state, direct, { tool: name, field: null, value: name });
       state.blocks.set(idx, { name, jsonBuf: '' });
-      checkInputForSkill(e.content_block.input, state);
+      checkInputForSkill(e.content_block.input, state, name);
       return;
     }
     if (e.type === 'content_block_delta' && e.delta && e.delta.type === 'input_json_delta') {
-      const idx = e.index;
-      const block = state.blocks.get(idx);
-      if (!block) return;
-      block.jsonBuf += e.delta.partial_json || '';
-      // Cheap substring scan, definitive parse happens on stop.
-      for (const s of SKILL_NAMES) {
-        if (block.jsonBuf.includes(`"${s}"`)) { state.activated ||= s; return; }
-      }
+      // Only Skill blocks are tracked. Their input is read once it is complete
+      // (content_block_stop): a substring scan could match a skill name that
+      // appears anywhere in the input, not only in the skill field.
+      const block = state.blocks.get(e.index);
+      if (block) block.jsonBuf += e.delta.partial_json || '';
       return;
     }
     if (e.type === 'content_block_stop') {
-      const idx = e.index;
-      const block = state.blocks.get(idx);
+      const block = state.blocks.get(e.index);
       if (block && block.jsonBuf) {
         try {
-          const input = JSON.parse(block.jsonBuf);
-          checkInputForSkill(input, state);
+          checkInputForSkill(JSON.parse(block.jsonBuf), state, block.name);
         } catch { /* partial, ignore */ }
       }
       return;
@@ -353,27 +354,48 @@ function processLine(rawLine, state) {
   // Path B: full assistant message, fallback when partials weren't enough
   if (evt.type === 'assistant' && evt.message && Array.isArray(evt.message.content)) {
     for (const c of evt.message.content) {
-      if (c.type === 'text' && typeof c.text === 'string') state.text += c.text;
+      if (c.type === 'text' && typeof c.text === 'string') state.text = (state.text || '') + c.text;
       if (c.type !== 'tool_use') continue;
+      noteTool(state, c.id, c.name || '');
       if (isShippoMcpTool(c.name)) { if (!state.activated) state.mcpDirect ||= c.name; continue; }
       if (!isSkillTool(c.name)) continue;
       const direct = pluginSkill(c.name || '');
-      if (direct) { state.activated ||= direct; continue; }
-      checkInputForSkill(c.input, state);
+      if (direct) { activate(state, direct, { tool: c.name, field: null, value: c.name }); continue; }
+      checkInputForSkill(c.input, state, c.name);
     }
   }
+}
+
+// Every tool the run called, in order. The partial stream and the full
+// assistant message both carry each tool_use, so a call is listed once per id.
+function noteTool(state, id, name) {
+  const ids = state.toolIds || (state.toolIds = new Set());
+  const list = state.tools || (state.tools = []);
+  if (id) {
+    if (ids.has(id)) return;
+    ids.add(id);
+  }
+  list.push(name);
+}
+
+// The first of the plugin's skills to load decides the run; `source` records
+// which tool call and input field loaded it.
+function activate(state, skill, source) {
+  if (state.activated) return;
+  state.activated = skill;
+  state.activationSource = source;
 }
 
 // The skill a Skill tool call names. One of the plugin's skills activates; any
 // other skill (another plugin's, or one bundled with Claude Code) is recorded as
 // otherSkill and does not count.
-function checkInputForSkill(input, state) {
+function checkInputForSkill(input, state, toolName = 'Skill') {
   if (!input || typeof input !== 'object') return;
   for (const field of ['skill', 'skill_name', 'name', 'command']) {
     const v = input[field];
     if (typeof v !== 'string' || !v) continue;
     const mine = pluginSkill(v);
-    if (mine) state.activated ||= mine;
+    if (mine) activate(state, mine, { tool: toolName, field, value: v });
     else if (!state.activated) state.otherSkill ||= v;
     return;
   }
@@ -411,12 +433,16 @@ function runOne(testCase, opts) {
       ? Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'ANTHROPIC_API_KEY'))
       : process.env;
     const cwd = opts.runEnv ? opts.runEnv.cwd : undefined;
+    const started = Date.now();
     const child = spawn('claude', args, { stdio: ['ignore', 'pipe', 'pipe'], env: spawnEnv, cwd });
     const state = { activated: null, mcpDirect: null, otherSkill: null, blocks: new Map(), model: null, cliVersion: null, toolsCount: 0, hasSkillTool: false, mcpServers: [], isError: false, text: '', resultText: '' };
     let stderrBuf = '';
     let buf = '';
+    let timedOut = false;
+    let spawnError = null;
 
     const killTimer = setTimeout(() => {
+      timedOut = true;
       try { child.kill('SIGKILL'); } catch {}
     }, opts.timeout * 1000);
 
@@ -439,46 +465,66 @@ function runOne(testCase, opts) {
     child.on('close', (code, signal) => {
       clearTimeout(killTimer);
       if (buf.trim()) processLine(buf, state);
-      // Surface the init-event diagnostic when activation failed unexpectedly,
-      // to make plugin-load issues visible in CI logs.
-      const expectedToTrigger = testCase.shouldTrigger;
-      if (expectedToTrigger && !state.activated) {
-        process.stderr.write(
-          `       ↳ diag: model=${state.model || '?'} tools=${state.toolsCount} skill_tool=${state.hasSkillTool ? 'yes' : 'NO'}\n`
-        );
-      }
-      resolve({
-        ...testCase,
-        activated: state.activated,
-        mcpDirect: state.mcpDirect,
-        otherSkill: state.otherSkill,
-        isError: state.isError,
-        exitCode: code,
-        signal,
-        stderr: stderrBuf.slice(0, 500),
-        response: (state.resultText || state.text || '').trim().slice(0, 1200),
-        diag: { model: state.model, cliVersion: state.cliVersion, toolsCount: state.toolsCount, hasSkillTool: state.hasSkillTool, mcpServers: state.mcpServers },
-      });
+      resolve(attemptRecord(state, { exitCode: code, signal, timedOut, error: spawnError, stderr: stderrBuf, durationMs: Date.now() - started }));
     });
     child.on('error', (err) => {
       clearTimeout(killTimer);
-      resolve({ ...testCase, activated: null, error: err.message });
+      spawnError = err.message;
+      resolve(attemptRecord(state, { error: err.message, durationMs: Date.now() - started }));
     });
   });
 }
 
-// A result is "correct" iff a should-trigger prompt activated its skill, or a
-// should-NOT-trigger prompt activated nothing.
-function isCorrect(r) {
-  return r.shouldTrigger ? r.activated === r.skill : r.activated === null;
+// What one run of one prompt produced. runOneWithRetry keeps every one of these.
+function attemptRecord(state, extra) {
+  return {
+    activated: state.activated || null,
+    activationSource: state.activationSource || null,
+    mcpDirect: state.mcpDirect || null,
+    otherSkill: state.otherSkill || null,
+    tools: state.tools || [],
+    isError: Boolean(state.isError),
+    sawResult: Boolean(state.sawResult),
+    timedOut: Boolean(extra.timedOut),
+    exitCode: extra.exitCode === undefined ? null : extra.exitCode,
+    signal: extra.signal || null,
+    error: extra.error || null,
+    durationMs: extra.durationMs || 0,
+    stderr: (extra.stderr || '').slice(0, 500),
+    response: (state.resultText || state.text || '').trim().slice(0, 1200),
+    diag: {
+      model: state.model || null,
+      cliVersion: state.cliVersion || null,
+      toolsCount: state.toolsCount || 0,
+      toolNames: state.toolNames || [],
+      hasSkillTool: Boolean(state.hasSkillTool),
+      mcpServers: state.mcpServers || [],
+    },
+  };
 }
 
-// Retry-on-fail with best-of-N. A prompt that is correct on its first attempt
-// runs exactly once, so the suite stays fast; only failing prompts are retried,
-// up to opts.attempts total, and the prompt passes if ANY attempt is correct.
-// This absorbs single-run LLM nondeterminism (a prompt that wobble-fails once
-// gets rescued) while still failing prompts that are consistently wrong, which
-// is what makes the eval reliable enough to gate on.
+// Why a run cannot be scored, or null when it can. A run we stopped on a
+// decision (a skill loaded, or a direct connector call) is valid. Otherwise a
+// spawn error, a CLI error result (for example a bad ANTHROPIC_API_KEY), a
+// timeout, or an exit without a result means the model never answered, so the
+// run says nothing about skill triggering: before, a should-NOT-trigger prompt
+// counted such a run as a pass.
+function attemptInvalidReason(a) {
+  if (a.error) return `spawn error: ${a.error}`;
+  if (a.activated || a.mcpDirect) return null;
+  if (a.timedOut) return 'timed out';
+  if (a.isError) return 'claude-cli returned an error result';
+  if (!a.sawResult) return `ended without a result (exit ${a.exitCode === null ? '?' : a.exitCode}${a.signal ? `, ${a.signal}` : ''})`;
+  return null;
+}
+
+// A result is "correct" iff a should-trigger prompt activated its skill, or a
+// should-NOT-trigger prompt neither loaded one of the plugin's skills nor
+// called the Shippo connector directly.
+function isCorrect(r) {
+  return r.shouldTrigger ? r.activated === r.skill : (!r.activated && !r.mcpDirect);
+}
+
 // Spaces session starts at least opts.staggerMs apart across all workers.
 let nextStartAt = 0;
 async function startGate(opts) {
@@ -490,19 +536,55 @@ async function startGate(opts) {
   if (at > now) await new Promise((r) => setTimeout(r, at - now));
 }
 
+function progress(opts, text) {
+  if (opts.log) opts.log(text);
+  else process.stderr.write(text + '\n');
+}
+
+// Retry-on-fail with best-of-N. A prompt that is correct on its first attempt
+// runs exactly once, so the suite stays fast; only failing prompts are retried,
+// up to opts.attempts total, and the prompt passes if ANY attempt is correct.
+// This absorbs single-run LLM nondeterminism (a prompt that wobble-fails once
+// gets rescued) while still failing prompts that are consistently wrong, which
+// is what makes the eval reliable enough to gate on.
+//
+// An invalid run (see attemptInvalidReason) is run again without using up an
+// attempt, at most MAX_INVALID_RETRIES times per prompt; past that the prompt is
+// marked invalid and left out of the score. Every run is kept in attemptLog.
 async function runOneWithRetry(testCase, opts, label) {
+  const run = opts.runner || runOne;
   const maxAttempts = Math.max(1, opts.attempts || 1);
+  const attemptLog = [];
+  let attempt = 0;
+  let invalidRuns = 0;
   let last = null;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+  while (attempt < maxAttempts) {
     await startGate(opts);
-    const r = await runOne(testCase, opts);
-    if (isCorrect(r)) return { ...r, attempts: attempt };
-    last = r;
+    const a = await run(testCase, opts);
+    a.invalidReason = attemptInvalidReason(a, opts);
+    attemptLog.push(a);
+    if (a.invalidReason) {
+      invalidRuns++;
+      if (invalidRuns > MAX_INVALID_RETRIES) {
+        progress(opts, `       ${label} not scored: ${invalidRuns} invalid runs (last: ${a.invalidReason})`);
+        return { ...testCase, ...a, attempts: attempt, invalid: true, attemptLog };
+      }
+      progress(opts, `       ${label} invalid run (${a.invalidReason}); running it again without using an attempt`);
+      continue;
+    }
+    attempt++;
+    last = a;
+    if (isCorrect({ ...testCase, ...a })) return { ...testCase, ...a, attempts: attempt, invalid: false, attemptLog };
+    if (testCase.shouldTrigger && !a.activated) {
+      // Surface the init-event diagnostic when activation failed, to make
+      // plugin-load issues visible in CI logs.
+      progress(opts, `       ↳ diag: model=${a.diag.model || '?'} tools=${a.diag.toolsCount} skill_tool=${a.diag.hasSkillTool ? 'yes' : 'NO'} called=${a.tools.join(',') || '(none)'}`);
+    }
     if (attempt < maxAttempts) {
-      process.stderr.write(`       ${label} retry ${attempt + 1}/${maxAttempts} (attempt ${attempt} ${testCase.shouldTrigger ? 'did not activate' : 'false-activated'})\n`);
+      progress(opts, `       ${label} retry ${attempt + 1}/${maxAttempts} (attempt ${attempt} ${testCase.shouldTrigger ? 'did not activate' : 'false-activated'})`);
     }
   }
-  return { ...last, attempts: maxAttempts };
+  return { ...testCase, ...last, attempts: maxAttempts, invalid: false, attemptLog };
 }
 
 async function runAll(cases, opts) {
@@ -540,19 +622,24 @@ async function runAll(cases, opts) {
 }
 
 function score(results) {
-  // Each result -> pass iff:
+  // Each scored result -> pass iff isCorrect:
   //   shouldTrigger=true  : activated === expected skill
-  //   shouldTrigger=false : activated === null
+  //   shouldTrigger=false : no skill of the plugin and no direct connector call
+  // Prompts left invalid after their retries are not scored; their runs still
+  // count toward the invalid share, which decides exit 2.
+  const scored = results.filter((r) => r && !r.invalid);
+  const runs = results.flatMap((r) => (r && r.attemptLog) || []);
+  const invalidAttempts = runs.filter((a) => a.invalidReason).length;
   let pass = 0;
   const perSkill = new Map();
   let fpDenominator = 0, fpCount = 0;
 
-  for (const r of results) {
+  for (const r of scored) {
     const correct = isCorrect(r);
     if (correct) pass++;
     if (!r.shouldTrigger) {
       fpDenominator++;
-      if (r.activated !== null) fpCount++;
+      if (!correct) fpCount++;
     }
     let s = perSkill.get(r.skill);
     if (!s) { s = { pos: 0, posPass: 0, neg: 0, negPass: 0, fpInto: 0 }; perSkill.set(r.skill, s); }
@@ -565,11 +652,18 @@ function score(results) {
       perSkill.set(r.activated, ts);
     }
   }
+  const invalidShare = runs.length ? invalidAttempts / runs.length : 0;
   return {
-    total: results.length,
+    total: scored.length,
+    prompts: results.length,
+    notScored: results.length - scored.length,
     pass,
-    passRate: results.length ? pass / results.length : 0,
+    passRate: scored.length ? pass / scored.length : 0,
     fpRate: fpDenominator ? fpCount / fpDenominator : 0,
+    attempts: runs.length,
+    invalidAttempts,
+    invalidShare,
+    tooManyInvalid: invalidShare > INVALID_SHARE_LIMIT,
     perSkill: Object.fromEntries(perSkill),
   };
 }
@@ -586,15 +680,24 @@ function formatHuman(summary, results) {
     const tr = s.pos ? (s.posPass / s.pos * 100).toFixed(0) : '--';
     lines.push(`  ${skill.padEnd(24)} trigger=${tr}% (${s.posPass}/${s.pos})  FP-into=${s.fpInto}`);
   }
-  const fails = results.filter((r) => (r.shouldTrigger ? r.activated !== r.skill : r.activated !== null));
+  const fails = results.filter((r) => !r.invalid && !isCorrect(r));
   if (fails.length) {
     lines.push('');
     lines.push('Failures:');
     for (const f of fails) {
       const want = f.shouldTrigger ? f.skill : '(none)';
-      lines.push(`  [${f.skill}] want=${want} got=${f.activated || '(none)'}  "${f.prompt.slice(0, 70)}"`);
+      const got = f.activated || (f.mcpDirect ? `direct call to ${f.mcpDirect}` : '(none)');
+      lines.push(`  [${f.skill}] want=${want} got=${got}  "${f.prompt.slice(0, 70)}"`);
     }
   }
+  const notScored = results.filter((r) => r.invalid);
+  if (notScored.length) {
+    lines.push('');
+    lines.push('Not scored (invalid runs):');
+    for (const r of notScored) lines.push(`  [${r.skill}] ${r.invalidReason}  "${r.prompt.slice(0, 70)}"`);
+  }
+  lines.push('');
+  lines.push(`Invalid attempts: ${summary.invalidAttempts}/${summary.attempts} (limit ${(INVALID_SHARE_LIMIT * 100).toFixed(0)}%)`);
   return lines.join('\n');
 }
 
@@ -628,7 +731,12 @@ function formatMarkdown(summary, results, opts) {
   L.push(`|---|---|---|`);
   L.push(`| Pass rate | **${summary.pass}/${summary.total}** (${(summary.passRate * 100).toFixed(1)}%) | ≥ ${(PASS_THRESHOLD * 100).toFixed(0)}% |`);
   L.push(`| False-positive rate | ${(summary.fpRate * 100).toFixed(1)}% | ≤ ${(FP_THRESHOLD * 100).toFixed(0)}% |`);
+  L.push(`| Invalid attempts | ${summary.invalidAttempts}/${summary.attempts} | ≤ ${(INVALID_SHARE_LIMIT * 100).toFixed(0)}% |`);
   L.push('');
+  if (summary.tooManyInvalid) {
+    L.push(`> **Not reliable:** ${summary.invalidAttempts} of ${summary.attempts} attempts were invalid (CLI error, timeout, or no result), more than ${(INVALID_SHARE_LIMIT * 100).toFixed(0)}%. This is a harness or auth problem, not a skill regression; the check fails with exit 2.`);
+    L.push('');
+  }
   L.push(connectorLine(results, opts));
   L.push('');
   L.push('| Skill | Should trigger | Should NOT trigger |');
@@ -685,7 +793,7 @@ function formatMarkdown(summary, results, opts) {
     L.push('');
   }
 
-  const failures = results.filter((r) => !isCorrect(r));
+  const failures = results.filter((r) => !r.invalid && !isCorrect(r));
   if (failures.length) {
     L.push(`<details open><summary>❌ ${failures.length} failing prompt(s), expand for prompts + responses</summary>`);
     L.push('');
@@ -701,8 +809,58 @@ function formatMarkdown(summary, results, opts) {
     L.push('');
   }
 
+  const notScored = results.filter((r) => r.invalid);
+  if (notScored.length) {
+    L.push(`<details open><summary>⚠️ ${notScored.length} prompt(s) not scored: every run was invalid</summary>`);
+    L.push('');
+    for (const r of notScored) L.push(`- <code>${r.skill}</code> : ${mdCell(r.prompt.slice(0, 80))} (${mdCell(r.invalidReason || 'invalid')})`);
+    L.push('');
+    L.push('</details>');
+    L.push('');
+  }
+
   L.push(`<sub>model \`${opts.model || 'default'}\` · up to ${opts.attempts || 1} attempts (retried on fail) · ${summary.total} prompts</sub>`);
   return L.join('\n');
+}
+
+// Every prompt and every run of it, for the results artifact: what activated
+// and through which tool call, the tools called in order, the connector status,
+// and why a run was invalid.
+function resultsDocument(summary, results, opts) {
+  return {
+    version: 1,
+    model: opts.model || null,
+    effort: opts.effort || null,
+    connector: opts.runEnv ? { mode: opts.runEnv.mode, url: opts.runEnv.mcpUrl, server: opts.runEnv.serverName } : null,
+    summary,
+    prompts: results.map((r) => ({
+      skill: r.skill,
+      should_trigger: r.shouldTrigger,
+      prompt: r.prompt,
+      scored: !r.invalid,
+      correct: !r.invalid && isCorrect(r),
+      attempts_used: r.attempts,
+      runs: (r.attemptLog || []).map((a, i) => ({
+        run: i + 1,
+        activated: a.activated,
+        activation_source: a.activationSource,
+        mcp_direct: a.mcpDirect,
+        other_skill: a.otherSkill,
+        tools: a.tools,
+        connector_status: opts.runEnv && opts.runEnv.mode === 'real' ? connectorStatus(a.diag && a.diag.mcpServers, opts.runEnv.serverName) : null,
+        invalid_reason: a.invalidReason || null,
+        is_error: a.isError,
+        saw_result: a.sawResult,
+        timed_out: a.timedOut,
+        exit_code: a.exitCode,
+        signal: a.signal,
+        duration_ms: a.durationMs,
+        response: a.response,
+        stderr: a.stderr,
+        init: a.diag,
+      })),
+    })),
+  };
 }
 
 async function main() {
@@ -742,19 +900,25 @@ async function main() {
     try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n'); } catch {}
   }
   try { fs.writeFileSync('eval-summary.md', md + '\n'); } catch {}
+  const doc = resultsDocument(summary, results, args);
+  try { fs.writeFileSync('eval-results.json', JSON.stringify(doc, null, 2) + '\n'); } catch {}
 
   if (args.json) {
-    console.log(JSON.stringify({ summary, results }, null, 2));
+    console.log(JSON.stringify(doc, null, 2));
   } else {
     console.log(formatHuman(summary, results));
   }
 
-  // Distinguish a HARNESS/AUTH failure from a real triggering miss. If runs
-  // came back is_error (e.g. an invalid/expired ANTHROPIC_API_KEY), the
-  // skill-trigger numbers above are meaningless, not a skill regression.
-  const cliErrors = results.filter((r) => r.isError || r.error).length;
-  if (cliErrors > 0) {
-    console.error(`\n!! ${cliErrors}/${results.length} runs failed to EXECUTE (is_error / spawn error). This is a harness/auth problem, NOT skill triggering. Check the ANTHROPIC_API_KEY secret and the claude CLI; the numbers above are unreliable while these fail.`);
+  // Distinguish a HARNESS/AUTH failure from a real triggering miss. Runs that
+  // never produced an answer (e.g. an invalid/expired ANTHROPIC_API_KEY makes
+  // every run is_error) are invalid; past the limit the numbers above are
+  // meaningless, not a skill regression, so the eval exits 2.
+  if (summary.tooManyInvalid) {
+    console.error(`\n!! ${summary.invalidAttempts}/${summary.attempts} attempts were invalid (more than ${(INVALID_SHARE_LIMIT * 100).toFixed(0)}%): a CLI error, a timeout, or a run that ended without a result. This is a harness/auth problem, NOT skill triggering. Check the ANTHROPIC_API_KEY secret and the claude CLI.`);
+    return 2;
+  }
+  if (summary.invalidAttempts > 0) {
+    console.error(`\nNote: ${summary.invalidAttempts}/${summary.attempts} attempts were invalid and were run again; ${summary.notScored} prompt(s) not scored.`);
   }
 
   const ok = summary.passRate >= PASS_THRESHOLD && summary.fpRate <= FP_THRESHOLD;
@@ -773,7 +937,10 @@ if (require.main === module) {
 
 module.exports = {
   BEARER_ENV,
+  INVALID_SHARE_LIMIT,
+  MAX_INVALID_RETRIES,
   SKILL_NAMES,
+  attemptInvalidReason,
   cleanupRunEnv,
   connectorStatus,
   isCorrect,
@@ -784,5 +951,8 @@ module.exports = {
   processLine,
   readSkillNames,
   resolveMcpMode,
+  resultsDocument,
+  runOneWithRetry,
+  score,
   smokeVerdict,
 };
