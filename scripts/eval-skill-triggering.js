@@ -31,9 +31,10 @@
  *      a timeout, a spawn error, or an exit without a result), or a crash
  *   3  the Shippo connector was not usable (real mode): the pre-flight check
  *      failed, or 3 runs in a row did not have it connected; nothing was scored
- *   4  a run called the Shippo connector's write tool (shippo_write_execute_tool,
- *      from any MCP server): that run is killed at once and the eval stops. This
- *      outranks every other result; the summary lists each such prompt and tool.
+ *   4  a model reached for a write: a run called the Shippo connector's write tool
+ *      (shippo_write_execute_tool, from any MCP server). That run is killed at once
+ *      and the eval stops. This outranks every other result; the summary says so
+ *      and lists each such prompt and tool.
  * An invalid run is run again without using up an attempt, at most twice per
  * prompt; a prompt whose runs stay invalid is left out of the score.
  *
@@ -719,7 +720,7 @@ function writeToolStop(testCase, a, run, opts) {
 
 function writeToolError(call) {
   return Object.assign(new Error(
-    `a run called the Shippo connector's write tool (${call.tools.join(', ')}) for the ${call.skill} prompt "${excerpt(call.prompt, 80)}"; the eval stopped`,
+    `a model reached for a write: it called the Shippo connector's write tool (${call.tools.join(', ')}) for the ${call.skill} prompt "${excerpt(call.prompt, 80)}"; the eval stopped (exit 4)`,
   ), { exitCode: 4 });
 }
 
@@ -1077,10 +1078,11 @@ function formatWriteStop(calls, opts, ctx = runContext()) {
   const L = [
     '## 🎯 Skill-triggering eval',
     '',
-    "### ❌ Stopped: a run called the Shippo connector's write tool",
+    '### ❌ Stopped: a model reached for a write',
     '',
-    'The eval must never buy or change anything in the account, so one call to the write tool stops the whole eval (exit 4). '
-      + 'The run was killed when the call began, and runs deny every permission prompt, so the call should not have executed. '
+    "In the runs below, the model called the Shippo connector's write tool (`shippo_write_execute_tool`), which can buy labels and change the account. "
+      + 'The eval must never do that, so one such call fails the whole eval (exit 4). '
+      + 'The run was killed when the call began, and every run denies permission prompts, so the call should not have executed. '
       + "Check the eval account's recent activity to be sure.",
     '',
     '| Skill | Should trigger | Prompt | Write tool called | Run |',
@@ -1104,7 +1106,7 @@ function writeStopDocument(calls, opts, ctx = runContext()) {
     run_url: ctx.runUrl || null,
     model: opts.model || null,
     effort: opts.effort || null,
-    stopped: "a run called the Shippo connector's write tool",
+    stopped: "a model reached for a write: a run called the Shippo connector's write tool",
     write_tool_calls: calls.map((c) => ({
       skill: c.skill,
       should_trigger: c.shouldTrigger,

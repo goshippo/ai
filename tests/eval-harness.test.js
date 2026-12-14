@@ -581,12 +581,14 @@ test("every call to the connector's write tool is recorded, whatever came before
 test('a write tool call stops the eval with exit 4 and names the prompt and the tool', async () => {
   const opts = scripted([{ mcpDirect: WRITE, tools: ['ToolSearch', WRITE], writeTools: [WRITE], sawResult: false, signal: 'SIGKILL' }]);
   const c = { skill: 'label-purchase', shouldTrigger: true, prompt: 'Buy a USPS label for this parcel' };
-  await assert.rejects(h.runOneWithRetry(c, opts, '[t]'), (err) => err.exitCode === 4 && err.message.includes(WRITE));
+  await assert.rejects(h.runOneWithRetry(c, opts, '[t]'), (err) => err.exitCode === 4 && err.message.includes(WRITE) && /a model reached for a write/.test(err.message));
   assert.equal(opts.writeCalls.length, 1);
   assert.equal(opts.writeCalls[0].prompt, c.prompt);
   assert.deepEqual(opts.writeCalls[0].tools, [WRITE]);
   const md = h.formatWriteStop(opts.writeCalls, OPTS, CTX);
-  assert.match(md, /Stopped: a run called the Shippo connector's write tool/);
+  // Said plainly: a model reached for a write.
+  assert.match(md, /^### .*Stopped: a model reached for a write$/m, 'the heading says it');
+  assert.match(md, /the model called the Shippo connector's write tool/);
   assert.ok(md.includes(c.prompt));
   assert.ok(md.includes(`\`${WRITE}\``));
   assert.match(md, /head `abcdef1`/);
@@ -620,7 +622,8 @@ test("end to end: a write tool call ends the run at once and the eval with exit 
   assert.ok(run.ms < FAKE_TOOL_WAIT_MS / 2, `the run was not stopped (${run.ms} ms)`);
   assert.equal(run.status, 4, run.stderr);
   assert.ok(!run.summary.includes('older commit'));
-  assert.match(run.summary, /Stopped: a run called the Shippo connector's write tool/);
+  assert.match(run.summary, /Stopped: a model reached for a write/);
+  assert.match(run.stderr, /a model reached for a write/, 'the CI log says it too');
   assert.ok(run.summary.includes(prompt));
   assert.ok(run.summary.includes(WRITE));
   assert.match(run.summary, /head `c0ffee0`/);
