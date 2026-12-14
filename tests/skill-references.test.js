@@ -7,8 +7,8 @@
 // - The knowledge pack is a single uploaded file: it must carry no file paths,
 //   only pointers to its own Reference Guides sections.
 // - The ClawHub digest is the shippo skill itself, so it names its bundled
-//   references as `references/<file>.md`. It bundles a curated subset of the
-//   references; names outside that subset are reported, not failed.
+//   references as `references/<file>.md`. The bundle ships every shared
+//   reference, so every name must resolve inside it.
 // Files under shippo/references/ link to each other by bare file name and are
 // not scanned here.
 
@@ -79,11 +79,10 @@ test('knowledge pack: no file paths, only Reference Guides pointers', () => {
   assert.match(text, /section in the Reference Guides below/);
 });
 
-test('ClawHub digest: reference paths are bundle-relative and bundled files resolve', (t) => {
+test('ClawHub digest: reference paths are bundle-relative and resolve inside the bundle', () => {
   const dir = path.join(ROOT, 'providers/clawhub/skills/shippo');
   const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
   const problems = [];
-  const unbundled = new Set();
   let count = 0;
   for (const m of text.matchAll(REF)) {
     count += 1;
@@ -93,9 +92,8 @@ test('ClawHub digest: reference paths are bundle-relative and bundled files reso
       problems.push(`${ref} (write ${want})`);
       continue;
     }
-    if (!fs.existsSync(path.join(dir, ref))) unbundled.add(ref);
+    if (!fs.existsSync(path.join(dir, ref))) problems.push(`${ref} (not in the ClawHub bundle)`);
   }
   assert.ok(count > 0, 'no reference paths found in the digest');
   assert.deepStrictEqual(problems, []);
-  if (unbundled.size) t.diagnostic(`named but not in the ClawHub bundle: ${[...unbundled].sort().join(', ')}`);
 });
