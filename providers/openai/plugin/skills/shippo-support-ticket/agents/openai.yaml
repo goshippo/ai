@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shippo Support Ticket"
+  short_description: "Generate a ready-to-send Shippo support ticket"
+  default_prompt: "Help me escalate this shipment issue to Shippo support with a complete ticket."

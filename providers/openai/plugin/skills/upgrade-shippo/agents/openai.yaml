@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shippo API Upgrade"
+  short_description: "Guidance for Shippo API version changes"
+  default_prompt: "Audit my Shippo integration for API version compatibility issues."

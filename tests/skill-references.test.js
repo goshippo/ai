@@ -35,10 +35,16 @@ function skillFiles(skillsDir) {
   return out;
 }
 
+// providers/openai/plugin/skills/ holds only each skill's agents/openai.yaml: the
+// build adds SKILL.md and the references when it packages the ZIP, and
+// tests/openai-plugin.test.js checks that every packaged citation resolves.
+const BUILT_AT_PACKAGE_TIME = new Set(['openai']);
+
 function layouts() {
   const dirs = [path.join(ROOT, 'skills')];
   const providers = path.join(ROOT, 'providers');
   for (const name of fs.readdirSync(providers)) {
+    if (BUILT_AT_PACKAGE_TIME.has(name)) continue;
     const d = path.join(providers, name, 'plugin', 'skills');
     if (fs.existsSync(d)) dirs.push(d);
   }
