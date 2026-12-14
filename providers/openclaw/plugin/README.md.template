@@ -20,7 +20,7 @@ Installing applies to a running Gateway without a restart. The Shippo skills and
 
 The plugin declares one MCP server, `shippo-mcp`, at `https://mcp.shippo.com` (Streamable HTTP, OAuth). OpenClaw owns the sign-in: it registers itself with Shippo, opens Shippo's sign-in page, and keeps the credential on the Gateway. The plugin never sees a credential, and there is no API key to copy or environment variable to set.
 
-To sign in, open **Settings** → **MCP**, select **Sign in** for `shippo-mcp`, and sign in with your Shippo account. You can also run `openclaw mcp login shippo-mcp` on the machine that runs the Gateway. You sign in once. To sign out, open the plugin's page and select **Accounts** → **Sign out**.
+To sign in, open the Shippo plugin's page under **Plugins**, select **Sign in** under **Accounts**, and sign in with your Shippo account. This needs an administrator connection. You can also run `openclaw mcp login shippo-mcp` on the machine that runs the Gateway, while the Gateway is running. You sign in once. To sign out, select **Sign out** under **Accounts**.
 
 ## What you can do
 

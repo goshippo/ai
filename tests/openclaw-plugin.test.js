@@ -1,16 +1,19 @@
 'use strict';
 
 // The OpenClaw plugin (providers/openclaw/plugin) is what ClawHub publishes as
-// @shippo/shippo. ClawHub lists its MCP server from openclaw.plugin.json and
-// shows its README, so these tests keep both correct and in step with the
-// Claude plugin, which stays the source for the shared README text.
+// @shippo/shippo. ClawHub lists its MCP server and category from
+// openclaw.plugin.json, lists its skills from .claude-plugin/plugin.json, and
+// shows its README. OpenClaw itself loads the folder as a Claude bundle and
+// reads the MCP server from .mcp.json. These tests keep all of those correct
+// and in step with the Claude plugin, which stays the source for the shared
+// README text.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { render } = require('../scripts/build-openclaw-readme.js');
+const { render, extract } = require('../scripts/build-openclaw-readme.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = path.join(ROOT, 'providers', 'openclaw', 'plugin');
@@ -46,7 +49,37 @@ test('openclaw.plugin.json declares the plugin and one category ClawHub accepts'
   assert.ok(!/claude/i.test(bundleManifest.description), 'bundle manifest description must not be Claude-specific');
   assert.equal(manifest.categories.length, 1);
   assert.ok(CLAWHUB_CATEGORIES.has(manifest.categories[0]), `unknown ClawHub category ${manifest.categories[0]}`);
+  // ClawHub defines `integrations` as general-purpose connectors where the user picks the service,
+  // and says a plugin for one fixed service does not belong there. No other category covers
+  // shipping, which is what `other` is for. Change this on purpose, not by accident.
+  assert.deepEqual(manifest.categories, ['other']);
   assert.equal(manifest.configSchema.type, 'object');
+});
+
+test('the skills are declared where ClawHub and OpenClaw look for them', () => {
+  // ClawHub builds the plugin page's skill list from the `skills` folders named in the bundle
+  // manifest (.claude-plugin/plugin.json). With none named, the page lists no skills. The value
+  // must be exactly "skills", the folder OpenClaw loads by default: OpenClaw adds any other
+  // spelling ("./skills/") as a second root for the same folder.
+  assert.deepEqual(bundleManifest.skills, ['skills']);
+  // OpenClaw's docs say a native manifest wins over a bundle manifest; OpenClaw 2026.12.11 does
+  // the opposite. A native load reads skills only from this field, so it is declared here too.
+  assert.deepEqual(manifest.skills, ['skills']);
+  // ClawHub lists each skills/<name>/SKILL.md under a declared folder: the same skills the repo
+  // has. (skills/shippo holds the shared references and has no SKILL.md.)
+  const withSkillMd = dir => fs.readdirSync(dir, { withFileTypes: true })
+    .filter(e => e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'SKILL.md'))).map(e => e.name).sort();
+  const listed = withSkillMd(path.join(PLUGIN, 'skills'));
+  assert.deepEqual(listed, withSkillMd(path.join(ROOT, 'skills')));
+  assert.ok(listed.length > 0);
+});
+
+test('package.json has no OpenClaw code-plugin metadata', () => {
+  // An `openclaw` block in package.json marks a native code plugin. ClawHub's validator then asks
+  // for a runtime entrypoint and a plugin API range (two warnings with clawhub 0.28.0), and
+  // `openclaw.extensions` would stop OpenClaw from loading the folder as a bundle. This package is
+  // skills plus an MCP server, with no code.
+  assert.equal(pluginPackage.openclaw, undefined);
 });
 
 test('the MCP server ClawHub lists is the hosted Shippo server, with OAuth', () => {
@@ -58,25 +91,38 @@ test('the MCP server ClawHub lists is the hosted Shippo server, with OAuth', () 
   assert.equal(server.auth, 'oauth');
   assert.equal(server.transport, 'streamable-http');
   assert.ok(server.description);
+  // ClawHub shows this note next to the server. A plugin's server signs in from the plugin page's
+  // Accounts section or with `openclaw mcp login <server>` (OpenClaw docs/cli/mcp/control-ui.md).
+  assert.match(server.description, /Accounts section/);
+  assert.ok(server.description.includes(`openclaw mcp login ${name}`), `the note must name the declared server, ${name}`);
   assert.deepEqual(Object.keys(bundleMcp.mcpServers), [name], '.mcp.json must use the same server ID');
   assert.equal(bundleMcp.mcpServers[name].url, claudeUrl);
+  // OpenClaw loads this folder as a Claude bundle and reads the MCP server from .mcp.json, not
+  // from openclaw.plugin.json. Without auth "oauth" there it offers no sign-in: on OpenClaw
+  // 2026.12.11, `openclaw mcp login shippo-mcp` answers "no shared OAuth sign-in".
+  assert.equal(bundleMcp.mcpServers[name].auth, 'oauth', '.mcp.json must set auth "oauth" for OpenClaw sign-in');
 });
 
 test('the committed README is the rendered template', () => {
   const rendered = render(read(path.join(PLUGIN, 'README.md.template')), read(path.join(CLAUDE_PLUGIN, 'README.md')));
   assert.equal(read(path.join(PLUGIN, 'README.md')), rendered, 'run npm run sync');
+  assert.ok(!rendered.includes('{{claude-readme:'), 'a placeholder was left in the README');
+  assert.ok(!rendered.includes('<!--'), 'the template banner was left in the README');
 });
 
 test('the README gives OpenClaw steps and no Claude Code steps', () => {
   const readme = read(path.join(PLUGIN, 'README.md'));
   assert.match(readme, /openclaw plugins install clawhub:@shippo\/shippo/);
-  // Sign-in steps from OpenClaw's MCP docs (docs/tools/mcp.md, v2026.12.11): Settings → MCP → Sign in,
-  // or `openclaw mcp login <server>`, which covers plugin-declared servers; sign-out is under the
-  // plugin's Accounts.
+  // Sign-in steps for a plugin's server, from OpenClaw v2026.12.11: docs/cli/mcp/control-ui.md (the
+  // plugin page's Accounts section; Settings > MCP lists only servers under mcp.servers) and
+  // docs/tools/mcp.md (`openclaw mcp login <server>` covers plugin-declared servers while the
+  // Gateway runs).
   const [server] = Object.keys(manifest.mcpServers);
-  assert.match(readme, /\*\*Settings\*\* → \*\*MCP\*\*/);
+  assert.match(readme, /\*\*Sign in\*\* under \*\*Accounts\*\*/);
+  assert.match(readme, /\*\*Sign out\*\* under \*\*Accounts\*\*/);
   assert.ok(readme.includes(`openclaw mcp login ${server}`), `the login command must name the declared server, ${server}`);
-  assert.match(readme, /\*\*Accounts\*\* → \*\*Sign out\*\*/);
+  assert.match(readme, /while the Gateway is running/);
+  assert.doesNotMatch(readme, /\*\*Settings\*\* → \*\*MCP\*\*/);
   assert.doesNotMatch(readme, /covers only servers in `mcp\.servers`/);
   for (const claudeOnly of [/claude plugin install/i, /\/plugin install/, /Claude Code/, /run `\/mcp`/, /claude-plugins-official/]) {
     assert.doesNotMatch(readme, claudeOnly);
@@ -90,13 +136,49 @@ test('render copies the named parts of the Claude README and leaves other lines 
     '', '## Links', '', '- [One](https://one)', '- [Two](https://two)', '', 'After.',
   ].join('\n');
   const template = [
-    '<!-- banner -->', '# For OpenClaw', '{{claude-readme:table:Skills}}', 'own text {{claude-readme:table:Skills}}',
+    '<!-- banner -->', '# For OpenClaw', '{{claude-readme:table:Skills}}', 'own text',
     '{{claude-readme:paragraph:3. Account and charges}}', '{{claude-readme:list:Links}}',
   ].join('\n');
-  assert.equal(render(template, claude), [
-    '# For OpenClaw', '| a | b |\n|---|---|\n| x | y |', 'own text {{claude-readme:table:Skills}}',
+  const expected = [
+    '# For OpenClaw', '| a | b |\n|---|---|\n| x | y |', 'own text',
     'Pay here.\nSecond line.', '- [One](https://one)\n- [Two](https://two)',
-  ].join('\n'));
+  ].join('\n');
+  assert.equal(render(template, claude), expected);
+  // Spaces at the end of a placeholder line and Windows line endings change nothing.
+  assert.equal(render(template.replace('{{claude-readme:list:Links}}', '{{claude-readme:list:Links}}  '), claude), expected);
+  assert.equal(render(template.replace(/\n/g, '\r\n'), claude.replace(/\n/g, '\r\n')), expected);
+});
+
+test('render fails on a template line that is not exactly a placeholder', () => {
+  const claude = '## Skills\n\n| a |\n\n- one\n';
+  for (const line of [
+    '{{claude-readme:tabel:Skills}}', // typo in the kind
+    '{{claude-readme:lists:Skills}}',
+    '  {{claude-readme:table:Skills}}', // indented
+    'See {{claude-readme:table:Skills}}', // other text on the line
+    '{{claude-readme:table:Skills}} and more',
+    '{{claude-readme:table}}', // no heading
+  ]) {
+    assert.throws(() => render(`# Title\n${line}\n`, claude), /is not a placeholder/, line);
+  }
+});
+
+test('render copies a whole list and a real paragraph, and never reads code as markdown', () => {
+  // Wrapped and nested lines belong to the list.
+  assert.equal(
+    extract('## A\n\n- one\n  wrapped\n  - nested\n- two\n\nAfter.\n', 'list', 'A'),
+    '- one\n  wrapped\n  - nested\n- two',
+  );
+  assert.equal(extract('## A\n\n* one\n* two\n', 'list', 'A'), '* one\n* two');
+  // Blank lines between items would drop the later items, so that is an error.
+  assert.throws(() => extract('## A\n\n- one\n\n- two\n', 'list', 'A'), /blank lines between its items/);
+  // A paragraph is not a sub-heading, a comment, a quote or a numbered list.
+  assert.equal(extract('## A\n\n### Sub\n\n<!-- note -->\n> quote\n\n1. step\n\nText.\nMore.\n', 'paragraph', 'A'), 'Text.\nMore.');
+  // A "#" or "|" line inside a code block is code.
+  const fenced = '## A\n\n```bash\n# not a heading\n| not a table |\n```\n\n| t |\n\n## B\n\nB text.\n';
+  assert.equal(extract(fenced, 'table', 'A'), '| t |');
+  assert.throws(() => extract(fenced, 'paragraph', 'A'), /has no paragraph/);
+  assert.throws(() => extract('```\n## A\n```\n', 'table', 'A'), /no heading "A"/);
 });
 
 test('render fails when the Claude README loses a section it needs', () => {
