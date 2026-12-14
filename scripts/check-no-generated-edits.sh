@@ -51,6 +51,7 @@ ALLOWED_PATTERNS=(
   '^providers/openclaw/plugin/\.mcp\.json$'
   '^providers/openclaw/plugin/assets/icon\.png$'
   '^providers/openclaw/plugin/package\.json$'
+  '^providers/openclaw/plugin/\.clawhubignore$'
   '^providers/claude/plugin/\.mcp\.json$'
   '^providers/claude/plugin/\.claude-plugin/plugin\.json$'
   '^providers/clawhub/skills/shippo/SKILL\.md\.template$'

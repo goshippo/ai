@@ -224,7 +224,7 @@ Before submitting: run `claude plugin validate --strict ./providers/claude/plugi
 ClawHub lists the plugin as `@shippo/shippo` (owner `shippo`), built from `providers/openclaw/plugin/`. It is separate from the `shippo` skill that the Publish ClawHub workflow publishes.
 
 - **What ClawHub shows:** the MCP server section comes from `mcpServers` in `openclaw.plugin.json`, the category from its `categories`, the artwork from `assets/icon.png`, and the page text from `README.md`. Edit `README.md.template` for OpenClaw-only text; the skills table, account and charges, and privacy links come from the Claude plugin README when `npm run sync` runs.
-- **Validate:** `npx -y clawhub@0.28.0 package validate providers/openclaw/plugin` should report no breakages and no warnings. It writes a `reports/` folder into the plugin; delete it before you commit or publish.
+- **Validate:** `npx -y clawhub@0.28.0 package validate providers/openclaw/plugin` should report no breakages and no warnings. It writes a `reports/` folder into the plugin; delete it before you commit. `.clawhubignore` keeps `reports/` and `README.md.template` out of the published package.
 - **Publish** from a clean checkout of `main`, at the version in `package.json`, by a ClawHub account that can publish for `shippo`:
 
   ```bash

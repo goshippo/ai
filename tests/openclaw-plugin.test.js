@@ -97,6 +97,12 @@ test('render fails when the Claude README loses a section it needs', () => {
   assert.throws(() => render('{{claude-readme:list:Skills}}', '## Skills\n\n| a |\n'), /has no list/);
 });
 
+test('ClawHub does not publish the README template or validator reports', () => {
+  const ignored = read(path.join(PLUGIN, '.clawhubignore')).split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  assert.ok(ignored.includes('README.md.template'));
+  assert.ok(ignored.includes('reports/'));
+});
+
 test('the icon is a square PNG large enough for the catalog', () => {
   const png = fs.readFileSync(path.join(PLUGIN, 'assets', 'icon.png'));
   assert.ok(png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'not a PNG');
