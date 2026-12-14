@@ -86,3 +86,46 @@ test('a should-not-trigger prompt is correct only when nothing activates', () =>
   assert.equal(h.isCorrect({ shouldTrigger: false, activated: 'tracking' }), false);
   assert.equal(h.isCorrect({ shouldTrigger: true, skill: 'tracking', activated: 'tracking' }), true);
 });
+
+const ev = (event) => JSON.stringify({ type: 'stream_event', event });
+
+test('a connector call naming a skill in its input is not an activation, but is recorded', () => {
+  const state = { blocks: new Map(), activated: null, mcpDirect: null };
+  const tool = 'mcp__plugin_shippo_shippo-mcp__shippo_list_tools';
+  h.processLine(ev({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', name: tool, input: {} } }), state);
+  h.processLine(ev({ type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '{"query": "tracking"}' } }), state);
+  h.processLine(ev({ type: 'content_block_stop', index: 0 }), state);
+  assert.equal(state.activated, null);
+  assert.equal(state.mcpDirect, tool);
+});
+
+test('other tools that mention a skill name do not count either', () => {
+  const state = { blocks: new Map(), activated: null, mcpDirect: null };
+  h.processLine(ev({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', name: 'ToolSearch', input: {} } }), state);
+  h.processLine(ev({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"query": "rate-shopping", "name": "rate-shopping"}' } }), state);
+  h.processLine(ev({ type: 'content_block_stop', index: 1 }), state);
+  assert.equal(state.activated, null);
+  assert.equal(state.mcpDirect, null);
+});
+
+test('full assistant messages: connector calls are recorded, Skill calls activate', () => {
+  const msg = (content) => JSON.stringify({ type: 'assistant', message: { content } });
+  const a = { blocks: new Map(), activated: null, mcpDirect: null, text: '' };
+  h.processLine(msg([{ type: 'tool_use', name: 'mcp__plugin_shippo_shippo-mcp__shippo_read_execute_tool', input: { name: 'tracking' } }]), a);
+  assert.equal(a.activated, null);
+  assert.equal(a.mcpDirect, 'mcp__plugin_shippo_shippo-mcp__shippo_read_execute_tool');
+  const b = { blocks: new Map(), activated: null, mcpDirect: null, text: '' };
+  h.processLine(msg([{ type: 'tool_use', name: 'Skill', input: { skill: 'shippo:rate-shopping' } }]), b);
+  assert.equal(b.activated, 'rate-shopping');
+  assert.equal(b.mcpDirect, null);
+});
+
+test('connector tool names are recognised with or without the plugin prefix', () => {
+  assert.equal(h.isShippoMcpTool('mcp__plugin_shippo_shippo-mcp__shippo_list_tools'), true);
+  assert.equal(h.isShippoMcpTool('mcp__shippo-mcp__shippo_write_execute_tool'), true);
+  assert.equal(h.isShippoMcpTool('mcp__plugin_atlassian_atlassian__search'), false);
+  assert.equal(h.isShippoMcpTool('Skill'), false);
+  assert.equal(h.isSkillTool('Skill'), true);
+  assert.equal(h.isSkillTool('shippo:tracking'), true);
+  assert.equal(h.isSkillTool('ToolSearch'), false);
+});

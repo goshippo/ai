@@ -52,6 +52,8 @@
  *                           none  no connector at all (skills only)
  *                           auto  real when SHIPPO_MCP_EVAL_BEARER is set, else none
  *   --mcp-url <url>       connector URL for --mcp real (default: https://mcp.shippodev.com)
+ *   --stagger-ms <ms>     minimum gap between session starts (default: 750), so the
+ *                         connector's rate limits are not hit
  *
  * Every run is hermetic: claude-cli runs in an empty temp directory with a temp
  * copy of the plugin, so the model cannot read this repo (including the expected
@@ -71,6 +73,9 @@ const PASS_THRESHOLD = 0.80;   // overall correctness
 const FP_THRESHOLD = 0.20;     // false-positive rate ceiling
 const BEARER_ENV = 'SHIPPO_MCP_EVAL_BEARER';
 const DEFAULT_MCP_URL = 'https://mcp.shippodev.com';
+// A direct call to a Shippo connector tool (mcp__plugin_shippo_shippo-mcp__* when the
+// connector comes from the plugin, mcp__shippo-mcp__* otherwise).
+const SHIPPO_MCP_TOOL = /^mcp__(plugin_[^_]+_)?shippo[^_]*__/i;
 
 const SKILL_NAMES = new Set([
   'rate-shopping',
@@ -99,6 +104,7 @@ function parseArgs(argv) {
     effort: null,
     mcp: 'auto',
     mcpUrl: DEFAULT_MCP_URL,
+    staggerMs: 750,
   };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
@@ -115,6 +121,7 @@ function parseArgs(argv) {
     else if (a === '--effort') args.effort = argv[++i];
     else if (a === '--mcp') args.mcp = argv[++i];
     else if (a === '--mcp-url') args.mcpUrl = argv[++i];
+    else if (a === '--stagger-ms') args.staggerMs = Math.max(0, Number(argv[++i]));
     else if (a === '-h' || a === '--help') { printHelp(); process.exit(0); }
     else { console.error(`unknown flag: ${a}`); process.exit(2); }
   }
@@ -203,6 +210,17 @@ function loadCases(file) {
  * State machine kept on the caller via `state`:
  *   { activated: string|null, blocks: Map<index, { name, jsonBuf }> }
  */
+// Only the Skill tool (or a tool named after a skill) can activate a skill. Every
+// other tool's input is ignored: with a signed-in connector, a call such as
+// shippo_list_tools({"query": "tracking"}) must not count as loading tracking.
+function isSkillTool(name) {
+  return name === 'Skill' || SKILL_NAMES.has(stripNamespace(name || ''));
+}
+
+function isShippoMcpTool(name) {
+  return SHIPPO_MCP_TOOL.test(name || '');
+}
+
 function processLine(rawLine, state) {
   const line = rawLine.trim();
   if (!line) return;
@@ -239,6 +257,13 @@ function processLine(rawLine, state) {
     if (e.type === 'content_block_start' && e.content_block && e.content_block.type === 'tool_use') {
       const idx = e.index;
       const name = e.content_block.name || '';
+      if (isShippoMcpTool(name)) {
+        // The model went straight to the connector. Record the first such call;
+        // the caller stops the run before it can execute.
+        if (!state.activated) state.mcpDirect ||= name;
+        return;
+      }
+      if (!isSkillTool(name)) return;
       // Some Claude builds use a generic "Skill" tool whose input is { skill_name: "..." };
       // others may name the tool after the skill itself.
       const direct = stripNamespace(name);
@@ -276,6 +301,8 @@ function processLine(rawLine, state) {
     for (const c of evt.message.content) {
       if (c.type === 'text' && typeof c.text === 'string') state.text += c.text;
       if (c.type !== 'tool_use') continue;
+      if (isShippoMcpTool(c.name)) { if (!state.activated) state.mcpDirect ||= c.name; continue; }
+      if (!isSkillTool(c.name)) continue;
       const direct = stripNamespace(c.name || '');
       if (SKILL_NAMES.has(direct)) { state.activated ||= direct; continue; }
       checkInputForSkill(c.input, state);
@@ -307,6 +334,10 @@ function runOne(testCase, opts) {
       // Anything that would need permission is denied, so no tool can execute
       // (the Skill tool_use is still visible in the stream, which is all we score).
       '--permission-prompts', 'none',
+      '--permission-mode', 'manual',
+      // Ignore user and local settings, so no allow rule from the machine can let
+      // a tool run. The temp working directory has no project settings either.
+      '--setting-sources', 'project',
       '--output-format', 'stream-json',
       '--include-partial-messages',
       '--verbose',
@@ -328,7 +359,7 @@ function runOne(testCase, opts) {
       : process.env;
     const cwd = opts.runEnv ? opts.runEnv.cwd : undefined;
     const child = spawn('claude', args, { stdio: ['ignore', 'pipe', 'pipe'], env: spawnEnv, cwd });
-    const state = { activated: null, blocks: new Map(), model: null, cliVersion: null, toolsCount: 0, hasSkillTool: false, mcpServers: [], isError: false, text: '', resultText: '' };
+    const state = { activated: null, mcpDirect: null, blocks: new Map(), model: null, cliVersion: null, toolsCount: 0, hasSkillTool: false, mcpServers: [], isError: false, text: '', resultText: '' };
     let stderrBuf = '';
     let buf = '';
 
@@ -343,8 +374,9 @@ function runOne(testCase, opts) {
         const line = buf.slice(0, nl);
         buf = buf.slice(nl + 1);
         processLine(line, state);
-        if (state.activated) {
-          // Early-exit: we've seen activation, no need to wait.
+        if (state.activated || state.mcpDirect) {
+          // Early-exit: a skill activated, or the model called the connector
+          // directly; either decides the run, and nothing executes after it.
           try { child.kill('SIGTERM'); } catch {}
         }
       }
@@ -365,6 +397,7 @@ function runOne(testCase, opts) {
       resolve({
         ...testCase,
         activated: state.activated,
+        mcpDirect: state.mcpDirect,
         isError: state.isError,
         exitCode: code,
         signal,
@@ -392,10 +425,22 @@ function isCorrect(r) {
 // This absorbs single-run LLM nondeterminism (a prompt that wobble-fails once
 // gets rescued) while still failing prompts that are consistently wrong, which
 // is what makes the eval reliable enough to gate on.
+// Spaces session starts at least opts.staggerMs apart across all workers.
+let nextStartAt = 0;
+async function startGate(opts) {
+  const gap = opts.staggerMs || 0;
+  if (!gap) return;
+  const now = Date.now();
+  const at = Math.max(now, nextStartAt);
+  nextStartAt = at + gap;
+  if (at > now) await new Promise((r) => setTimeout(r, at - now));
+}
+
 async function runOneWithRetry(testCase, opts, label) {
   const maxAttempts = Math.max(1, opts.attempts || 1);
   let last = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    await startGate(opts);
     const r = await runOne(testCase, opts);
     if (isCorrect(r)) return { ...r, attempts: attempt };
     last = r;
@@ -511,7 +556,8 @@ function connectorLine(results, opts) {
   const seen = Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ');
   const cli = (results.find((r) => r && r.diag && r.diag.cliVersion) || { diag: {} }).diag.cliVersion || '?';
   const where = env.mode === 'real' ? `real, ${env.mcpUrl}` : 'none (skills only)';
-  return `**Connector:** ${where} · status per run: ${seen} · claude-cli ${cli} · effort ${opts.effort || 'CLI default'}`;
+  const direct = results.filter((r) => r && r.mcpDirect).length;
+  return `**Connector:** ${where} · status per run: ${seen} · direct connector calls before any skill: ${direct} · claude-cli ${cli} · effort ${opts.effort || 'CLI default'}`;
 }
 
 // GitHub-flavored Markdown summary for the Actions job summary + PR comment.
@@ -545,7 +591,7 @@ function formatMarkdown(summary, results, opts) {
   // for retried prompts.
   const detail = (r) => {
     const d = [];
-    const got = r.activated ? `\`${r.activated}\`` : '_(none, no skill activated)_';
+    const got = r.activated ? `\`${r.activated}\`` : r.mcpDirect ? `_(none: called \`${r.mcpDirect}\` directly)_` : '_(none, no skill activated)_';
     const exp = r.shouldTrigger ? `\`${r.skill}\`` : '_(none, should NOT trigger)_';
     d.push(`> ${r.prompt.replace(/\r?\n/g, ' ')}`);
     d.push('');
@@ -667,4 +713,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { resolveMcpMode, prepareRunEnv, cleanupRunEnv, connectorStatus, smokeVerdict, processLine, isCorrect, BEARER_ENV };
+module.exports = { resolveMcpMode, prepareRunEnv, cleanupRunEnv, connectorStatus, smokeVerdict, processLine, isCorrect, isSkillTool, isShippoMcpTool, BEARER_ENV };
