@@ -129,17 +129,22 @@ jobs:
 
       - name: Verify the registry serves the new version
         # The registry promotes a new version minutes after the upload (1.4.6 took
-        # about 7), so poll for up to 15 minutes instead of reading it once.
-        timeout-minutes: 16
+        # about 7), so poll for up to 15 minutes instead of reading it once. The
+        # deadline is wall-clock, so slow `npx` calls cannot push the loop past the
+        # step timeout before the error below prints; the timeout is only a backstop.
+        timeout-minutes: 20
         env:
           VERSION: ${{ needs.gate.outputs.version }}
         run: |
-          for i in $(seq 1 30); do
+          deadline=$((SECONDS + 900))
+          i=0
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            i=$((i + 1))
             if npx -y clawhub@0.19.0 inspect shippo --json > "$RUNNER_TEMP/inspect.json" 2>/dev/null \
               && node scripts/release-gates.js clawhub-is-latest --version "$VERSION" --inspect "$RUNNER_TEMP/inspect.json"; then
               exit 0
             fi
-            echo "Waiting for clawhub.ai to serve $VERSION as latest ($i/30)."
+            echo "Waiting for clawhub.ai to serve $VERSION as latest (check $i, $((deadline - SECONDS))s left)."
             sleep 30
           done
           echo "::error::Published $VERSION, but clawhub.ai still does not serve it as latest after 15 minutes (moderation hold or failed publish). Check clawhub.ai/shippo/shippo."
