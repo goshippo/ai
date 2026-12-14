@@ -360,16 +360,16 @@ const SCRIPT = path.join(__dirname, '..', 'scripts', 'eval-skill-triggering.js')
 const SENTINEL = 'sentinel-bearer-3f9a1c7e5d';
 
 // A stand-in for claude-cli on PATH, so the harness runs end to end with no
-// model call. `mcp get` reports the connector connected; a prompt run streams an
-// init event with the connector connected, then a reply and a result that both
-// echo the bearer, the way a leak would look.
+// model call. `mcp get` reports the connector as FAKE_MCP_STATUS (default
+// Connected); a prompt run streams an init event with the connector connected,
+// then a reply and a result that both echo the bearer, the way a leak would look.
 function fakeClaudeDir() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-claude-'));
   const bin = path.join(dir, 'claude');
   fs.writeFileSync(bin, [
     '#!/usr/bin/env node',
     "const args = process.argv.slice(2);",
-    "if (args.includes('mcp')) { process.stdout.write('plugin:shippo:shippo-mcp:\\n  Status: Connected\\n'); process.exit(0); }",
+    "if (args.includes('mcp')) { process.stdout.write('plugin:shippo:shippo-mcp:\\n  Status: ' + (process.env.FAKE_MCP_STATUS || 'Connected') + '\\n'); process.exit(0); }",
     "const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');",
     "const bearer = process.env.SHIPPO_MCP_EVAL_BEARER || '';",
     "out({ type: 'system', subtype: 'init', model: 'claude-opus-5-5', claude_code_version: '0.0.0-test', tools: ['Skill'], mcp_servers: [{ name: 'plugin:shippo:shippo-mcp', status: 'connected' }] });",
@@ -380,12 +380,14 @@ function fakeClaudeDir() {
 }
 
 // Runs the harness in a temp working directory; returns its outputs and files.
-function runHarness(extraArgs, cases) {
+// `seed` pre-creates files there (for example a previous run's summary).
+function runHarness(extraArgs, cases, { env: extraEnv = {}, seed = {} } = {}) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-run-'));
   const bin = fakeClaudeDir();
   const casesFile = path.join(work, 'cases.json');
   fs.writeFileSync(casesFile, JSON.stringify(cases));
-  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, [h.BEARER_ENV]: SENTINEL };
+  for (const [f, text] of Object.entries(seed)) fs.writeFileSync(path.join(work, f), text);
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, [h.BEARER_ENV]: SENTINEL, ...extraEnv };
   // Keep the child from writing into this job's own summary when CI runs the tests.
   for (const k of Object.keys(env)) if (k.startsWith('GITHUB_')) delete env[k];
   const res = spawnSync(process.execPath, [SCRIPT, '--tests', casesFile, ...extraArgs], { cwd: work, env, encoding: 'utf8', timeout: 60000 });
@@ -424,4 +426,97 @@ test('a dry run does not print the bearer either', () => {
   assert.equal(run.status, 0);
   assert.ok(!run.stdout.includes(SENTINEL));
   assert.match(run.stdout, /\[redacted\]/);
+});
+
+// A scored result with a run log, for the summary tests.
+function resultOf({ skill = 'tracking', shouldTrigger = true, prompt, runs }) {
+  const attemptLog = runs.map((r) => ({ ...attemptOf(r), invalidReason: r.invalidReason || null }));
+  const valid = attemptLog.filter((a) => !a.invalidReason);
+  const correct = valid.findIndex((a) => h.isCorrect({ skill, shouldTrigger, ...a }));
+  const invalid = valid.length === 0;
+  const last = invalid ? attemptLog[attemptLog.length - 1] : valid[correct === -1 ? valid.length - 1 : correct];
+  return { skill, shouldTrigger, prompt, ...last, attempts: invalid ? 0 : correct === -1 ? valid.length : correct + 1, invalid, attemptLog };
+}
+
+const OPTS = { model: 'claude-opus-5-5', effort: 'medium', attempts: 3 };
+const CTX = { sha: 'abcdef1234567890', runUrl: 'https://github.com/goshippo/ai/actions/runs/42' };
+
+test('pass@1 counts the prompts whose first valid run was already correct', () => {
+  const results = [
+    resultOf({ prompt: 'first try', runs: [{ activated: 'tracking' }] }),
+    resultOf({ prompt: 'second try', runs: [{}, { activated: 'tracking' }] }),
+    resultOf({ prompt: 'after an invalid run', runs: [{ isError: true, invalidReason: 'claude-cli returned an error result' }, { activated: 'tracking' }] }),
+    resultOf({ prompt: 'never', runs: [{}, {}, {}] }),
+  ];
+  const s = h.score(results);
+  assert.equal(s.pass, 3);
+  assert.equal(s.firstAttemptPass, 2, 'the invalid run does not count as the first attempt');
+  assert.equal(s.total, 4);
+});
+
+test('the summary lists each prompt that needs a look once, with every run', () => {
+  const results = [
+    resultOf({ prompt: 'Passed first time', runs: [{ activated: 'tracking' }] }),
+    resultOf({ prompt: 'Passed on the second try', runs: [{}, { activated: 'tracking' }] }),
+    resultOf({ prompt: 'Failed every time', runs: [{ response: 'no' }, { mcpDirect: 'mcp__plugin_shippo_shippo-mcp__shippo_list_tools' }, { otherSkill: 'dataviz' }] }),
+  ];
+  const md = h.formatMarkdown(h.score(results), results, OPTS, CTX);
+  const count = (s) => md.split(s).length - 1;
+  assert.equal(count('Failed every time'), 2, 'once in the summary line and once in the full prompt');
+  assert.equal(count('Passed on the second try'), 2);
+  assert.equal(count('Passed first time'), 0, 'a prompt that passed first time is not listed');
+  assert.match(md, /called `mcp__plugin_shippo_shippo-mcp__shippo_list_tools` directly/);
+  assert.match(md, /loaded `dataviz`, which is not one of this plugin's skills/);
+  assert.match(md, /First-attempt pass \(pass@1\) \| 1\/3/);
+});
+
+test('model responses are cut to 600 characters', () => {
+  const long = 'x'.repeat(5000);
+  const results = [resultOf({ prompt: 'Long answer', runs: [{ response: long }, { response: long }, { response: long }] })];
+  const md = h.formatMarkdown(h.score(results), results, OPTS, CTX);
+  const fenced = md.split('```')[1];
+  assert.ok(fenced.trim().length <= 600, `excerpt was ${fenced.trim().length} characters`);
+});
+
+test('the summary stays under 60,000 characters and points to the artifact for the rest', () => {
+  const results = Array.from({ length: 200 }, (_, i) => resultOf({
+    prompt: `Prompt number ${i} that failed`, runs: [1, 2, 3].map(() => ({ response: 'y'.repeat(1200), tools: ['ToolSearch', 'Read'] })),
+  }));
+  const md = h.formatMarkdown(h.score(results), results, OPTS, CTX);
+  assert.ok(md.length <= 60000, `summary is ${md.length} characters`);
+  assert.match(md, /more prompt\(s\) not shown here/);
+  assert.match(md, /skill-eval-results artifact/);
+});
+
+test('the summary names the head commit and links the run', () => {
+  const results = [resultOf({ prompt: 'p', runs: [{ activated: 'tracking' }] })];
+  const md = h.formatMarkdown(h.score(results), results, OPTS, CTX);
+  assert.match(md, /head `abcdef1`/);
+  assert.match(md, /\[run\]\(https:\/\/github\.com\/goshippo\/ai\/actions\/runs\/42\)/);
+  const not = h.formatNotScored('the Shippo connector was not usable', 'details', OPTS, CTX);
+  assert.match(not, /Not scored: the Shippo connector was not usable/);
+  assert.match(not, /head `abcdef1`/);
+});
+
+test('exit 3 replaces an older summary with a not-scored one', () => {
+  const run = runHarness(['--mcp', 'real', '--mcp-url', 'https://mcp.example.test', '--stagger-ms', '0', '--timeout', '30'], LEAKY_CASES, {
+    env: { FAKE_MCP_STATUS: 'Failed to connect', EVAL_HEAD_SHA: 'feedface00112233' },
+    seed: { 'eval-summary.md': '## old\n### PASS from an older commit\n' },
+  });
+  assert.equal(run.status, 3);
+  assert.ok(!run.summary.includes('older commit'), 'the old summary is gone');
+  assert.match(run.summary, /Not scored: the Shippo connector was not usable/);
+  assert.match(run.summary, /head `feedfac`/);
+});
+
+test('a crash still replaces the summary', () => {
+  const emptyPlugin = fs.mkdtempSync(path.join(os.tmpdir(), 'no-plugin-'));
+  try {
+    const run = runHarness(['--plugin-dir', emptyPlugin], LEAKY_CASES, { seed: { 'eval-summary.md': '### PASS from an older commit\n' } });
+    assert.equal(run.status, 2);
+    assert.ok(!run.summary.includes('older commit'));
+    assert.match(run.summary, /Not scored: the harness stopped with an error/);
+  } finally {
+    fs.rmSync(emptyPlugin, { recursive: true, force: true });
+  }
 });

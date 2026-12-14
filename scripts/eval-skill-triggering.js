@@ -89,6 +89,8 @@ const CONNECTOR_INVALID_LIMIT = 3; // real mode: this many runs in a row without
 // further apart.
 const REAL_STAGGER_MS = 2500;
 const DEFAULT_STAGGER_MS = 750;
+const EXCERPT_CHARS = 600;     // model response shown per prompt in the summary
+const SUMMARY_CAP = 60000;     // characters; GitHub rejects comment bodies over 65,536
 const BEARER_ENV = 'SHIPPO_MCP_EVAL_BEARER';
 const DEFAULT_MCP_URL = 'https://mcp.shippodev.com';
 const DEFAULT_PLUGIN_DIR = path.join(__dirname, '..', 'providers', 'claude', 'plugin');
@@ -771,12 +773,19 @@ function score(results) {
     }
   }
   const invalidShare = runs.length ? invalidAttempts / runs.length : 0;
+  // pass@1: the prompt's first valid run was already correct (no retry needed).
+  const firstAttemptPass = scored.filter((r) => {
+    const first = (r.attemptLog || []).find((a) => !a.invalidReason);
+    return first ? isCorrect({ ...r, ...first }) : (r.attempts || 1) === 1 && isCorrect(r);
+  }).length;
   return {
     total: scored.length,
     prompts: results.length,
     notScored: results.length - scored.length,
     pass,
     passRate: scored.length ? pass / scored.length : 0,
+    firstAttemptPass,
+    firstAttemptRate: scored.length ? firstAttemptPass / scored.length : 0,
     fpRate: fpDenominator ? fpCount / fpDenominator : 0,
     attempts: runs.length,
     invalidAttempts,
@@ -791,6 +800,7 @@ function formatHuman(summary, results) {
   lines.push('=== Skill Triggering Eval ===');
   lines.push(`Total:      ${summary.total}`);
   lines.push(`Pass:       ${summary.pass} (${(summary.passRate * 100).toFixed(1)}%)`);
+  lines.push(`Pass@1:     ${summary.firstAttemptPass} (${(summary.firstAttemptRate * 100).toFixed(1)}%, first attempt, report only)`);
   lines.push(`FP rate:    ${(summary.fpRate * 100).toFixed(1)}% (should-NOT-trigger that did)`);
   lines.push('');
   lines.push('Per-skill (trigger-rate / FP-into):');
@@ -823,32 +833,112 @@ function formatHuman(summary, results) {
 function connectorLine(results, opts) {
   const env = opts.runEnv;
   if (!env) return '';
+  const runs = results.flatMap((r) => (r && r.attemptLog) || [r]).filter(Boolean);
   const counts = {};
-  for (const r of results) {
-    const st = connectorStatus(r && r.diag && r.diag.mcpServers, env.serverName);
+  for (const a of runs) {
+    const st = connectorStatus(a.diag && a.diag.mcpServers, env.serverName);
     counts[st] = (counts[st] || 0) + 1;
   }
   const seen = Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ');
-  const cli = (results.find((r) => r && r.diag && r.diag.cliVersion) || { diag: {} }).diag.cliVersion || '?';
+  const cli = (runs.find((a) => a.diag && a.diag.cliVersion) || { diag: {} }).diag.cliVersion || '?';
   const where = env.mode === 'real' ? `real, ${env.mcpUrl}` : 'none (skills only)';
-  const direct = results.filter((r) => r && r.mcpDirect).length;
-  return `**Connector:** ${where} · status per run: ${seen} · direct connector calls before any skill: ${direct} · claude-cli ${cli} · effort ${opts.effort || 'CLI default'}`;
+  const direct = runs.filter((a) => a.mcpDirect).length;
+  const other = runs.filter((a) => !a.activated && a.otherSkill).length;
+  return `**Connector:** ${where} · status per run: ${seen} · direct connector calls before any skill: ${direct} · runs that loaded only another plugin's skill: ${other} · claude-cli ${cli} · effort ${opts.effort || 'CLI default'}`;
 }
 
 // GitHub-flavored Markdown summary for the Actions job summary + PR comment.
 function mdCell(s) { return String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' '); }
 
-function formatMarkdown(summary, results, opts) {
+// The commit and the run the summary belongs to. EVAL_HEAD_SHA is the PR's head
+// commit (GITHUB_SHA is the merge commit on pull_request events).
+function runContext(env = process.env) {
+  const sha = env.EVAL_HEAD_SHA || env.GITHUB_SHA || '';
+  const runUrl = env.GITHUB_SERVER_URL && env.GITHUB_REPOSITORY && env.GITHUB_RUN_ID
+    ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`
+    : '';
+  return { sha, runUrl };
+}
+
+function excerpt(text, max = EXCERPT_CHARS) {
+  const s = String(text || '').trim();
+  return s.length > max ? `${s.slice(0, max - 3)}...` : s;
+}
+
+function summaryFooter(opts, ctx, prompts) {
+  const parts = [`model \`${opts.model || 'default'}\``, `effort \`${opts.effort || 'CLI default'}\``, `up to ${opts.attempts || 1} attempts (retried on fail)`];
+  if (prompts !== undefined) parts.push(`${prompts} prompts`);
+  if (ctx.sha) parts.push(`head \`${ctx.sha.slice(0, 7)}\``);
+  if (ctx.runUrl) parts.push(`[run](${ctx.runUrl})`);
+  return `<sub>${parts.join(' · ')}</sub>`;
+}
+
+// What one run did, in a few words.
+function runOutcome(a) {
+  if (a.invalidReason) return `invalid (${a.invalidReason})`;
+  if (a.activated) return `loaded \`${a.activated}\``;
+  if (a.mcpDirect) return `called \`${a.mcpDirect}\` directly`;
+  if (a.otherSkill) return `loaded \`${a.otherSkill}\`, which is not one of this plugin's skills`;
+  return 'no skill';
+}
+
+// One block per prompt that needs a look: failed, not scored, or passed only
+// after a retry. Each prompt appears once, with every run of it.
+function promptDetail(r, opts) {
+  const runs = r.attemptLog && r.attemptLog.length ? r.attemptLog : [r];
+  const icon = r.invalid ? '⚠️' : isCorrect(r) ? '🔁' : '❌';
+  const exp = r.shouldTrigger ? `\`${r.skill}\`` : '_(none, should NOT trigger)_';
+  const verdict = r.invalid ? `not scored (${r.invalidReason})`
+    : isCorrect(r) ? `passed on attempt ${r.attempts}` : `failed after ${r.attempts} attempt(s)`;
+  const d = [];
+  d.push(`<details><summary>${icon} <code>${r.skill}</code> : ${mdCell(r.prompt.slice(0, 80))}</summary>`);
+  d.push('');
+  d.push(`> ${r.prompt.replace(/\r?\n/g, ' ')}`);
+  d.push('');
+  d.push(`**Expected:** ${exp} &nbsp; **Result:** ${verdict}`);
+  d.push('');
+  runs.forEach((a, i) => {
+    const called = a.tools && a.tools.length ? ` (tools called: ${a.tools.map((t) => `\`${t}\``).join(', ')})` : '';
+    d.push(`${i + 1}. ${runOutcome(a)}${called}`);
+  });
+  const last = runs[runs.length - 1];
+  if (last.diag) {
+    const st = opts.runEnv && opts.runEnv.mode === 'real' ? ` · connector: ${connectorStatus(last.diag.mcpServers, opts.runEnv.serverName)}` : '';
+    d.push('');
+    d.push(`<sub>model \`${last.diag.model || '?'}\` · tools loaded: ${last.diag.toolsCount} · Skill tool present: ${last.diag.hasSkillTool ? 'yes' : 'NO'}${st}</sub>`);
+  }
+  // The most recent run that said something; a run stopped on a skill often says nothing.
+  const said = [...runs].reverse().find((a) => a.response && a.response.trim());
+  d.push('');
+  d.push(said ? `**Model response (run ${runs.indexOf(said) + 1}):**` : '**Model response:**');
+  d.push('');
+  d.push('```');
+  d.push(said ? excerpt(said.response).replace(/```/g, "'''") : '(no assistant text emitted)');
+  d.push('```');
+  d.push('');
+  d.push('</details>');
+  d.push('');
+  return d.join('\n');
+}
+
+// The PR comment and job summary. Prompts that need a look are listed once
+// each; the whole text stays under SUMMARY_CAP (GitHub rejects comments over
+// 65,536 characters, which would fail the job), dropping detail blocks past the
+// cap with a pointer to the results artifact.
+function formatMarkdown(summary, results, opts, ctx = runContext()) {
   const ok = summary.passRate >= PASS_THRESHOLD && summary.fpRate <= FP_THRESHOLD;
+  const pct = (x) => `${(x * 100).toFixed(1)}%`;
   const L = [];
   L.push('## 🎯 Skill-triggering eval');
   L.push('');
-  L.push(`### ${ok ? '✅ PASS' : '❌ FAIL'} &nbsp; ${(summary.passRate * 100).toFixed(1)}% pass &nbsp;·&nbsp; ${(summary.fpRate * 100).toFixed(1)}% false-positive`);
+  const verdict = summary.tooManyInvalid ? '⚠️ NOT RELIABLE' : ok ? '✅ PASS' : '❌ FAIL';
+  L.push(`### ${verdict} &nbsp; ${pct(summary.passRate)} pass &nbsp;·&nbsp; ${pct(summary.fpRate)} false-positive`);
   L.push('');
-  L.push(`| Metric | Result | Threshold |`);
-  L.push(`|---|---|---|`);
-  L.push(`| Pass rate | **${summary.pass}/${summary.total}** (${(summary.passRate * 100).toFixed(1)}%) | ≥ ${(PASS_THRESHOLD * 100).toFixed(0)}% |`);
-  L.push(`| False-positive rate | ${(summary.fpRate * 100).toFixed(1)}% | ≤ ${(FP_THRESHOLD * 100).toFixed(0)}% |`);
+  L.push('| Metric | Result | Threshold |');
+  L.push('|---|---|---|');
+  L.push(`| Pass rate | **${summary.pass}/${summary.total}** (${pct(summary.passRate)}) | ≥ ${(PASS_THRESHOLD * 100).toFixed(0)}% |`);
+  L.push(`| First-attempt pass (pass@1) | ${summary.firstAttemptPass}/${summary.total} (${pct(summary.firstAttemptRate)}) | report only |`);
+  L.push(`| False-positive rate | ${pct(summary.fpRate)} | ≤ ${(FP_THRESHOLD * 100).toFixed(0)}% |`);
   L.push(`| Invalid attempts | ${summary.invalidAttempts}/${summary.attempts} | ≤ ${(INVALID_SHARE_LIMIT * 100).toFixed(0)}% |`);
   L.push('');
   if (summary.tooManyInvalid) {
@@ -865,88 +955,65 @@ function formatMarkdown(summary, results, opts) {
     L.push(`| \`${skill}\` | ${pos} | ${neg} |`);
   }
   L.push('');
-
-  // Per-prompt detail block: full prompt + the model's actual response, so a
-  // miss can be diagnosed (why didn't the skill fire?). Used for failures and
-  // for retried prompts.
-  const detail = (r) => {
-    const d = [];
-    const got = r.activated ? `\`${r.activated}\``
-      : r.mcpDirect ? `_(none: called \`${r.mcpDirect}\` directly)_`
-        : r.otherSkill ? `_(none: loaded \`${r.otherSkill}\`, which is not one of this plugin's skills)_`
-          : '_(none, no skill activated)_';
-    const exp = r.shouldTrigger ? `\`${r.skill}\`` : '_(none, should NOT trigger)_';
-    d.push(`> ${r.prompt.replace(/\r?\n/g, ' ')}`);
-    d.push('');
-    d.push(`**Expected:** ${exp} &nbsp; **Activated:** ${got} &nbsp; **Attempts:** ${r.attempts || 1}`);
-    if (r.diag) d.push(`<sub>model \`${r.diag.model || '?'}\` · tools loaded: ${r.diag.toolsCount} · Skill tool present: ${r.diag.hasSkillTool ? 'yes' : 'NO'}</sub>`);
-    d.push('');
-    d.push('**Model response:**');
-    d.push('');
-    d.push('```');
-    d.push(
-      r.response && r.response.length
-        ? r.response
-        : r.activated
-          ? `(activated ${r.activated}; the model called the skill with no preamble text)`
-          : '(no assistant text emitted)',
-    );
-    d.push('```');
-    return d.join('\n');
-  };
-
-  const retried = results.filter((r) => (r.attempts || 1) > 1);
-  if (retried.length) {
-    L.push(`<details><summary>🔁 ${retried.length} prompt(s) needed a retry (single-run wobble), expand for prompts + responses</summary>`);
+  const first = results.flatMap((r) => (r && r.attemptLog) || []).find((a) => a.diag && a.diag.toolNames && a.diag.toolNames.length);
+  if (first) {
+    const servers = (first.diag.mcpServers || []).map((m) => `\`${m.name}\`: ${m.status}`).join(', ') || 'none';
+    L.push(`<details><summary>Session setup (first run's init event): ${first.diag.toolNames.length} tools; MCP servers: ${mdCell(servers)}</summary>`);
     L.push('');
-    for (const r of retried) {
-      L.push(`<details><summary>${isCorrect(r) ? '✅' : '❌'} <code>${r.skill}</code> : ${mdCell(r.prompt.slice(0, 80))}</summary>`);
-      L.push('');
-      L.push(detail(r));
-      L.push('');
-      L.push('</details>');
-    }
+    L.push(first.diag.toolNames.map((t) => `\`${t}\``).join(', '));
     L.push('');
     L.push('</details>');
     L.push('');
   }
 
-  const failures = results.filter((r) => !r.invalid && !isCorrect(r));
-  if (failures.length) {
-    L.push(`<details open><summary>❌ ${failures.length} failing prompt(s), expand for prompts + responses</summary>`);
-    L.push('');
-    for (const r of failures) {
-      L.push(`<details><summary><code>${r.skill}</code> : ${mdCell(r.prompt.slice(0, 80))}</summary>`);
-      L.push('');
-      L.push(detail(r));
-      L.push('');
-      L.push('</details>');
-    }
-    L.push('');
-    L.push('</details>');
-    L.push('');
-  }
-
+  const failed = results.filter((r) => !r.invalid && !isCorrect(r));
   const notScored = results.filter((r) => r.invalid);
-  if (notScored.length) {
-    L.push(`<details open><summary>⚠️ ${notScored.length} prompt(s) not scored: every run was invalid</summary>`);
-    L.push('');
-    for (const r of notScored) L.push(`- <code>${r.skill}</code> : ${mdCell(r.prompt.slice(0, 80))} (${mdCell(r.invalidReason || 'invalid')})`);
-    L.push('');
-    L.push('</details>');
-    L.push('');
-  }
+  const rescued = results.filter((r) => !r.invalid && isCorrect(r) && (r.attempts || 1) > 1);
+  const listed = [...failed, ...notScored, ...rescued];
+  const head = L.join('\n') + '\n';
+  const foot = summaryFooter(opts, ctx, summary.prompts);
+  if (!listed.length) return head + foot;
 
-  L.push(`<sub>model \`${opts.model || 'default'}\` · up to ${opts.attempts || 1} attempts (retried on fail) · ${summary.total} prompts</sub>`);
-  return L.join('\n');
+  let body = `<details open><summary>${failed.length} failed (❌), ${notScored.length} not scored (⚠️), ${rescued.length} passed after a retry (🔁): each prompt once, with every run</summary>\n\n`;
+  const close = '</details>\n\n';
+  const reserve = head.length + close.length + foot.length + 300;
+  let shown = 0;
+  for (const r of listed) {
+    const block = promptDetail(r, opts);
+    if (reserve + body.length + block.length > SUMMARY_CAP) break;
+    body += block;
+    shown++;
+  }
+  if (shown < listed.length) {
+    body += `_${listed.length - shown} more prompt(s) not shown here to keep this comment under GitHub's size limit; the run's skill-eval-results artifact has every run._\n\n`;
+  }
+  return head + body + close + foot;
+}
+
+// The summary when nothing was scored: the connector check failed (exit 3) or
+// the harness stopped with an error. Written over any older summary, so the PR
+// comment never keeps showing a previous commit's result.
+function formatNotScored(reason, detail, opts, ctx = runContext()) {
+  return [
+    '## 🎯 Skill-triggering eval',
+    '',
+    `### ❌ Not scored: ${reason}`,
+    '',
+    detail,
+    '',
+    summaryFooter(opts || {}, ctx),
+    '',
+  ].join('\n');
 }
 
 // Every prompt and every run of it, for the results artifact: what activated
 // and through which tool call, the tools called in order, the connector status,
 // and why a run was invalid.
-function resultsDocument(summary, results, opts) {
+function resultsDocument(summary, results, opts, ctx = runContext()) {
   return {
     version: 1,
+    head_sha: ctx.sha || null,
+    run_url: ctx.runUrl || null,
     model: opts.model || null,
     effort: opts.effort || null,
     connector: opts.runEnv ? { mode: opts.runEnv.mode, url: opts.runEnv.mcpUrl, server: opts.runEnv.serverName } : null,
@@ -981,8 +1048,20 @@ function resultsDocument(summary, results, opts) {
   };
 }
 
+// Markdown summary: append to the Actions job summary if present, and always
+// write the file the workflow posts as the sticky PR comment.
+function writeSummary(md) {
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    try { appendOut(process.env.GITHUB_STEP_SUMMARY, md + '\n'); } catch {}
+  }
+  try { writeOut('eval-summary.md', md + '\n'); } catch {}
+}
+
+let mainArgs = null; // for the crash summary
+
 async function main() {
   const args = parseArgs(process.argv);
+  mainArgs = args;
   if (path.resolve(args.pluginDir) !== path.resolve(DEFAULT_PLUGIN_DIR)) useSkillsFrom(args.pluginDir);
   let cases = loadCases(args.tests);
   if (args.limit) cases = cases.slice(0, args.limit);
@@ -1010,12 +1089,10 @@ async function main() {
     results = await runAll(cases, args);
   } catch (err) {
     if (err && err.exitCode === 3) {
-      // Say why on the PR instead of leaving a bare red check.
-      const md = `## 🎯 Skill-triggering eval\n\n### ❌ Not scored: the Shippo connector was not usable\n\n${err.message}\n`;
-      if (process.env.GITHUB_STEP_SUMMARY) {
-        try { appendOut(process.env.GITHUB_STEP_SUMMARY, md + '\n'); } catch {}
-      }
-      try { writeOut('eval-summary.md', md + '\n'); } catch {}
+      // Say why on the PR instead of leaving a bare red check, and replace any
+      // older summary so the comment cannot keep showing a previous result.
+      writeSummary(formatNotScored('the Shippo connector was not usable', err.message, args));
+      err.summaryWritten = true;
     }
     throw err;
   } finally {
@@ -1023,13 +1100,7 @@ async function main() {
   }
   const summary = score(results);
 
-  // Markdown summary: append to the Actions job summary if present, and always
-  // write a file the workflow can post as a sticky PR comment.
-  const md = formatMarkdown(summary, results, args);
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    try { appendOut(process.env.GITHUB_STEP_SUMMARY, md + '\n'); } catch {}
-  }
-  try { writeOut('eval-summary.md', md + '\n'); } catch {}
+  writeSummary(formatMarkdown(summary, results, args));
   const doc = resultsDocument(summary, results, args);
   try { writeOut('eval-results.json', JSON.stringify(doc, null, 2) + '\n'); } catch {}
 
@@ -1061,6 +1132,11 @@ async function main() {
 if (require.main === module) {
   main().then((code) => process.exit(code)).catch((err) => {
     printErr(err && err.exitCode ? `\n!! ${err.message}` : (err && err.stack) || String(err));
+    if (!(err && err.summaryWritten)) {
+      // A crash: still replace the summary, so the PR comment says so instead
+      // of keeping an older commit's result.
+      writeSummary(formatNotScored('the harness stopped with an error', `\`${mdCell(String((err && err.message) || err)).slice(0, 500)}\` (exit 2; see the run log)`, mainArgs || {}));
+    }
     process.exit((err && err.exitCode) || 2);
   });
 }
@@ -1075,6 +1151,8 @@ module.exports = {
   cleanupRunEnv,
   connectorStatus,
   connectorVerdict,
+  formatMarkdown,
+  formatNotScored,
   isCorrect,
   isShippoMcpTool,
   isSkillTool,
