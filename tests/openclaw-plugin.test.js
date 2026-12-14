@@ -70,7 +70,14 @@ test('the committed README is the rendered template', () => {
 test('the README gives OpenClaw steps and no Claude Code steps', () => {
   const readme = read(path.join(PLUGIN, 'README.md'));
   assert.match(readme, /openclaw plugins install clawhub:@shippo\/shippo/);
-  assert.match(readme, /\*\*Sign in\*\* under \*\*Accounts\*\*/);
+  // Sign-in steps from OpenClaw's MCP docs (docs/tools/mcp.md, v2026.12.11): Settings → MCP → Sign in,
+  // or `openclaw mcp login <server>`, which covers plugin-declared servers; sign-out is under the
+  // plugin's Accounts.
+  const [server] = Object.keys(manifest.mcpServers);
+  assert.match(readme, /\*\*Settings\*\* → \*\*MCP\*\*/);
+  assert.ok(readme.includes(`openclaw mcp login ${server}`), `the login command must name the declared server, ${server}`);
+  assert.match(readme, /\*\*Accounts\*\* → \*\*Sign out\*\*/);
+  assert.doesNotMatch(readme, /covers only servers in `mcp\.servers`/);
   for (const claudeOnly of [/claude plugin install/i, /\/plugin install/, /Claude Code/, /run `\/mcp`/, /claude-plugins-official/]) {
     assert.doesNotMatch(readme, claudeOnly);
   }
