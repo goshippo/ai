@@ -56,7 +56,7 @@ test('missing tools are not reported as signed out before the agent has looked f
 
 test('the sign-in reference gives a step for each client', () => {
   const s = read(SIGN_IN);
-  for (const client of ['Claude Code', 'Claude apps', 'Codex', 'ChatGPT', 'Google Antigravity', 'OpenClaw', 'Any other MCP client']) {
+  for (const client of ['Claude Code', 'Claude apps', 'ChatGPT and Codex', 'Google Antigravity', 'OpenClaw', 'Any other MCP client']) {
     assert.match(s, new RegExp(`^- \\*\\*${client}[^*]*:\\*\\*`, 'm'), client);
   }
   const step = (client) => s.split('\n').find((line) => line.startsWith(`- **${client}`));
@@ -64,9 +64,15 @@ test('the sign-in reference gives a step for each client', () => {
   assert.ok(step('Claude Code').includes('claude mcp login'));
   assert.ok(step('Claude apps').includes('**Customize > Connectors**'));
   assert.ok(step('Claude apps').includes('**Connect**'));
-  assert.ok(step('Codex').includes('codex mcp login shippo'));
+  assert.ok(step('ChatGPT and Codex').includes('codex mcp login shippo'));
+  assert.ok(step('ChatGPT and Codex').includes('In the ChatGPT desktop app'));
+  assert.ok(step('ChatGPT and Codex').includes('In ChatGPT on the web'));
   assert.ok(step('Google Antigravity').includes('**Customizations > Installed > MCP Servers**'));
   assert.ok(step('Google Antigravity').includes('[Auth Needed]'));
+  // A plugin's server signs in from the plugin's page; Settings > MCP lists only
+  // servers the user added.
+  assert.ok(step('OpenClaw').includes('select **Sign in** under **Accounts**'));
+  assert.ok(step('OpenClaw').includes('**Settings > MCP**'));
   assert.ok(step('OpenClaw').includes('openclaw mcp login'));
 });
 

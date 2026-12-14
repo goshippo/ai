@@ -15,7 +15,7 @@ metadata:
 
 **MCP server:** Shippo's hosted MCP at `https://mcp.shippo.com`, with per-user Shippo OAuth. You authorize once through Shippo on first use, with nothing to copy or configure. Your Shippo sign-in does not expire, so there is no refresh step.
 
-If you installed the Shippo plugin, the server is already declared: sign in under **Settings > MCP** (select **Sign in** for `shippo-mcp`), or run `openclaw mcp login shippo-mcp` on the machine that runs the Gateway.
+If you installed the Shippo plugin (1.5.12 or later), the plugin declares the server: open the plugin's page and select **Sign in** under **Accounts**.
 
 With this skill alone, add the server in OpenClaw and sign in once, on the machine that runs the Gateway:
 
