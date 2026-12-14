@@ -53,7 +53,7 @@ test('none mode removes the connector from the copy only', () => {
   }
 });
 
-test('init events record the connector status the smoke check reads', () => {
+test('init events record the connector status the run gate reads', () => {
   const state = { blocks: new Map(), activated: null };
   h.processLine(JSON.stringify({
     type: 'system', subtype: 'init', model: 'claude-opus-5-5', claude_code_version: '2.1.346',
@@ -66,10 +66,9 @@ test('init events record the connector status the smoke check reads', () => {
   assert.equal(h.connectorStatus([{ name: 'plugin:other:thing', status: 'connected' }], 'shippo-mcp'), 'absent');
 });
 
-test('the smoke check stops on an unusable connector and only warns on pending', () => {
-  assert.equal(h.smokeVerdict('connected'), 'ok');
-  for (const s of ['needs-auth', 'failed', 'absent']) assert.equal(h.smokeVerdict(s), 'fatal', s);
-  assert.equal(h.smokeVerdict('pending'), 'warn');
+test('a run counts only with a connected connector, pending included', () => {
+  assert.equal(h.connectorVerdict('connected'), 'ok');
+  for (const s of ['needs-auth', 'failed', 'absent', 'pending']) assert.equal(h.connectorVerdict(s), 'invalid', s);
 });
 
 test('a Skill tool_use in the stream counts as activation', () => {
@@ -262,4 +261,88 @@ test('a skill name elsewhere in a Skill call input does not activate that skill'
   h.processLine(ev({ type: 'content_block_stop', index: 0 }), state);
   assert.equal(state.activated, null);
   assert.equal(state.otherSkill, 'dataviz');
+});
+
+// claude-cli 2.1.346 output, captured against a local MCP server with a good and
+// a bad bearer. The CLI prints a check mark, a cross and an em dash; they are
+// built from their code points here.
+const OK = String.fromCharCode(0x2714);
+const NO = String.fromCharCode(0x2718);
+const DASH = String.fromCharCode(0x2014);
+const ELLIPSIS = String.fromCharCode(0x2026);
+const GET_CONNECTED = [
+  'plugin:shippo:shippo-mcp:',
+  '  Scope: Dynamic config (from command line)',
+  `  Status: ${OK} Connected`,
+  '  Type: http',
+  '  URL: https://mcp.example.test/',
+  '  Headers:',
+  '    Authorization: [REDACTED]',
+].join('\n');
+const GET_REJECTED = [
+  'plugin:shippo:shippo-mcp:',
+  '  Scope: Dynamic config (from command line)',
+  `  Status: ${NO} Failed to connect`,
+  `  Issue: Server rejected the configured Authorization header (HTTP 401). Check that the token is valid for this MCP endpoint ${DASH} OAuth fallback is disabled when headers.Authorization is set.`,
+  '  Type: http',
+].join('\n');
+const LIST_CONNECTED = `Checking MCP server health${ELLIPSIS}\n\nplugin:shippo:shippo-mcp: https://mcp.example.test/ (HTTP) - ${OK} Connected`;
+const LIST_REJECTED = `Checking MCP server health${ELLIPSIS}\n\nplugin:shippo:shippo-mcp: https://mcp.example.test/ (HTTP) - ${NO} Failed to connect ${DASH} Server rejected the configured Authorization header (HTTP 401).`;
+
+test('the pre-flight reads claude-cli\'s connector report', () => {
+  assert.equal(h.parseConnectorCheck(GET_CONNECTED, 'shippo', 'shippo-mcp').status, 'connected');
+  assert.equal(h.parseConnectorCheck(LIST_CONNECTED, 'shippo', 'shippo-mcp').status, 'connected');
+  const rejected = h.parseConnectorCheck(GET_REJECTED, 'shippo', 'shippo-mcp');
+  assert.equal(rejected.status, 'failed');
+  assert.match(rejected.detail, /rejected the configured Authorization header/);
+  assert.equal(h.parseConnectorCheck(LIST_REJECTED, 'shippo', 'shippo-mcp').status, 'failed');
+  assert.equal(h.parseConnectorCheck('No MCP server named "plugin:shippo:shippo-mcp". Configured servers: plugin:shippo:other', 'shippo', 'shippo-mcp').status, 'absent');
+  assert.equal(h.parseConnectorCheck(`plugin:other:shippo-mcp:\n  Status: ${OK} Connected`, 'shippo', 'shippo-mcp').status, 'absent');
+  assert.equal(h.parseConnectorCheck('plugin:shippo:shippo-mcp:\n  Status: ! Needs authentication', 'shippo', 'shippo-mcp').status, 'needs-auth');
+});
+
+test('the pre-flight asks claude-cli about the plugin connector only, without a model call', () => {
+  const calls = [];
+  const fake = (out) => (cmd, args, options) => { calls.push({ cmd, args, options }); return out; };
+  const runEnv = { pluginDir: '/tmp/plugin-copy', cwd: '/tmp/work', pluginName: 'shippo', serverName: 'shippo-mcp' };
+  assert.equal(h.checkConnector(runEnv, fake({ stdout: GET_CONNECTED, stderr: '' })).status, 'connected');
+  assert.equal(calls[0].cmd, 'claude');
+  assert.deepEqual(calls[0].args, ['--setting-sources', 'project', '--plugin-dir', '/tmp/plugin-copy', 'mcp', 'get', 'plugin:shippo:shippo-mcp']);
+  assert.ok(!calls[0].args.includes('-p'), 'no prompt, so no model call');
+  assert.equal(calls[0].options.cwd, '/tmp/work');
+  assert.equal(h.checkConnector(runEnv, fake({ stdout: GET_REJECTED })).status, 'failed');
+  assert.equal(h.checkConnector(runEnv, fake({ error: new Error('spawn claude ENOENT') })).status, 'failed');
+});
+
+test('in real mode a run without a connected connector is invalid, even when a skill loaded', () => {
+  const opts = { runEnv: { mode: 'real', serverName: 'shippo-mcp' } };
+  const withStatus = (status, extra = {}) => attemptOf({ ...extra, diag: { ...attemptOf().diag, mcpServers: [{ name: 'plugin:shippo:shippo-mcp', status }] } });
+  assert.equal(h.attemptInvalidReason(withStatus('connected', { activated: 'tracking' }), opts), null);
+  assert.equal(h.attemptInvalidReason(withStatus('pending', { activated: 'tracking' }), opts), 'connector pending');
+  assert.equal(h.attemptInvalidReason(withStatus('needs-auth'), opts), 'connector needs-auth');
+  assert.equal(h.attemptInvalidReason(attemptOf({ activated: 'tracking' }), opts), 'connector absent');
+  // none mode has no connector to check.
+  assert.equal(h.attemptInvalidReason(attemptOf({ activated: 'tracking' }), { runEnv: { mode: 'none' } }), null);
+});
+
+test('three runs in a row without a connected connector stop the eval with exit 3', async () => {
+  let runs = 0;
+  const runner = async () => {
+    runs++;
+    return attemptOf({ activated: 'tracking', diag: { ...attemptOf().diag, mcpServers: [{ name: 'plugin:shippo:shippo-mcp', status: 'needs-auth' }] } });
+  };
+  const cases = [1, 2, 3, 4, 5].map((n) => ({ skill: 'tracking', shouldTrigger: true, prompt: `Track ${n}` }));
+  const opts = { attempts: 3, concurrency: 1, staggerMs: 0, log: () => {}, runner, runEnv: { mode: 'real', serverName: 'shippo-mcp', mcpUrl: 'https://mcp.example.test' } };
+  await assert.rejects(h.runAll(cases, opts), (err) => err.exitCode === 3 && /3 runs in a row/.test(err.message));
+  assert.equal(runs, 3, 'no run starts after the third');
+});
+
+test('a connected run resets the count of runs without a connector', async () => {
+  const statuses = ['needs-auth', 'needs-auth', 'connected', 'needs-auth', 'needs-auth', 'connected'];
+  const runner = async () => attemptOf({ activated: 'tracking', diag: { ...attemptOf().diag, mcpServers: [{ name: 'plugin:shippo:shippo-mcp', status: statuses.shift() || 'connected' }] } });
+  const cases = [1, 2].map((n) => ({ skill: 'tracking', shouldTrigger: true, prompt: `Track ${n}` }));
+  const opts = { attempts: 3, concurrency: 1, staggerMs: 0, log: () => {}, runner, runEnv: { mode: 'real', serverName: 'shippo-mcp' } };
+  const results = await h.runAll(cases, opts);
+  assert.deepEqual(results.map((r) => r.invalid), [false, false]);
+  assert.deepEqual(results.map((r) => r.attemptLog.length), [3, 3]);
 });

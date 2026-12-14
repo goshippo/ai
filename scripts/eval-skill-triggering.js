@@ -20,8 +20,15 @@
  * deltas until the skill identifier appears, fall back to inspecting the full
  * assistant message tool_use input for the skill_name field.
  *
- * Exit code: 0 if pass rate >= PASS_THRESHOLD AND false-positive rate <= FP_THRESHOLD,
- * else 1.
+ * Exit codes:
+ *   0  pass rate >= PASS_THRESHOLD and false-positive rate <= FP_THRESHOLD
+ *   1  a threshold was missed
+ *   2  harness problem: more than 5% of runs were invalid (a CLI error result,
+ *      a timeout, a spawn error, or an exit without a result), or a crash
+ *   3  the Shippo connector was not usable (real mode): the pre-flight check
+ *      failed, or 3 runs in a row did not have it connected; nothing was scored
+ * An invalid run is run again without using up an attempt, at most twice per
+ * prompt; a prompt whose runs stay invalid is left out of the score.
  *
  * Flags:
  *   --tests <path>        path to test cases JSON (default: tests/skill-triggering.json)
@@ -47,8 +54,10 @@
  *   --mcp <mode>          how the plugin's Shippo connector is wired (default: auto):
  *                           real  connect to --mcp-url with a static bearer from the
  *                                 SHIPPO_MCP_EVAL_BEARER env var, as a signed-in user
- *                                 would be. The first run is a smoke check: the eval
- *                                 stops (exit 3) if the connector is not usable.
+ *                                 would be. Before any model call, `claude mcp get`
+ *                                 must report the connector connected (else exit 3),
+ *                                 and every run's init event must show it connected
+ *                                 (else the run is invalid; 3 in a row: exit 3).
  *                           none  no connector at all (skills only)
  *                           auto  real when SHIPPO_MCP_EVAL_BEARER is set, else none
  *   --mcp-url <url>       connector URL for --mcp real (default: https://mcp.shippodev.com)
@@ -64,7 +73,7 @@
 
 'use strict';
 
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -73,6 +82,7 @@ const PASS_THRESHOLD = 0.80;   // overall correctness
 const FP_THRESHOLD = 0.20;     // false-positive rate ceiling
 const INVALID_SHARE_LIMIT = 0.05; // more invalid attempts than this: exit 2, the numbers are unreliable
 const MAX_INVALID_RETRIES = 2;    // extra runs per prompt after invalid runs, before it is left unscored
+const CONNECTOR_INVALID_LIMIT = 3; // real mode: this many runs in a row without a connected connector: exit 3
 const BEARER_ENV = 'SHIPPO_MCP_EVAL_BEARER';
 const DEFAULT_MCP_URL = 'https://mcp.shippodev.com';
 const DEFAULT_PLUGIN_DIR = path.join(__dirname, '..', 'providers', 'claude', 'plugin');
@@ -188,7 +198,7 @@ function prepareRunEnv(opts, env = process.env) {
   }
   const cwd = path.join(root, 'work');
   fs.mkdirSync(cwd);
-  return { root, pluginDir, cwd, mode, serverName, mcpUrl: mode === 'real' ? opts.mcpUrl : null };
+  return { root, pluginDir, cwd, mode, serverName, pluginName: readPluginName(srcDir), mcpUrl: mode === 'real' ? opts.mcpUrl : null };
 }
 
 function cleanupRunEnv(runEnv) {
@@ -204,13 +214,58 @@ function connectorStatus(mcpServers, serverName) {
   return s ? s.status : 'absent';
 }
 
-// Smoke-check verdict for real mode: 'connected' is usable; 'needs-auth',
-// 'failed' and 'absent' mean the eval would measure a broken connector, so it
-// stops; anything else (e.g. 'pending') is reported and the run continues.
-function smokeVerdict(status) {
-  if (status === 'connected') return 'ok';
-  if (status === 'needs-auth' || status === 'failed' || status === 'absent') return 'fatal';
-  return 'warn';
+// Per-run gate for real mode: only a connected connector gives the model the
+// tools a signed-in user has. Anything else, 'pending' included (the session
+// started before the connector was up, so the model had no Shippo tools),
+// makes the run invalid.
+function connectorVerdict(status) {
+  return status === 'connected' ? 'ok' : 'invalid';
+}
+
+// Reads claude-cli's own report on the plugin's connector, from `claude mcp
+// get` or `claude mcp list`, both of which health-check without a model call:
+//   mcp get:   "plugin:shippo:shippo-mcp:" then an indented "Status: ... Connected"
+//              (and an "Issue: ..." line when it fails)
+//   mcp list:  "plugin:shippo:shippo-mcp: <url> (HTTP) - ... Connected"
+// Returns { status: connected | needs-auth | pending | failed | absent, detail }.
+function parseConnectorCheck(output, pluginName, serverName) {
+  const name = `plugin:${pluginName}:${serverName}:`;
+  const lines = String(output || '').split(/\r?\n/);
+  const at = lines.findIndex((l) => l.trim().startsWith(name));
+  if (at === -1) return { status: 'absent', detail: `${name.slice(0, -1)} is not configured` };
+  let text = lines[at].trim().slice(name.length).trim();
+  let detail = '';
+  if (!text) {
+    // mcp get: the status is on the indented lines below the name.
+    for (const l of lines.slice(at + 1)) {
+      if (l.trim() && !/^\s/.test(l)) break;
+      const m = l.match(/^\s*(Status|Issue):\s*(.*)$/);
+      if (m && m[1] === 'Status') text = m[2];
+      if (m && m[1] === 'Issue') detail = m[2];
+    }
+  } else {
+    // mcp list: the status follows the transport, as in "(HTTP) - ...".
+    const m = text.match(/\((?:HTTP|SSE|stdio|WS)\)\s+-\s+(.*)$/i);
+    if (m) text = m[1];
+  }
+  const s = text.toLowerCase();
+  let status = 'failed';
+  if (/\bconnected\b/.test(s) && !/fail|not connected/.test(s)) status = 'connected';
+  else if (/needs auth|authenticat/.test(s)) status = 'needs-auth';
+  else if (/pending|not checked|connecting/.test(s)) status = 'pending';
+  return { status, detail: [text, detail].filter(Boolean).join(' ') };
+}
+
+// Before any model call: ask claude-cli whether the plugin's connector connects
+// with the bearer. `mcp get <name>` health-checks only that server (`mcp list`
+// would also check every MCP server on a developer's machine).
+function checkConnector(runEnv, spawnSyncImpl = spawnSync) {
+  const name = `plugin:${runEnv.pluginName}:${runEnv.serverName}`;
+  const res = spawnSyncImpl('claude', ['--setting-sources', 'project', '--plugin-dir', runEnv.pluginDir, 'mcp', 'get', name], {
+    cwd: runEnv.cwd, env: process.env, encoding: 'utf8', timeout: 90000,
+  });
+  if (res.error) return { status: 'failed', detail: `could not run claude mcp get: ${res.error.message}` };
+  return parseConnectorCheck(`${res.stdout || ''}\n${res.stderr || ''}`, runEnv.pluginName, runEnv.serverName);
 }
 
 // Reads the cases file and checks its shape, so a typo in a skill name or in
@@ -435,6 +490,7 @@ function runOne(testCase, opts) {
     const cwd = opts.runEnv ? opts.runEnv.cwd : undefined;
     const started = Date.now();
     const child = spawn('claude', args, { stdio: ['ignore', 'pipe', 'pipe'], env: spawnEnv, cwd });
+    activeChildren.add(child);
     const state = { activated: null, mcpDirect: null, otherSkill: null, blocks: new Map(), model: null, cliVersion: null, toolsCount: 0, hasSkillTool: false, mcpServers: [], isError: false, text: '', resultText: '' };
     let stderrBuf = '';
     let buf = '';
@@ -464,11 +520,13 @@ function runOne(testCase, opts) {
 
     child.on('close', (code, signal) => {
       clearTimeout(killTimer);
+      activeChildren.delete(child);
       if (buf.trim()) processLine(buf, state);
       resolve(attemptRecord(state, { exitCode: code, signal, timedOut, error: spawnError, stderr: stderrBuf, durationMs: Date.now() - started }));
     });
     child.on('error', (err) => {
       clearTimeout(killTimer);
+      activeChildren.delete(child);
       spawnError = err.message;
       resolve(attemptRecord(state, { error: err.message, durationMs: Date.now() - started }));
     });
@@ -503,14 +561,19 @@ function attemptRecord(state, extra) {
   };
 }
 
-// Why a run cannot be scored, or null when it can. A run we stopped on a
-// decision (a skill loaded, or a direct connector call) is valid. Otherwise a
-// spawn error, a CLI error result (for example a bad ANTHROPIC_API_KEY), a
-// timeout, or an exit without a result means the model never answered, so the
-// run says nothing about skill triggering: before, a should-NOT-trigger prompt
-// counted such a run as a pass.
-function attemptInvalidReason(a) {
+// Why a run cannot be scored, or null when it can. In real mode the connector
+// must have been connected for this run, or the model did not see what a
+// signed-in user sees. A run we stopped on a decision (a skill loaded, or a
+// direct connector call) is valid. Otherwise a spawn error, a CLI error result
+// (for example a bad ANTHROPIC_API_KEY), a timeout, or an exit without a result
+// means the model never answered, so the run says nothing about skill
+// triggering: before, a should-NOT-trigger prompt counted such a run as a pass.
+function attemptInvalidReason(a, opts = {}) {
   if (a.error) return `spawn error: ${a.error}`;
+  if (opts.runEnv && opts.runEnv.mode === 'real') {
+    const status = connectorStatus(a.diag && a.diag.mcpServers, opts.runEnv.serverName);
+    if (connectorVerdict(status) !== 'ok') return `connector ${status}`;
+  }
   if (a.activated || a.mcpDirect) return null;
   if (a.timedOut) return 'timed out';
   if (a.isError) return 'claude-cli returned an error result';
@@ -541,6 +604,32 @@ function progress(opts, text) {
   else process.stderr.write(text + '\n');
 }
 
+// Real mode: CONNECTOR_INVALID_LIMIT runs in a row without a connected
+// connector (counted across workers, in the order they finish) stop the eval
+// with exit 3; a valid run resets the count.
+function trackConnector(a, opts) {
+  const t = opts.connectorStreak || (opts.connectorStreak = { count: 0 });
+  if (a.invalidReason && a.invalidReason.startsWith('connector ')) {
+    t.count++;
+    if (t.count >= CONNECTOR_INVALID_LIMIT) {
+      throw Object.assign(new Error(
+        `the Shippo connector was not connected in ${t.count} runs in a row (last: ${a.invalidReason}). `
+        + `Check the ${BEARER_ENV} secret and ${opts.runEnv ? opts.runEnv.mcpUrl : 'the connector URL'}; nothing was scored.`,
+      ), { exitCode: 3 });
+    }
+  } else if (!a.invalidReason) {
+    t.count = 0;
+  }
+}
+
+// Child processes still running, so an aborted eval can stop them.
+const activeChildren = new Set();
+function stopActiveChildren() {
+  for (const child of activeChildren) {
+    try { child.kill('SIGTERM'); } catch {}
+  }
+}
+
 // Retry-on-fail with best-of-N. A prompt that is correct on its first attempt
 // runs exactly once, so the suite stays fast; only failing prompts are retried,
 // up to opts.attempts total, and the prompt passes if ANY attempt is correct.
@@ -559,10 +648,13 @@ async function runOneWithRetry(testCase, opts, label) {
   let invalidRuns = 0;
   let last = null;
   while (attempt < maxAttempts) {
+    if (opts.aborted) throw opts.aborted;
     await startGate(opts);
+    if (opts.aborted) throw opts.aborted;
     const a = await run(testCase, opts);
     a.invalidReason = attemptInvalidReason(a, opts);
     attemptLog.push(a);
+    trackConnector(a, opts);
     if (a.invalidReason) {
       invalidRuns++;
       if (invalidRuns > MAX_INVALID_RETRIES) {
@@ -590,34 +682,25 @@ async function runOneWithRetry(testCase, opts, label) {
 async function runAll(cases, opts) {
   const results = [];
   let cursor = 0;
-  // Smoke check: in real mode, run the first prompt alone and stop if the
-  // connector is unusable, before spending the rest of the budget.
-  if (opts.runEnv && opts.runEnv.mode === 'real' && cases.length) {
-    const label = `[1/${cases.length}]`;
-    process.stderr.write(`${label} ${cases[0].skill} (smoke check): ${cases[0].prompt.slice(0, 60)}\n`);
-    results[0] = await runOneWithRetry(cases[0], opts, label);
-    const status = connectorStatus(results[0].diag && results[0].diag.mcpServers, opts.runEnv.serverName);
-    const verdict = smokeVerdict(status);
-    process.stderr.write(`       connector ${opts.runEnv.serverName} at ${opts.runEnv.mcpUrl}: ${status}\n`);
-    if (verdict === 'fatal') {
-      const err = new Error(`Shippo connector not usable (status: ${status}). Check the ${BEARER_ENV} secret and ${opts.runEnv.mcpUrl}; nothing was scored.`);
-      err.exitCode = 3;
-      throw err;
-    }
-    cursor = 1;
-  }
   async function worker() {
-    while (cursor < cases.length) {
+    while (cursor < cases.length && !opts.aborted) {
       const i = cursor++;
       const c = cases[i];
       const label = `[${i + 1}/${cases.length}]`;
-      process.stderr.write(`${label} ${c.skill} (${c.shouldTrigger ? '+' : '-'}): ${c.prompt.slice(0, 60)}\n`);
+      progress(opts, `${label} ${c.skill} (${c.shouldTrigger ? '+' : '-'}): ${c.prompt.slice(0, 60)}`);
       const r = await runOneWithRetry(c, opts, label);
       results[i] = r;
     }
   }
-  const workers = Array.from({ length: opts.concurrency }, worker);
+  const workers = Array.from({ length: Math.max(1, opts.concurrency || 1) }, () => worker().catch((err) => {
+    // The first fatal error (e.g. the connector streak) stops every worker.
+    if (!opts.aborted) {
+      opts.aborted = err;
+      stopActiveChildren();
+    }
+  }));
   await Promise.all(workers);
+  if (opts.aborted) throw opts.aborted;
   return results;
 }
 
@@ -877,6 +960,17 @@ async function main() {
   args.runEnv = prepareRunEnv(args);
   let results;
   try {
+    if (args.runEnv.mode === 'real') {
+      // No model call: claude-cli health-checks the connector with the bearer.
+      const pre = checkConnector(args.runEnv);
+      progress(args, `connector ${args.runEnv.serverName} at ${args.runEnv.mcpUrl}: ${pre.status} (claude mcp get, before any model call)`);
+      if (pre.status !== 'connected') {
+        throw Object.assign(new Error(
+          `the Shippo connector is not usable (${pre.status}${pre.detail ? `: ${pre.detail}` : ''}). `
+          + `Check the ${BEARER_ENV} secret and ${args.runEnv.mcpUrl}; nothing was scored.`,
+        ), { exitCode: 3 });
+      }
+    }
     results = await runAll(cases, args);
   } catch (err) {
     if (err && err.exitCode === 3) {
@@ -941,18 +1035,21 @@ module.exports = {
   MAX_INVALID_RETRIES,
   SKILL_NAMES,
   attemptInvalidReason,
+  checkConnector,
   cleanupRunEnv,
   connectorStatus,
+  connectorVerdict,
   isCorrect,
   isShippoMcpTool,
   isSkillTool,
   loadCases,
+  parseConnectorCheck,
   prepareRunEnv,
   processLine,
   readSkillNames,
   resolveMcpMode,
   resultsDocument,
+  runAll,
   runOneWithRetry,
   score,
-  smokeVerdict,
 };
