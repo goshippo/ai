@@ -129,7 +129,9 @@ function main() {
   // checks that on a fresh build, so a wording change in the canonical skills
   // that this rewrite no longer matches fails npm test instead of shipping.
   out = out.replace(/re-authorize via `\/mcp` if needed/g, 're-authorize the Shippo connector if needed');
-  // Safety net: neutralize any leftover bare `/mcp` command mention.
+  // Safety net: rewrite any leftover instruction to run `/mcp` ("by running `/mcp`").
+  // It deliberately leaves descriptive mentions such as "many agent CLIs open
+  // them with `/mcp`", which name no single client.
   out = out.replace(/,? *(?:by )?running `\/mcp`/g, " via your client's connector settings");
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
