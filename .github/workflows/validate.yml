@@ -349,12 +349,11 @@ jobs:
           # --strict does not fail on the "plugin directory checks" (missing
           # icon, missing privacy policy link, ...): the CLI prints them and
           # still exits 0. Fail on any directory WARNING so a later edit cannot
-          # drop the icon file or the README privacy link unnoticed. A directory
-          # NOTE is expected and allowed: the privacy policy link lives in the
-          # plugin README, not in plugin.json, because the directory's own
-          # validator reports listing fields in plugin.json as warnings. The
-          # wording belongs to the pinned CLI version above; re-check it when
-          # the pin moves.
+          # drop the icon file or the privacy policy link unnoticed. A directory
+          # NOTE is allowed. The privacy policy link is privacyPolicyUrl in
+          # plugin.json (tests/claude-plugin-listing.test.js keeps it equal to
+          # the README link). The wording belongs to the pinned CLI version
+          # above; re-check it when the pin moves.
           if grep -q 'plugin directory warning' /tmp/plugin-validate.txt; then
             echo "::error::claude plugin validate reported plugin directory warnings for providers/claude/plugin (see the output above)"
             exit 1

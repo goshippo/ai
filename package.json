@@ -32,6 +32,7 @@
     "check:server-json": "node scripts/check-server-json.js",
     "test:server-json": "node --test tests/server-json.test.js",
     "test:brand-icons": "node --test tests/brand-icons.test.js",
-    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json && npm run test:brand-icons"
+    "test:claude-plugin-listing": "node --test tests/claude-plugin-listing.test.js",
+    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json && npm run test:brand-icons && npm run test:claude-plugin-listing"
   }
 }

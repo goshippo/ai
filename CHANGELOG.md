@@ -7,7 +7,11 @@
 ### Changed
 - Every icon this repo ships is now the navy hippo on a white background, the same mark as the ChatGPT and Codex listing: the Claude plugin icon (`providers/claude/plugin/.claude-plugin/icon.png`, now 1024 px), the Antigravity logo (`providers/antigravity/plugin/assets/logo.svg`), and the MCP bridge icons (`tools/modelcontextprotocol/shippo_icon.png` and `assets/shippo-logo.png`, which ship with the next bridge release).
 
+### Changed (listing)
+- The Claude plugin's `plugin.json` sets `privacyPolicyUrl` to the same privacy policy the README links. The Claude directory's validation now asks for it (a "No privacy policy URL" note), and `claude plugin validate --strict --profile directory` (Claude Code 2.1.346) accepts it with nothing to report. On 2026-12-11 the portal had reported the field as unrecognized, which is why it was removed then. `CONTRIBUTING.md` and the validate workflow's comment describe the new rule.
+
 ### Added
+- `tests/claude-plugin-listing.test.js` (`npm run test:claude-plugin-listing`, part of `npm test`) fails when `plugin.json` has no https `privacyPolicyUrl` or when it differs from the README's "Privacy policy" link.
 - `tests/brand-icons.test.js` (`npm run test:brand-icons`, part of `npm test`) reads each icon's pixels, or the SVG's paint, and fails when an icon has a transparent background, is not square, still uses the old green, or when the Claude icon is outside the 512 to 2048 px the Claude directory accepts.
 
 ## 1.5.8
