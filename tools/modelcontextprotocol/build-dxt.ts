@@ -8,15 +8,16 @@
 // itself rather than using a packer package: @anthropic-ai/dxt is deprecated,
 // and its successor @anthropic-ai/mcpb (2.1.2) still pins zod 3 and tmp 0.0.33,
 // which have open advisories with no fixed version in range
-// (https://github.com/modelcontextprotocol/mcpb/issues/308). The schema check
-// below is the same one those packers run before packing.
+// (https://github.com/modelcontextprotocol/mcpb/issues/308). checkManifest runs
+// the JSON schema those packers use, plus their rule that the manifest names
+// its version, and checks that the files the manifest points at are packed.
 import esbuild from 'esbuild';
 import { Ajv } from 'ajv';
 import addFormatsModule from 'ajv-formats';
 import { zipSync, type Zippable } from 'fflate';
-import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 // API-KEY-AUTH (hidden until the hosted key door ships): manifest.json is pure
 // OAuth today. JSON has no comments, so the optional API-key config lives here.
@@ -41,6 +42,9 @@ const S_IFREG = 0o100000;
 
 // The schema for manifests that declare "dxt_version": "0.1" (see its $comment).
 export const MANIFEST_SCHEMA_PATH = join(ROOT, 'schemas', 'mcpb-manifest-v0.1.schema.json');
+const SCHEMA_VERSION = '0.1';
+// How manifest.json's launch arguments refer to the unpacked extension folder.
+const DIRNAME = '${__dirname}/';
 
 // Everything the .dxt holds, relative to this folder. An allowlist, so a build
 // can neither drop the entry point (3.0.3's ignore file did) nor sweep in
@@ -62,8 +66,9 @@ export const DXT_FILES = [
 
 type Json = Record<string, any>;
 
-// ajv-formats is CommonJS; under NodeNext its default import is the module
-// object, with the plugin function on .default.
+// ajv-formats is CommonJS. Under NodeNext, TypeScript types its default import
+// as the module object, so take .default when it is there; at run time the
+// import is already the plugin function.
 const addFormats = ((addFormatsModule as any).default ?? addFormatsModule) as (ajv: Ajv) => Ajv;
 
 /**
@@ -82,6 +87,14 @@ export function checkManifest(manifest: Json, pkg: Json, schema: Json, files: st
       errors.push(`manifest.json ${where}: ${e.message}${extra}`);
     }
   }
+  // The packers pick the schema from this key and refuse a manifest without it;
+  // the JSON schema itself does not require it.
+  const declared = manifest.manifest_version ?? manifest.dxt_version;
+  if (declared !== SCHEMA_VERSION) {
+    errors.push(
+      `manifest.json must set dxt_version (or manifest_version) to "${SCHEMA_VERSION}", the version schemas/ covers; found ${JSON.stringify(declared)}`,
+    );
+  }
   if (manifest.version !== pkg.version) {
     errors.push(`manifest.json version ${manifest.version} does not match package.json version ${pkg.version}`);
   }
@@ -92,18 +105,26 @@ export function checkManifest(manifest: Json, pkg: Json, schema: Json, files: st
   if (manifest.icon && !files.includes(manifest.icon)) {
     errors.push(`manifest.json icon ${manifest.icon} is not in the files the .dxt holds`);
   }
+  // Claude Desktop launches server.mcp_config, not entry_point.
+  for (const arg of manifest.server?.mcp_config?.args ?? []) {
+    if (typeof arg === 'string' && arg.startsWith(DIRNAME) && !files.includes(arg.slice(DIRNAME.length))) {
+      errors.push(`manifest.json server.mcp_config.args launches ${arg.slice(DIRNAME.length)}, which is not in the files the .dxt holds`);
+    }
+  }
   return errors;
 }
 
 /**
  * Zips the listed files (paths relative to root) and returns the zip bytes.
- * Throws if a file is missing. Each entry records its Unix mode as a regular
- * file (S_IFREG plus the permission bits), the way zip tools on Unix do.
+ * `sources` maps a listed path to the file to read for it instead (the build
+ * uses it for a bundle written elsewhere). Throws if a file is missing. Each
+ * entry records its Unix mode as a regular file (S_IFREG plus the permission
+ * bits), the way zip tools on Unix do.
  */
-export function packDxt(root: string, files: string[] = DXT_FILES): Uint8Array {
+export function packDxt(root: string, files: string[] = DXT_FILES, sources: Record<string, string> = {}): Uint8Array {
   const entries: Zippable = {};
   for (const rel of files) {
-    const full = join(root, rel);
+    const full = sources[rel] ?? join(root, rel);
     if (!existsSync(full)) throw new Error(`cannot pack ${rel}: ${full} does not exist`);
     const mode = statSync(full).mode & 0o777;
     // >>> 0 keeps the value unsigned: S_IFREG << 16 overflows a signed 32-bit int.
@@ -114,23 +135,39 @@ export function packDxt(root: string, files: string[] = DXT_FILES): Uint8Array {
 
 const readJson = (rel: string): Json => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'));
 
+export interface BuildOptions {
+  /** Where to write the .dxt. */
+  out?: string;
+  /** The folder that receives dxt-dist/index.js, the bundle. */
+  bundleDir?: string;
+  /** The manifest and package.json to check; read from this folder when absent. */
+  manifest?: Json;
+  pkg?: Json;
+}
+
 /**
  * Builds the .dxt: checks the manifest, bundles the bridge into
- * dxt-dist/index.js, and writes the zip to `out`. Throws if the manifest
- * cannot be packed.
+ * <bundleDir>/dxt-dist/index.js, and writes the zip to `out`. Throws, before
+ * bundling or writing anything, if the manifest cannot be packed.
  */
-export async function buildDxt(out: string = join(ROOT, 'shippo.dxt')): Promise<void> {
-  const errors = checkManifest(readJson('manifest.json'), readJson('package.json'), JSON.parse(readFileSync(MANIFEST_SCHEMA_PATH, 'utf8')));
+export async function buildDxt({
+  out = join(ROOT, 'shippo.dxt'),
+  bundleDir = ROOT,
+  manifest = readJson('manifest.json'),
+  pkg = readJson('package.json'),
+}: BuildOptions = {}): Promise<void> {
+  const errors = checkManifest(manifest, pkg, JSON.parse(readFileSync(MANIFEST_SCHEMA_PATH, 'utf8')));
   if (errors.length > 0) {
     throw new Error(`manifest.json cannot be packed:\n  ${errors.join('\n  ')}`);
   }
 
-  mkdirSync(join(ROOT, 'dxt-dist'), { recursive: true });
+  const bundle = join(bundleDir, 'dxt-dist', 'index.js');
+  mkdirSync(dirname(bundle), { recursive: true });
   await esbuild.build({
     absWorkingDir: ROOT,
     entryPoints: ['src/index.ts'],
     bundle: true,
-    outfile: 'dxt-dist/index.js',
+    outfile: bundle,
     platform: 'node',
     target: 'node18',
     // ESM (not CJS): the package is "type": "module", so a .js entry is loaded as
@@ -140,12 +177,22 @@ export async function buildDxt(out: string = join(ROOT, 'shippo.dxt')): Promise<
     minify: true,
     logLevel: 'warning',
   });
-  chmodSync(join(ROOT, 'dxt-dist/index.js'), 0o755);
+  chmodSync(bundle, 0o755);
 
-  writeFileSync(out, packDxt(ROOT));
+  writeFileSync(out, packDxt(ROOT, DXT_FILES, { 'dxt-dist/index.js': bundle }));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Run only when executed directly. realpath on both sides, so a symlinked
+// checkout or path still builds instead of exiting silently.
+const invokedDirectly = (() => {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+})();
+
+if (invokedDirectly) {
   try {
     await buildDxt();
     console.log(`packed shippo.dxt (${DXT_FILES.length} files)`);

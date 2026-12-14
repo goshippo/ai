@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { unzipSync } from 'fflate';
@@ -72,19 +72,35 @@ test('format rules are checked: a documentation value that is not a URL is refus
   assert.match(checkManifest(m, pkg, schema).join('\n'), /\/documentation: must match format "uri"/);
 });
 
+test('a manifest that does not name its manifest version is refused, as the official packer does', () => {
+  const m = structuredClone(manifest);
+  delete m.dxt_version;
+  assert.deepEqual(checkManifest(m, pkg, schema), [
+    'manifest.json must set dxt_version (or manifest_version) to "0.1", the version schemas/ covers; found undefined',
+  ]);
+});
+
 test('a manifest version that differs from package.json is refused', () => {
   assert.deepEqual(checkManifest(manifest, { ...pkg, version: '9.9.9' }, schema), [
     `manifest.json version ${manifest.version} does not match package.json version 9.9.9`,
   ]);
 });
 
-test('an entry point or icon that the .dxt would not hold is refused', () => {
+test('an entry point or icon that is not on the .dxt file list is refused', () => {
   const m = structuredClone(manifest);
   m.server.entry_point = 'dist/index.js';
   m.icon = 'icon.png';
   assert.deepEqual(checkManifest(m, pkg, schema), [
     'manifest.json server.entry_point dist/index.js is not in the files the .dxt holds',
     'manifest.json icon icon.png is not in the files the .dxt holds',
+  ]);
+});
+
+test('a launch argument that points at a file the .dxt would not hold is refused', () => {
+  const m = structuredClone(manifest);
+  m.server.mcp_config.args = ['${__dirname}/dist/index.js'];
+  assert.deepEqual(checkManifest(m, pkg, schema), [
+    'manifest.json server.mcp_config.args launches dist/index.js, which is not in the files the .dxt holds',
   ]);
 });
 
@@ -108,9 +124,12 @@ test(
     for (const rel of DXT_FILES) {
       assert.equal(Buffer.from(files[rel]).toString('utf8'), `content of ${rel}`);
     }
-    const modes = zipEntryModes(zip);
-    assert.deepEqual(modes.get('dxt-dist/index.js'), { os: 3, mode: 0o100755 });
-    assert.deepEqual(modes.get('manifest.json'), { os: 3, mode: 0o100644 });
+    // Windows has no Unix permission bits for chmod to set.
+    if (process.platform !== 'win32') {
+      const modes = zipEntryModes(zip);
+      assert.deepEqual(modes.get('dxt-dist/index.js'), { os: 3, mode: 0o100755 });
+      assert.deepEqual(modes.get('manifest.json'), { os: 3, mode: 0o100644 });
+    }
   }),
 );
 
@@ -123,10 +142,22 @@ test(
 );
 
 test(
+  'buildDxt refuses a manifest that cannot be packed, before bundling or writing anything',
+  withTempDir(async (dir) => {
+    const out = join(dir, 'shippo.dxt');
+    const bad = { ...structuredClone(manifest), bogus_key: true };
+    await assert.rejects(buildDxt({ out, bundleDir: dir, manifest: bad }), /manifest\.json cannot be packed:[\s\S]*bogus_key/);
+    assert.equal(existsSync(out), false);
+    assert.equal(existsSync(join(dir, 'dxt-dist')), false);
+  }),
+);
+
+test(
   'the built .dxt holds the listed files and its bundled bridge runs with no node_modules',
   withTempDir(async (dir) => {
     const out = join(dir, 'shippo.dxt');
-    await buildDxt(out);
+    // The bundle goes to the temp folder too, so the test writes nothing into the package.
+    await buildDxt({ out, bundleDir: join(dir, 'bundle') });
     const files = unzipSync(readFileSync(out));
     assert.deepEqual(Object.keys(files).sort(), [...DXT_FILES].sort());
     assert.deepEqual(JSON.parse(Buffer.from(files['manifest.json']).toString('utf8')), manifest);
