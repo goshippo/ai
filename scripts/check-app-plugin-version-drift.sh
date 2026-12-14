@@ -54,12 +54,11 @@ if ! command -v gh >/dev/null 2>&1; then
   exit 0
 fi
 
-# Mirror release.yml's gate exactly: a zero exit from `gh release view` means the
-# release for this version already exists (so release.yml would skip), a non-zero
-# exit means it does not yet exist (so release.yml would create it). Same
-# interpretation release.yml itself uses, so this check can never disagree with
-# the workflow it guards.
-if gh release view "$TAG" >/dev/null 2>&1; then
+# Mirror release.yml's gate: an existing release means release.yml skips. Only
+# gh's own "release not found" means the release does not exist. Any other
+# failure (bad token, network, rate limit, gh not logged in) leaves the answer
+# unknown, so report that instead of a pass that was never checked.
+if OUT="$(gh release view "$TAG" 2>&1)"; then
   echo "::error::App-plugin content changed but a release for $TAG already exists, so release.yml will NOT cut a new release and the published shippo-plugin.zip will strand behind main."
   echo ""
   echo "Changed app-plugin files:"
@@ -70,6 +69,10 @@ if gh release view "$TAG" >/dev/null 2>&1; then
   echo "files so release.yml re-cuts shippo-plugin.zip."
   echo "See CONTRIBUTING.md -> Version discipline."
   exit 1
+fi
+if ! grep -q 'release not found' <<<"$OUT"; then
+  echo "::warning::Could not tell whether release $TAG exists (gh: $(printf '%s\n' "$OUT" | head -1)). App-plugin version-drift check NOT run."
+  exit 0
 fi
 
 echo "  OK: app-plugin content changed and no release for $TAG exists yet; release.yml will cut it."

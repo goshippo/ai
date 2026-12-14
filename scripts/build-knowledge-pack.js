@@ -91,9 +91,6 @@ function main() {
     'The four tools below exist only when the Shippo MCP connector is added (see the intro). ' +
     'If you are using this pack as reference only, treat this section as background.\n'
   );
-  // Genericize client-specific sign-in commands for a cross-assistant doc.
-  body = body.replace('in Claude Code, run `/mcp` and sign in', 'sign in to Shippo when your client prompts you');
-  body = body.replace('in OpenClaw, `openclaw mcp login shippo`; in Claude Code, `/mcp`', "your client's sign-in prompt");
   // Redirect dangling reference-file pointers to this file's appendix.
   // Map each reference slug to its own H1 so inlined pointers stay specific
   // ("the Customs Declaration Guide section..." instead of a generic phrase).
@@ -127,11 +124,14 @@ function main() {
   }
 
   let out = parts.join('\n').replace(/\s+$/, '') + '\n';
-  // Genericize any remaining Claude-Code re-auth commands for a cross-assistant doc.
-  out = out.replace(/[Ii]n Claude Code, run `\/mcp` and sign in(?: again)?\./g,
-    'Re-authorize the Shippo connector in your client, then sign in.');
+  // Genericize Claude-Code re-auth commands for a cross-assistant doc. The pack
+  // must name no client-specific sign-in step; tests/knowledge-pack.test.js
+  // checks that on a fresh build, so a wording change in the canonical skills
+  // that this rewrite no longer matches fails npm test instead of shipping.
   out = out.replace(/re-authorize via `\/mcp` if needed/g, 're-authorize the Shippo connector if needed');
-  // Safety net: neutralize any leftover bare `/mcp` command mention.
+  // Safety net: rewrite any leftover instruction to run `/mcp` ("by running `/mcp`").
+  // It deliberately leaves descriptive mentions such as "many agent CLIs open
+  // them with `/mcp`", which name no single client.
   out = out.replace(/,? *(?:by )?running `\/mcp`/g, " via your client's connector settings");
 
   fs.mkdirSync(OUT_DIR, { recursive: true });

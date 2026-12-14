@@ -12,7 +12,7 @@ The single command you need to know:
 npm test
 ```
 
-This runs the sync scripts and verifies no drift between `skills/` (canonical) and `providers/` (derived). Run it before every push. CI runs the same command.
+This runs the sync scripts and verifies no drift between `skills/` (canonical) and `providers/` (derived). Run it before every push. It runs every check and prints a pass/FAIL line for each; `npm run validate` adds the pull-request-only checks against `origin/main`.
 
 If you prefer running the scripts directly: `npm run sync` (sync only, no drift check) or `node scripts/sync.js` / `node scripts/build-clawhub-bundle.js`.
 
