@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+No version bump: the Claude app-plugin and ClawHub skill contents do not change.
+
+### Added
+- `providers/openclaw/plugin/`, the OpenClaw plugin that ClawHub publishes as `@shippo/shippo`. Until now that listing was the Claude plugin folder, so its ClawHub page showed no MCP server and gave Claude Code install and sign-in steps. The new folder adds `openclaw.plugin.json`, which declares the hosted MCP server (`shippo-mcp`, `https://mcp.shippo.com`, OAuth, Streamable HTTP) and the `integrations` category; a `package.json` and `assets/icon.png`; and a README for OpenClaw. `npm run sync` mirrors the skills into it and stamps its versions. `clawhub package validate` reports no breakages and no warnings.
+- `scripts/build-openclaw-readme.js` renders the OpenClaw README from `README.md.template`. The template holds the OpenClaw-only text. The skills table, account and charges, and privacy and support links are copied from the Claude plugin README, which stays their only source and does not change. A missing heading in the Claude README fails the sync.
+- `tests/openclaw-plugin.test.js` (`npm run test:openclaw-plugin`, part of `npm test`) checks the manifests agree with each other and with the Claude plugin's MCP server, the category is one ClawHub accepts, the committed README is the rendered template with no Claude Code steps, the renderer copies and fails as designed, the icon, and the skills.
+
+## 1.5.8
+
 `package.json:version` 1.5.7 -> 1.5.8 and ClawHub bundle 1.4.6 -> 1.4.7. Ships the corrections below to the Claude app-plugin release, the knowledge pack (`shippo-knowledge-pack.md`) and the ClawHub digest. They come from a line-by-line check of every skill, shared reference and repo doc against the live hosted MCP operation schemas, the public API spec and the live docs, followed by a second, independent verification pass that also re-read every file in full.
 
 ### Fixed

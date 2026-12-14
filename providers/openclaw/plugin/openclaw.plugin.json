@@ -1,0 +1,22 @@
+{
+  "id": "shippo",
+  "name": "Shippo",
+  "version": "1.5.8",
+  "description": "Shippo connects your OpenClaw agent to USPS, UPS, FedEx, DHL, and 40+ carriers. Compare live rates, buy domestic and international labels with customs declarations, validate addresses, and track packages, through Shippo's hosted MCP server and 9 shipping skills. Sign in once with your Shippo account; there is no API key to copy.",
+  "categories": [
+    "integrations"
+  ],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "mcpServers": {
+    "shippo-mcp": {
+      "url": "https://mcp.shippo.com",
+      "description": "Sign in to Shippo once from the plugin's Accounts section. Calls run against your Shippo account.",
+      "auth": "oauth",
+      "transport": "streamable-http"
+    }
+  }
+}

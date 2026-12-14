@@ -219,6 +219,20 @@ The listing's icon and links come from the plugin folder, not from `plugin.json`
 
 Before submitting: run `claude plugin validate --strict ./providers/claude/plugin` (CI runs the same command in the validate workflow, and fails on any plugin directory warning), make sure the change is merged to `main` (leave the portal's branch field empty so the directory tracks the default branch), and bump `package.json:version` for the release (users only get updates when the version bumps).
 
+## Publishing the OpenClaw plugin to ClawHub
+
+ClawHub lists the plugin as `@shippo/shippo` (owner `shippo`), built from `providers/openclaw/plugin/`. It is separate from the `shippo` skill that the Publish ClawHub workflow publishes.
+
+- **What ClawHub shows:** the MCP server section comes from `mcpServers` in `openclaw.plugin.json`, the category from its `categories`, the artwork from `assets/icon.png`, and the page text from `README.md`. Edit `README.md.template` for OpenClaw-only text; the skills table, account and charges, and privacy links come from the Claude plugin README when `npm run sync` runs.
+- **Validate:** `npx -y clawhub@0.28.0 package validate providers/openclaw/plugin` should report no breakages and no warnings. It writes a `reports/` folder into the plugin; delete it before you commit or publish.
+- **Publish** from a clean checkout of `main`, at the version in `package.json`, by a ClawHub account that can publish for `shippo`:
+
+  ```bash
+  npx -y clawhub@0.28.0 package publish providers/openclaw/plugin --family bundle-plugin --name @shippo/shippo --display-name Shippo --owner shippo --version <package.json version> --source-repo goshippo/ai --source-commit <main commit SHA> --source-path providers/openclaw/plugin --changelog "<one line>" --wait
+  ```
+
+  Run it with `--dry-run` first. The CLI does not read the version from the manifest, so pass `--version`.
+
 ## Submitting to the Antigravity Marketplace
 
 Google lists partner plugins in the `antigravity-plugins-partners` catalog (users install with `agy plugin install <name>@antigravity-plugins-partners`). Our plugin is `providers/antigravity/plugin/`; see [Build plugins](https://antigravity.google/docs/build-plugins) for the rules it follows.

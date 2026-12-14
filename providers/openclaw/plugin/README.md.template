@@ -1,0 +1,48 @@
+<!--
+  Template for providers/openclaw/plugin/README.md, rendered by
+  scripts/build-openclaw-readme.js (run by npm run sync). Write OpenClaw-only
+  text here. Each {{claude-readme:...}} line copies a part of
+  providers/claude/plugin/README.md, so shared text has one source.
+-->
+# Shippo for OpenClaw
+
+Ship packages with Shippo from your OpenClaw agent. This plugin includes Shippo's hosted MCP server, which gives the agent the tools to rate, buy, validate and track, and 9 agent skills that teach it which tool to use when: rate shopping, label purchase, package tracking, address validation, customs declarations, batch shipping, shipping analysis, draft support tickets, and API-version change guidance.
+
+## Install
+
+```bash
+openclaw plugins install clawhub:@shippo/shippo
+```
+
+A running Gateway loads the plugin as soon as it is installed; otherwise it loads at the next start.
+
+## Sign in
+
+The plugin declares one MCP server, `shippo-mcp`, at `https://mcp.shippo.com` (Streamable HTTP, OAuth). OpenClaw owns the sign-in: it registers itself with Shippo, opens Shippo's sign-in page, and keeps the credential on the Gateway. The plugin never sees a credential, and there is no API key to copy or environment variable to set.
+
+To sign in, open **Shippo** under **Plugins** and select **Sign in** under **Accounts**, then sign in with your Shippo account. You sign in once. `openclaw mcp login` covers only servers in `mcp.servers`, not a plugin's server.
+
+## What you can do
+
+Ask in plain language, for example "find the cheapest way to ship this 2 lb box to Denver", "buy that label", or "where is my package?". The agent picks the right skill:
+
+{{claude-readme:table:Skills}}
+
+## Account and charges
+
+{{claude-readme:paragraph:3. Account and charges}}
+
+## Details
+
+- Package: `@shippo/shippo`
+- Plugin ID: `shippo`; MCP server ID: `shippo-mcp`
+- MCP server: `https://mcp.shippo.com` (Streamable HTTP, OAuth)
+- Source: [goshippo/ai](https://github.com/goshippo/ai), folder `providers/openclaw/plugin`
+
+## Privacy, terms and support
+
+{{claude-readme:list:Privacy, terms and support}}
+
+## License
+
+[MIT](LICENSE)

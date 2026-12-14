@@ -12,9 +12,9 @@ Canonical authoring source for all Shippo agent skills. **Edit here.**
 | The ClawHub digest's framing, Setup section, Error Handling, Security, or section ordering | `providers/clawhub/skills/shippo/SKILL.md.template` | `npm test` |
 | The ClawHub digest's workflow body content | Edit the canonical `skills/<name>/SKILL.md` (changes auto-flow into the digest on next `npm test`) | `npm test` |
 | The Claude Code plugin manifest name or description | `providers/claude/plugin/.claude-plugin/plugin.json` AND `.claude-plugin/marketplace.json` (keep them in sync); for the version, edit `package.json:version` only | bump `package.json:version`, then `npm test` |
-| The MCP server connection | `providers/claude/plugin/.mcp.json`, `providers/codex/plugin/.mcp.json`, and `providers/antigravity/plugin/mcp_config.json` (each in its client's format; keep the server URL the same in all three) | bump `package.json:version`, then `npm test` (Claude Code reads `.mcp.json` directly) |
+| The MCP server connection | `providers/claude/plugin/.mcp.json`, `providers/codex/plugin/.mcp.json`, `providers/antigravity/plugin/mcp_config.json`, and `providers/openclaw/plugin/.mcp.json` plus its `openclaw.plugin.json` (each in its client's format; keep the server URL the same in all of them) | bump `package.json:version`, then `npm test` (Claude Code reads `.mcp.json` directly) |
 
-`npm test` runs every sync step (version injection, Claude Code + Codex + Antigravity mirrors, ClawHub digest compose, ClawHub references sync, knowledge pack build) and verifies internal consistency. CI runs the same command on PR.
+`npm test` runs every sync step (version injection, Claude Code + Codex + Antigravity + OpenClaw mirrors, the OpenClaw README render, ClawHub digest compose, ClawHub references sync, knowledge pack build) and verifies internal consistency. CI runs the same command on PR.
 
 ## Cross-reference phrasing rule
 
@@ -28,7 +28,7 @@ When a canonical skill references another skill, use sentence-case section names
 Auto-generated files have inline "DO NOT EDIT" banners that explain themselves:
 
 - `providers/claude/plugin/skills/<name>/SKILL.md`: 1:1 mirror of canonical
-- `providers/codex/plugin/skills/` and `providers/antigravity/plugin/skills/`: 1:1 mirrors of canonical
+- `providers/codex/plugin/skills/`, `providers/antigravity/plugin/skills/` and `providers/openclaw/plugin/skills/`: 1:1 mirrors of canonical
 - `providers/clawhub/skills/shippo/SKILL.md`: composed from `SKILL.md.template` + canonical bodies
 - `providers/clawhub/skills/shippo/references/*.md`: curated subset of canonical references
 

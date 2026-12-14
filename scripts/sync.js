@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * sync.js, Mirrors canonical skills/ into each 1:1 provider mirror
- *           (Claude Code plugin, OpenAI Codex, Google Antigravity) listed
+ *           (Claude Code plugin, OpenAI Codex, Google Antigravity, OpenClaw) listed
  *           in TARGETS.
  *
  * Idempotent. Run after editing any skill in skills/ to propagate changes
@@ -28,6 +28,7 @@ const TARGETS = [
   path.join(ROOT, 'providers/claude/plugin/skills'),
   path.join(ROOT, 'providers/codex/plugin/skills'),
   path.join(ROOT, 'providers/antigravity/plugin/skills'),
+  path.join(ROOT, 'providers/openclaw/plugin/skills'),
   // Future providers: add new targets here.
 ];
 
