@@ -96,25 +96,23 @@ function toSelfContained(text) {
   return text.replace(SHARED_REFERENCE_PREFIX, '$1references/');
 }
 
-async function copyWithBanner(src, dest, transform) {
-  const original = await fs.readFile(src, 'utf8');
-  const content = transform ? transform(original) : original;
-  const canonicalRelPath = path.relative(ROOT, src).split(path.sep).join('/');
+// What a mirror file holds: the canonical text with the DO NOT EDIT banner.
+function withBanner(content, canonicalRelPath) {
   const banner = buildHtmlBanner(canonicalRelPath);
 
   // Place the banner AFTER YAML frontmatter so the file still starts with
   // `---` (required by Anthropic's skills-ref validator). If the file has
   // no frontmatter (plain markdown like READMEs and references), prepend
   // at the top.
-  let output;
   const fmMatch = content.match(/^(---\n[\s\S]*?\n---\n)([\s\S]*)$/);
-  if (fmMatch) {
-    output = fmMatch[1] + banner + fmMatch[2];
-  } else {
-    output = banner + content;
-  }
+  return fmMatch ? fmMatch[1] + banner + fmMatch[2] : banner + content;
+}
 
-  await fs.writeFile(dest, output);
+async function copyWithBanner(src, dest, transform) {
+  const original = await fs.readFile(src, 'utf8');
+  const content = transform ? transform(original) : original;
+  const canonicalRelPath = path.relative(ROOT, src).split(path.sep).join('/');
+  await fs.writeFile(dest, withBanner(content, canonicalRelPath));
 }
 
 async function copyRecursive(src, dest, transform) {
@@ -198,7 +196,7 @@ async function main() {
   console.log('\nSync complete.');
 }
 
-module.exports = { citedReferences, referenceClosure, toSelfContained, copySelfContainedSkill };
+module.exports = { citedReferences, referenceClosure, toSelfContained, withBanner, copySelfContainedSkill };
 
 if (require.main === module) {
   main().catch(err => {

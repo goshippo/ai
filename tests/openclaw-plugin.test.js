@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { render, extract } = require('../scripts/build-openclaw-readme.js');
-const { citedReferences, referenceClosure, toSelfContained } = require('../scripts/sync.js');
+const { citedReferences, referenceClosure, toSelfContained, withBanner } = require('../scripts/sync.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const PLUGIN = path.join(ROOT, 'providers', 'openclaw', 'plugin');
@@ -222,7 +222,6 @@ test('the plugin ships every canonical skill, and only skills', () => {
 // the folder of links, where the shared guides are not, so every skill must hold what it cites.
 const SKILLS = path.join(PLUGIN, 'skills');
 const GUIDES = path.join(ROOT, 'skills', 'shippo', 'references');
-const withoutBanner = text => text.replace(/^<!--[\s\S]*?-->\n\n/, '');
 const filesUnder = dir => fs.readdirSync(dir, { withFileTypes: true })
   .flatMap(e => (e.isDirectory() ? filesUnder(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 
@@ -250,15 +249,17 @@ test('each skill carries exactly the guides it cites, unchanged', () => {
     const wanted = [...referenceClosure(citedReferences(canonicalText), n => read(path.join(GUIDES, n)), guideNames)].sort();
     assert.deepEqual(carried, wanted, `skills/${skill}/references`);
     cited += wanted.length;
+    // A guide copy is the canonical guide under the generated-file banner, and nothing else.
     for (const name of carried) {
-      assert.equal(withoutBanner(read(path.join(refs, name))), read(path.join(GUIDES, name)), `skills/${skill}/references/${name} differs from the canonical guide`);
+      const expected = withBanner(read(path.join(GUIDES, name)), `skills/shippo/references/${name}`);
+      assert.equal(read(path.join(refs, name)), expected, `skills/${skill}/references/${name} differs from the canonical guide`);
     }
     // The skill's own files differ from canonical only in where the citations point.
     for (const file of ['SKILL.md', 'README.md']) {
       const shipped = path.join(dir, file);
       if (!fs.existsSync(shipped)) continue;
-      const canonical = toSelfContained(read(path.join(ROOT, 'skills', skill, file)));
-      assert.equal(read(shipped).replace(/<!--[\s\S]*?-->\n\n/, ''), canonical, `skills/${skill}/${file}`);
+      const expected = withBanner(toSelfContained(read(path.join(ROOT, 'skills', skill, file))), `skills/${skill}/${file}`);
+      assert.equal(read(shipped), expected, `skills/${skill}/${file}`);
     }
   }
   assert.ok(cited > 0, 'no skill cites a guide: the check is not looking at anything');
