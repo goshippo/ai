@@ -15,62 +15,105 @@
 // `--pr <base>` (npm run validate) adds what CI runs only on pull requests: the
 // direct-edit guard against the base, both version guards, the CHANGELOG rule,
 // and `claude plugin validate --strict` when the claude CLI is installed.
+//
+// What runs is a pure function of the package.json scripts and the test files
+// (plan() below). tests/run-checks.test.js uses it to fail when a check or test
+// script would drop out of npm test without anyone deciding it should.
 
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const testFiles = fs.readdirSync(path.join(ROOT, 'tests'))
-  .filter((f) => f.endsWith('.test.js'))
-  .sort()
-  .map((f) => path.join('tests', f));
 
-const BEFORE_SYNC = [['check-no-generated-edits', [npm, 'run', '-s', 'check-no-generated-edits']]];
-const SYNC = ['sync', [npm, 'run', '-s', 'sync']];
-// Every package.json script named check:<something> runs here, so a PR that
-// adds a check adds one script line and never edits a shared "test" line (the
-// open PRs #41, #42 and #43 all conflict on that one line today).
-const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const discovered = Object.keys(pkg.scripts || {}).filter((n) => n.startsWith('check:')).sort();
-const CHECKS = [
-  ['check-drift', [npm, 'run', '-s', 'check-drift']],
-  ['validate-frontmatter', [npm, 'run', '-s', 'validate-frontmatter']],
-  ['check-tool-references', [npm, 'run', '-s', 'check-tool-references']],
-  ...discovered.map((n) => [n, [npm, 'run', '-s', n]]),
-  // Every tests/*.test.js, so a new test file runs without editing package.json.
-  ['unit tests', [process.execPath, '--test', ...testFiles]],
-];
+// Scripts the npm test chain ran before this runner that do not follow the
+// check:<name> convention. Every script named check:<name> is added on top, so
+// a PR that adds a check adds one script line and never edits a shared "test"
+// line (the open PRs #41, #42 and #43 all conflict on that one line today).
+const CORE_CHECKS = ['check-drift', 'validate-frontmatter', 'check-tool-references'];
 
-const prIdx = process.argv.indexOf('--pr');
-if (prIdx !== -1) {
-  const base = process.argv[prIdx + 1] || 'origin/main';
-  CHECKS.push(
-    ['generated-edits vs base', ['bash', 'scripts/check-no-generated-edits.sh', base]],
-    ['clawhub-version-drift', ['bash', 'scripts/check-clawhub-version-drift.sh', base]],
-    ['app-plugin-version-drift', ['bash', 'scripts/check-app-plugin-version-drift.sh', base]],
-    ['changelog', [process.execPath, 'scripts/check-changelog.js', base]],
-  );
-  if (spawnSync('claude', ['--version'], { stdio: 'ignore' }).status === 0) {
-    CHECKS.push(['claude plugin validate', ['claude', 'plugin', 'validate', '--strict', 'providers/claude/plugin']]);
-  } else {
-    console.log('note: claude CLI not found, skipping `claude plugin validate` (CI runs it).');
+/**
+ * What `npm test` runs, as data. Pure: everything comes from the arguments.
+ *
+ * @param {object} input
+ * @param {Object<string, string>} input.scripts  package.json "scripts"
+ * @param {string[]} input.testFiles  test files, repo-relative (tests/x.test.js)
+ * @param {string|null} [input.pr]    base ref for --pr mode, null otherwise
+ * @param {boolean} [input.claude]    whether the claude CLI is installed (--pr mode)
+ * @param {string} [input.npm]        npm executable
+ * @param {string} [input.node]       node executable
+ * @returns {{ beforeSync: object[], sync: object, checks: object[] }} steps of
+ *   the form { name, cmd: [program, ...args], script?: npm script it runs,
+ *   files?: test files it runs }
+ */
+function plan({ scripts, testFiles, pr = null, claude = false, npm = 'npm', node = 'node' }) {
+  const npmStep = (script, ...args) => ({
+    name: script,
+    script,
+    cmd: [npm, 'run', '-s', script, ...(args.length ? ['--', ...args] : [])],
+  });
+  const discovered = Object.keys(scripts || {}).filter((name) => name.startsWith('check:')).sort();
+  const checks = [
+    ...CORE_CHECKS.map((name) => npmStep(name)),
+    ...discovered.map((name) => npmStep(name)),
+    // Every tests/*.test.js, so a new test file runs without editing package.json.
+    { name: 'unit tests', cmd: [node, '--test', ...testFiles], files: [...testFiles] },
+  ];
+  if (pr) {
+    checks.push(
+      { ...npmStep('check-no-generated-edits', pr), name: 'generated-edits vs base' },
+      { ...npmStep('check-clawhub-version-drift', pr), name: 'clawhub-version-drift' },
+      { ...npmStep('check-app-plugin-version-drift', pr), name: 'app-plugin-version-drift' },
+      { name: 'changelog', cmd: [node, 'scripts/check-changelog.js', pr] },
+    );
+    if (claude) {
+      checks.push({ name: 'claude plugin validate', cmd: ['claude', 'plugin', 'validate', '--strict', 'providers/claude/plugin'] });
+    }
   }
+  return { beforeSync: [npmStep('check-no-generated-edits')], sync: npmStep('sync'), checks };
 }
 
-function run([name, [cmd, ...args]]) {
-  console.log(`\n=== ${name}`);
-  const r = spawnSync(cmd, args, { cwd: ROOT, stdio: 'inherit' });
-  return { name, ok: r.status === 0 };
+/** The inputs plan() takes, read from a checkout. */
+function readInputs(root = ROOT) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const testFiles = fs.readdirSync(path.join(root, 'tests'))
+    .filter((f) => f.endsWith('.test.js'))
+    .sort()
+    .map((f) => `tests/${f}`);
+  return { scripts: pkg.scripts || {}, testFiles };
 }
 
-const results = BEFORE_SYNC.map(run);
-const sync = run(SYNC);
-results.push(sync);
-if (sync.ok) results.push(...CHECKS.map(run));
+function main(argv) {
+  const prIdx = argv.indexOf('--pr');
+  const pr = prIdx === -1 ? null : argv[prIdx + 1] || 'origin/main';
+  const claude = pr !== null && spawnSync('claude', ['--version'], { stdio: 'ignore' }).status === 0;
+  if (pr !== null && !claude) console.log('note: claude CLI not found, skipping `claude plugin validate` (CI runs it).');
 
-console.log('\n=== summary');
-for (const r of results) console.log(`  ${r.ok ? 'pass' : 'FAIL'}  ${r.name}`);
-if (!sync.ok) console.log('  (sync failed, so the checks after it did not run)');
-process.exit(results.every((r) => r.ok) ? 0 : 1);
+  const steps = plan({
+    ...readInputs(),
+    pr,
+    claude,
+    npm: process.platform === 'win32' ? 'npm.cmd' : 'npm',
+    node: process.execPath,
+  });
+
+  const run = (step) => {
+    console.log(`\n=== ${step.name}`);
+    const r = spawnSync(step.cmd[0], step.cmd.slice(1), { cwd: ROOT, stdio: 'inherit' });
+    return { name: step.name, ok: r.status === 0 };
+  };
+
+  const results = steps.beforeSync.map(run);
+  const sync = run(steps.sync);
+  results.push(sync);
+  if (sync.ok) results.push(...steps.checks.map(run));
+
+  console.log('\n=== summary');
+  for (const r of results) console.log(`  ${r.ok ? 'pass' : 'FAIL'}  ${r.name}`);
+  if (!sync.ok) console.log('  (sync failed, so the checks after it did not run)');
+  process.exit(results.every((r) => r.ok) ? 0 : 1);
+}
+
+module.exports = { plan, readInputs, CORE_CHECKS };
+
+if (require.main === module) main(process.argv.slice(2));
