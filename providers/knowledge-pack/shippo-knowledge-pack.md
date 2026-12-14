@@ -89,7 +89,7 @@ The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelo
 
 ### Connecting
 
-The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings (many agent CLIs open them with `/mcp`). Your Shippo sign-in does not expire, so there is no refresh step. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
+The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings; the steps for each client are in the "Sign-in" section in the Reference Guides below. If the four Shippo tools are not available in this session, the server is not signed in yet: help the user sign in instead of trying another way to reach Shippo. Your Shippo sign-in does not expire, so there is no refresh step. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
 
 - **Two 401 strings to recognize:**
   - `"Token does not exist"`: the sign-in is invalid, revoked, or for a different account. Re-authorize the Shippo OAuth session.
@@ -113,6 +113,8 @@ Append `.md` to any docs URL for raw markdown (for example `https://docs.goshipp
 ---
 
 ## Address Validation
+
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see the "Sign-in" section in the Reference Guides below) instead of trying another way to reach Shippo.
 
 ### Address Field Format
 
@@ -193,6 +195,8 @@ If `CreateAddress` returns a "Duplicate address" error, the address already exis
 
 ## Rate Shopping
 
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see the "Sign-in" section in the Reference Guides below) instead of trying another way to reach Shippo.
+
 ### Get Rates for a Shipment
 
 1. Collect: origin address, destination address, parcel (length, width, height, distance_unit, weight, mass_unit). All dimension and weight values must be **strings** (e.g., `"10"` not `10`).
@@ -257,6 +261,8 @@ Read each rate's `attributes` array: it already marks the cheapest, fastest, and
 ---
 
 ## Label Purchase
+
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see the "Sign-in" section in the Reference Guides below) instead of trying another way to reach Shippo.
 
 ### Purchases Are Live
 
@@ -434,6 +440,8 @@ Use orders to represent e-commerce fulfillment requests. An order captures the s
 
 ## Tracking
 
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see the "Sign-in" section in the Reference Guides below) instead of trying another way to reach Shippo.
+
 ### Track by Number
 
 1. Determine carrier and tracking number. Carrier must be a lowercase Shippo token (e.g., `usps`, `ups`, `fedex`, `dhl_express`). See the "Carrier Guide" section in the Reference Guides below for tracking number format hints per carrier. If uncertain, ask the user.
@@ -531,6 +539,8 @@ For a tracking number not bought through Shippo:
 ---
 
 ## Batch Shipping
+
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see the "Sign-in" section in the Reference Guides below) instead of trying another way to reach Shippo.
 
 ### Purchases Are Live
 
@@ -648,6 +658,8 @@ confirm (Manifest Confirmation Gate) -> `CreateManifest` (transaction object_ids
 
 ## Shipping Analysis
 
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see the "Sign-in" section in the Reference Guides below) instead of trying another way to reach Shippo.
+
 ### Geographic Cost Analysis
 
 1. Confirm origin address, destination list (or use representative cities), and parcel details.
@@ -732,7 +744,7 @@ Webhook events can include new fields without bumping the API version. To handle
 
 #### `401` errors
 
-The OAuth session is not authorized, or it is no longer valid (for example, its token was revoked). Re-authorize the Shippo OAuth session from your client's MCP server settings (many agent CLIs open them with `/mcp`), then sign in again.
+The OAuth session is not authorized, or it is no longer valid (for example, its token was revoked). Re-authorize the Shippo OAuth session from your client's MCP server settings, then sign in again (steps for each client in the "Sign-in" section in the Reference Guides below).
 
 #### `403` errors
 
@@ -744,7 +756,7 @@ The hosted server auto-updates, so the tool catalog can shift without any action
 
 #### "Not found" errors for objects you expect to exist
 
-Most likely the object does not exist on the authorized account, or it belongs to a different account. Confirm you are signed in to the account that owns the object (re-authorize the Shippo connector if needed).
+Most likely the object does not exist on the authorized account, or it belongs to a different account. Confirm you are signed in to the account that owns the object (re-authorize as in the "Sign-in" section in the Reference Guides below if needed).
 
 ### Auditing an existing integration
 
@@ -758,6 +770,8 @@ Before making a change to a production integration:
 ---
 
 ## Support Ticket Builder
+
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see the "Sign-in" section in the Reference Guides below) instead of trying another way to reach Shippo.
 
 Turn a single shipment identifier into a complete, **classified**, well-structured
 support package for the Shippo support team. The agent classifies the issue,
@@ -1165,6 +1179,40 @@ WHAT WE NEED FROM SUPPORT
 
 Deeper detail on specific topics. The first several are shipping domain knowledge; the last few (error handling, response envelope, tool catalog) are most useful when the Shippo MCP connector is connected.
 
+
+
+## Sign-in
+
+How a user signs in to Shippo's hosted MCP server, and what to do when the Shippo tools are missing.
+
+---
+
+### If the Shippo tools are not available
+
+The four Shippo tools (`shippo_list_tools`, `shippo_describe_tool`, `shippo_read_execute_tool`, `shippo_write_execute_tool`) come from Shippo's hosted MCP server at `https://mcp.shippo.com`. Most clients load these skills before the user signs in, but show the tools only after sign-in.
+
+If none of the four tools is available in this session:
+
+1. Tell the user that the Shippo MCP server is not signed in yet, so you cannot reach Shippo.
+2. Give them the sign-in step for their client from the list below. If you cannot tell which client this is, give the general step.
+3. Ask them to ask again once they have signed in.
+
+Do not try to reach Shippo another way: no REST calls, no `curl`, no scripts, and never ask for a Shippo API token.
+
+---
+
+### Sign in, by client
+
+The server uses per-user Shippo OAuth. The user signs in once with their own Shippo account in the browser; there is no API key to copy.
+
+- **Claude Code:** run `/mcp`, select the Shippo server, and complete the sign-in in the browser. From a shell: `claude mcp login <server name>`.
+- **Claude apps (claude.ai, Desktop, Cowork):** open the Shippo connector in the app's connector settings and select **Connect**. On Team and Enterprise plans an Owner adds the connector first; each member then connects their own account.
+- **Codex:** in the CLI, run `codex mcp login shippo`. In the Codex app, open **Settings > MCP servers** and select **Authenticate** next to the Shippo server; in the IDE extension, open the gear menu, then **MCP servers**, then **Authenticate**.
+- **Google Antigravity:** in the Antigravity App, open **Customizations > Installed > MCP Servers** and select **Authenticate** next to the Shippo server, then paste the authorization code shown after sign-in into **Enter authorization code**. In the Antigravity CLI, run `/mcp`, select the Shippo server marked `[Auth Needed]` and choose **Authenticate** (or open `/plugin`, expand the Shippo plugin under **Installed** and choose **Sign in**), then paste the code.
+- **OpenClaw:** open **Settings > MCP** and select **Sign in** for the Shippo server (`shippo-mcp` from the Shippo plugin, or the name it was added under), or run `openclaw mcp login <server name>` on the machine that runs the Gateway.
+- **Any other MCP client:** open the client's MCP server settings and sign in to the Shippo server.
+
+After sign-in the client reconnects and the four tools appear. The sign-in does not expire. If a tool call later fails with `"Token does not exist"` or `"Authentication credentials were not provided"`, sign in again the same way.
 
 
 ## Rate Shopping Guide
@@ -2258,7 +2306,7 @@ Common Shippo API errors, their causes, and recovery steps.
 #### Authentication failure
 - **Pattern:** HTTP 401, `"Invalid API token"`, `"Token does not exist"`, or `"Authentication credentials were not provided"`.
 - **Cause:** No valid OAuth token reached Shippo. Either the Shippo MCP OAuth session has not been authorized yet, or its token is no longer valid (for example, it was revoked).
-- **Recovery:** Re-authorize the Shippo MCP OAuth session from your client's MCP server settings (many agent CLIs open them with `/mcp`) and sign in. Confirm the authorized account has access to the resource.
+- **Recovery:** Re-authorize the Shippo MCP OAuth session from your client's MCP server settings (steps for each client in `sign-in.md`) and sign in. Confirm the authorized account has access to the resource.
 
 #### Object not found
 - **Pattern:** A valid-looking object ID returns a not-found error, e.g. `API request failed with status: 404 - {"detail":"Not found."}`.

@@ -5,6 +5,8 @@ description: Track packages across carriers, view tracking history, register tra
 
 # Package Tracking
 
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
+
 ## Track by Number
 
 1. Determine carrier and tracking number. Carrier must be a lowercase Shippo token (e.g., `usps`, `ups`, `fedex`, `dhl_express`). See `../shippo/references/carrier-guide.md` for tracking number format hints per carrier. If uncertain, ask the user.

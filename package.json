@@ -1,6 +1,6 @@
 {
   "name": "@goshippo/ai",
-  "version": "1.5.10",
+  "version": "1.5.13",
   "description": "Shippo's AI distribution surfaces: Claude Code plugin, ClawHub skill, and future provider channels.",
   "private": true,
   "homepage": "https://github.com/goshippo/ai",
@@ -35,6 +35,7 @@
     "test:codex-plugin": "node --test tests/codex-plugin.test.js",
     "test:clawhub-bundle": "node --test tests/clawhub-bundle.test.js",
     "test:skill-references": "node --test tests/skill-references.test.js",
-    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json && npm run check:codex-plugin && npm run test:codex-plugin && npm run test:clawhub-bundle && npm run test:skill-references"
+    "test:sign-in": "node --test tests/sign-in.test.js",
+    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json && npm run check:codex-plugin && npm run test:codex-plugin && npm run test:clawhub-bundle && npm run test:skill-references && npm run test:sign-in"
   }
 }

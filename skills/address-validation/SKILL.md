@@ -5,6 +5,8 @@ description: Validate, parse, and standardize shipping addresses via the Shippo 
 
 # Address Validation
 
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
+
 ## Address Field Format
 
 The Shippo API uses **v1 field names** for address components in most endpoints (including `CreateShipment`). Always use:

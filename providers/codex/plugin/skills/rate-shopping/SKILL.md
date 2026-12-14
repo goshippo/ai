@@ -11,6 +11,8 @@ description: Compare multi-carrier shipping rates, find cheapest/fastest options
 
 # Rate Shopping and Comparison
 
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
+
 ## Get Rates for a Shipment
 
 1. Collect: origin address, destination address, parcel (length, width, height, distance_unit, weight, mass_unit). All dimension and weight values must be **strings** (e.g., `"10"` not `10`).

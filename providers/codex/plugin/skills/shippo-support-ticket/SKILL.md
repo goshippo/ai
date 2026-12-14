@@ -11,6 +11,8 @@ description: Generate a complete, auto-classified, ready-to-paste Shippo support
 
 # Shippo Support Ticket Builder
 
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
+
 Turn a single shipment identifier into a complete, **classified**, well-structured
 support package for the Shippo support team. The agent classifies the issue,
 gathers every relevant fact from the Shippo MCP (running issue-type-specific

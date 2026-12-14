@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+`package.json:version` 1.5.10 -> 1.5.13 and ClawHub bundle 1.4.12 -> 1.4.14 (1.5.11, 1.5.12 and 1.4.13 are claimed by #46, #50 and #51; this takes the next free versions at its final rebase).
+
+### Fixed
+- Signed-out sessions: most clients load the skills before the user signs in to the Shippo MCP server, but show its four tools only after sign-in, and the skills said nothing about that case. In a signed-out Antigravity session the agent found the sign-in steps only by reading the plugin README. A new shared reference, `skills/shippo/references/sign-in.md`, says what to do when the tools are missing (tell the user, give their client's sign-in step, never try another way to reach Shippo) and gives the sign-in step for Claude Code, the Claude apps, Codex, Google Antigravity, OpenClaw and other MCP clients. Each workflow skill points to it before its first section, and Best Practices, `error-reference.md` and Upgrade Shippo point to it instead of a generic `/mcp`. The knowledge pack includes it.
+- Client-specific sign-in steps: the ClawHub skill's Setup told OpenClaw users "in Claude Code, `/mcp`"; it now gives OpenClaw's Settings > MCP > Sign in and `openclaw mcp login shippo`. The Codex README and the root README add the Codex app and IDE steps (Settings > MCP servers > Authenticate), the Antigravity README and the root README add the newer CLI path (`/plugin`, then Sign in), and the root README adds the Connect step for the Claude apps.
+
+## 1.5.10
+
 `package.json:version` 1.5.9 -> 1.5.10 and ClawHub bundle 1.4.7 -> 1.4.12 (1.4.9, 1.4.10 and 1.4.11 were published to ClawHub from earlier commits of this change). Fixes the findings of ClawHub's security audits of the ClawHub bundle 1.4.7, 1.4.9 and 1.4.10; ClawHub rated 1.4.11 clean, with no findings. This change also lands #43 (AI-742), whose entry follows under Changed: #43 does not merge on its own, so ClawHub publishes once, with both sets of fixes.
 
 ### Fixed

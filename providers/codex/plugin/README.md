@@ -48,6 +48,10 @@ Step 3 opens the browser OAuth flow against the Shippo MCP server. Codex forward
 your per-user Shippo bearer automatically on every call. There is no API key to
 copy and no static token in the plugin.
 
+In the Codex app, sign in from **Settings > MCP servers**: select **Authenticate**
+next to the Shippo server. In the IDE extension, open the gear menu, then
+**MCP servers**, then **Authenticate**.
+
 > Install is from this repo as the Codex plugin marketplace source
 > (`codex plugin marketplace add goshippo/ai`), the supported, documented path for
 > a git-hosted marketplace. A future OpenAI-curated directory listing would be

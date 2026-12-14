@@ -11,6 +11,8 @@ description: Analyze shipping costs, compare carriers, optimize package dimensio
 
 # Shipping Analysis and Optimization
 
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
+
 ## Geographic Cost Analysis
 
 1. Confirm origin address, destination list (or use representative cities), and parcel details.

@@ -11,6 +11,8 @@ description: Process bulk shipments from CSV files, create and purchase batch la
 
 # Batch Shipping
 
+If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
+
 ## Purchases Are Live
 
 Batch purchases charge the authorized Shippo account for real. Before `PurchaseBatch`, show the shipment count, carrier/service, and estimated total cost, and require explicit user confirmation.

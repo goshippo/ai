@@ -67,7 +67,7 @@ Further down, this pack refers to four Shippo tools: \`shippo_list_tools\`, \`sh
 `;
 
 const REF_ORDER = [
-  'rate-shopping-guide', 'address-formats', 'customs-guide',
+  'sign-in', 'rate-shopping-guide', 'address-formats', 'customs-guide',
   'international-shipping', 'label-formats', 'carrier-guide',
   'csv-format', 'error-reference', 'response-envelope', 'tool-reference',
 ];
