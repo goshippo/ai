@@ -30,7 +30,7 @@ Auto-generated files have inline "DO NOT EDIT" banners that explain themselves:
 - `providers/claude/plugin/skills/<name>/SKILL.md`: 1:1 mirror of canonical
 - `providers/codex/plugin/skills/` and `providers/antigravity/plugin/skills/`: 1:1 mirrors of canonical
 - `providers/clawhub/skills/shippo/SKILL.md`: composed from `SKILL.md.template` + canonical bodies
-- `providers/clawhub/skills/shippo/references/*.md`: curated subset of canonical references
+- `providers/clawhub/skills/shippo/references/*.md`: every canonical reference
 
 See [providers/README.md](../providers/README.md) for the full distribution model.
 

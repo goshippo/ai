@@ -65,7 +65,7 @@ Pass `label_filetype` at the batch level (note: no underscore between "file" and
 ## Label URL Handling
 
 - Label URLs are **S3 signed URLs** with long query strings. Each URL expires at the Unix time in its `Expires` query parameter. If that time has passed and the label is less than a year old, call `GetTransaction` (or `GetBatch` for batch files) to get a fresh `label_url`.
-- **Always display the complete URL** without truncation. Truncating the URL will break the signature and the link will not work.
+- **Give each label URL exactly as returned.** Its signature covers the whole URL, so a shortened link does not open.
 - The URL is returned in the `label_url` field of the transaction response (after status is `SUCCESS`).
 - For batches, the batch object's `label_url` is an array of URLs, each pointing to a merged file of up to 100 labels (PDF or ZIP). Each batch shipment carries a `transaction` object_id; call `GetTransaction` to get an individual label's `label_url`.
 

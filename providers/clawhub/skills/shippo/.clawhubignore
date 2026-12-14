@@ -5,3 +5,4 @@ LICENSE
 .env
 .env.local
 .env*.local
+SKILL.md.template
