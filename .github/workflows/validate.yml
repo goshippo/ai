@@ -14,26 +14,33 @@ permissions:
 
 concurrency:
   # Cancel an in-flight Validate when a newer commit lands on the same PR; the
-  # required check only needs to be green on the head commit. Scoped to PRs:
-  # never cancel a push-to-main run, since two main pushes landing seconds apart
-  # would otherwise auto-cancel the earlier one and leave a misleading
-  # "cancelled" Validate on main even though the commit is validated elsewhere.
-  group: validate-${{ github.event.pull_request.number || github.ref }}
+  # required check only needs to be green on the head commit. Every other run
+  # (a push to main, or a call from publish-clawhub.yml, which runs in the
+  # caller's push context) gets a group of its own: GitHub keeps one pending run
+  # per group and cancels the older pending one even when cancel-in-progress is
+  # false, so a shared main group let a third quick push cancel a pending
+  # ClawHub publish gate.
+  group: ${{ github.event_name == 'pull_request' && format('validate-pr-{0}', github.event.pull_request.number) || format('validate-{0}-{1}', github.workflow, github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    # A normal run takes about a minute; never hold a runner for the 6 h default.
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Need full history so the "Reject direct edits to auto-generated files"
           # step can `git diff` against the PR base SHA.
           fetch-depth: 0
+          # Nothing here pushes. Do not leave the job token in .git/config for
+          # the npx-installed tools (skills-ref, clawhub, codex, claude) to read.
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Node 22+ required by clawhub CLI's transitive dep (p-retry@8).
           # GitHub is also deprecating Node 20 on 2026-06-02; this stays
@@ -41,60 +48,110 @@ jobs:
           node-version: '22'
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.x'
 
       - name: Install Python dependencies
-        run: bash scripts/retry.sh 3 pip install pyyaml jsonschema
+        id: python-deps
+        run: bash scripts/retry.sh 3 pip install 'jsonschema==4.26.0'
 
       - name: Reject direct edits to auto-generated files
-        if: github.event_name == 'pull_request'
+        id: generated-edits
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: scripts/check-no-generated-edits.sh ${{ github.event.pull_request.base.sha }}
 
       - name: Reject ClawHub bundle content change without a version bump
+        id: clawhub-version
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         # The ClawHub publish workflow (publish-clawhub.yml) is version-gated: a
         # bundle content change without a version bump silently does NOT publish,
         # so the change strands behind the current published version. Make that
         # case a loud error at PR time instead of a quiet no-op at merge.
-        if: github.event_name == 'pull_request'
         run: scripts/check-clawhub-version-drift.sh ${{ github.event.pull_request.base.sha }}
 
       - name: Reject app-plugin content change without a version bump
+        id: app-plugin-version
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         # release.yml is version-gated the same way: a change to the app-plugin
         # zip footprint (providers/claude/plugin or build-app-plugin.js) without a
         # package.json:version bump does NOT cut a new release, so the published
         # shippo-plugin.zip strands behind main (this is how v1.5.0 went stale).
         # Sibling of the ClawHub guard above, for the GitHub Release channel.
-        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/check-app-plugin-version-drift.sh ${{ github.event.pull_request.base.sha }}
 
-      - name: Validate JSON manifests (syntax)
+      - name: Require a CHANGELOG entry for shipped skill changes
+        id: changelog
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        # PR template: "Updated CHANGELOG.md under Unreleased". Triggered by a
+        # change under skills/ or to the ClawHub SKILL.md.template.
+        run: node scripts/check-changelog.js ${{ github.event.pull_request.base.sha }}
+
+      - name: Reject AI-authorship trailers in PR commits
+        id: commit-trailers
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Same pattern as .githooks/commit-msg, which is opt-in (CONTRIBUTING.md).
+          # Squash merges here copy every commit message onto main.
+          if git log --format='%H%n%B' "$BASE..$HEAD_SHA" | grep -nE '[Cc]o-[Aa]uthored-[Bb]y:[[:space:]]*Claude|Generated with \[?Claude Code'; then
+            echo "::error::A commit in this PR carries an AI-authorship trailer (see above); squash merges copy it onto main."
+            exit 1
+          fi
+          echo "no AI-authorship trailers in $(git rev-list --count "$BASE..$HEAD_SHA") PR commit(s)"
+
+      - name: Validate JSON files (syntax, no duplicate keys)
+        id: json-syntax
+        if: ${{ !cancelled() }}
         run: |
           set -e
-          for json_file in .claude-plugin/marketplace.json providers/claude/plugin/.claude-plugin/plugin.json providers/claude/plugin/.mcp.json providers/antigravity/plugin/plugin.json providers/antigravity/plugin/mcp_config.json; do
-            echo "Validating $json_file"
-            python3 -m json.tool "$json_file" > /dev/null
-          done
+          # Every tracked JSON file (lockfiles and tsconfig excluded). json.tool
+          # silently keeps the last of two duplicate keys, so reject them here.
+          git ls-files -z '*.json' ':!:*package-lock.json' ':!:*tsconfig*.json' | xargs -0 python3 -c '
+          import json, sys
+          def no_dupes(pairs):
+              keys = [k for k, _ in pairs]
+              dupes = sorted({k for k in keys if keys.count(k) > 1})
+              if dupes:
+                  raise ValueError(f"duplicate keys {dupes}")
+              return dict(pairs)
+          bad = 0
+          for f in sys.argv[1:]:
+              try:
+                  with open(f) as fh:
+                      json.load(fh, object_pairs_hook=no_dupes)
+              except ValueError as e:
+                  print(f"::error file={f}::{e}")
+                  bad = 1
+          print(f"checked {len(sys.argv) - 1} JSON files")
+          sys.exit(bad)
+          '
 
       - name: Scan for leaked Shippo API tokens
+        id: token-scan
+        if: ${{ !cancelled() }}
         run: |
           set -e
           # Cheap, fast, fails the build if any tracked file contains what looks
           # like a real Shippo token (shippo_live_<40 hex> or shippo_test_<40 hex>).
           # CHANGELOG.md is exempt, it may reference the format historically.
           # Uses git grep so .gitignore'd cruft / node_modules can't trip it.
-          # Pattern is broken up below so this very check file doesn't self-match.
+          # The regex text below cannot match itself (it holds brackets and braces,
+          # not 40 hex digits), so no file needs an exemption.
           PATTERN='shippo_(live|test)_[a-f0-9]{40}'
-          if git grep -nE "$PATTERN" -- ':!CHANGELOG.md' ':!.github/workflows/validate.yml'; then
+          if git grep -nE "$PATTERN"; then
             echo "::error::Found what appears to be a real Shippo API token in a tracked file (see matches above). Tokens must never be committed. Rotate the token immediately and remove it from history."
             exit 1
           fi
           echo "token-leak scan: clean"
 
       - name: Scan for ClawScan-flaggable token-shaped patterns
+        id: clawscan-scan
+        if: ${{ !cancelled() }}
         run: |
           set -e
           # ClawScan (ClawHub's static-analysis layer) flags two patterns in skill
@@ -134,6 +191,8 @@ jobs:
           echo "clawscan-compat scan: clean"
 
       - name: Validate .mcp.json schema shape (post-migration)
+        id: claude-mcp-json
+        if: ${{ !cancelled() }}
         run: |
           # This guards against a class of bug where someone bakes their personal
           # token into the distributed plugin, or where the endpoint URL drifts
@@ -171,6 +230,8 @@ jobs:
           PY
 
       - name: Validate Codex .mcp.json schema shape
+        id: codex-mcp-json
+        if: ${{ !cancelled() }}
         run: |
           # The Codex .mcp.json uses a BARE top-level server map (no mcpServers
           # wrapper). A snake_case "mcp_servers" wrapper is silently ignored by
@@ -208,6 +269,11 @@ jobs:
           PY
 
       - name: Probe MCP server reachability + OAuth challenge
+        id: oauth-probe
+        if: ${{ !cancelled() }}
+        # Checks production (the URL is fixed below), not this PR's files, so an
+        # outage must not block the PR that fixes it. Reported as "warn".
+        continue-on-error: true
         run: |
           set -e
           # mcp.shippo.com is live and OAuth-gated. A healthy unauthenticated
@@ -233,96 +299,77 @@ jobs:
             python3 -c "import json,sys; d=json.load(sys.stdin); assert d.get('authorization_servers'), 'no authorization_servers in protected-resource metadata'; print('OAuth metadata OK: AS=%s resource=%s' % (d['authorization_servers'], d.get('resource')))"
           echo "MCP reachable: HTTP 401 (OAuth-gated) and OAuth metadata published."
 
-      - name: Validate JSON manifests against published JSON-Schema
+      - name: Validate manifests against the JSON-Schema each one names
+        id: json-schema
+        if: ${{ !cancelled() && steps.python-deps.outcome == 'success' }}
         run: |
           python3 - <<'PY'
           import json, sys, time, urllib.request
-          from jsonschema import Draft7Validator
+          from jsonschema.validators import validator_for
 
-          # NOTE: marketplace.json declares $schema=anthropic.com/claude-code/marketplace.schema.json
-          # but that URL currently 404s. We pin to the schemastore mirror, which is the
-          # canonical published schema. Revisit if Anthropic publishes a working URL.
-          PAIRS = [
-              (".claude-plugin/marketplace.json",
-               "https://json.schemastore.org/claude-code-marketplace.json"),
-              ("providers/claude/plugin/.claude-plugin/plugin.json",
-               "https://json.schemastore.org/claude-code-plugin-manifest.json"),
-              # MCP Registry listing source; the registry validates against
-              # this schema at publish time (for example description length).
-              ("server.json",
-               "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"),
+          # Each manifest names its own schema in "$schema"; validate against exactly that,
+          # with the draft that schema declares, so a schema bump in a manifest cannot
+          # leave CI checking the old one.
+          MANIFESTS = [
+              ".claude-plugin/marketplace.json",
+              "providers/claude/plugin/.claude-plugin/plugin.json",
+              "server.json",  # the MCP Registry checks this schema at publish time
+              "providers/antigravity/plugin/plugin.json",
           ]
 
-          failed = False
-          for manifest, url in PAIRS:
-              print(f"Validating {manifest} against {url}")
-              schema = None
+          def fetch(url, manifest):
               for attempt in range(1, 4):
                   try:
                       with urllib.request.urlopen(url, timeout=15) as r:
-                          schema = json.loads(r.read())
-                      break
+                          return json.loads(r.read())
                   except Exception as e:
                       if attempt == 3:
                           print(f"::error file={manifest}::could not fetch schema {url} after 3 attempts: {e}")
-                          failed = True
-                      else:
-                          print(f"::warning::fetch {url} attempt {attempt}/3 failed ({e}); retrying in {attempt*5}s")
-                          time.sleep(attempt * 5)
-              if schema is None:
-                  continue
+                          return None
+                      print(f"::warning::fetch {url} attempt {attempt}/3 failed ({e}); retrying in {attempt*5}s")
+                      time.sleep(attempt * 5)
+
+          failed = False
+          for manifest in MANIFESTS:
               with open(manifest) as f:
                   instance = json.load(f)
-              errs = list(Draft7Validator(schema).iter_errors(instance))
-              if errs:
-                  for e in errs:
-                      path = "/".join(str(p) for p in e.absolute_path) or "(root)"
-                      print(f"::error file={manifest}::{path}: {e.message}")
+              url = instance.get("$schema")
+              if not url:
+                  print(f"::error file={manifest}::no $schema field; name the published schema this file follows")
                   failed = True
-              else:
-                  print(f"  OK")
+                  continue
+              print(f"Validating {manifest} against {url}")
+              schema = fetch(url, manifest)
+              if schema is None:
+                  failed = True
+                  continue
+              cls = validator_for(schema)
+              errs = list(cls(schema).iter_errors(instance))
+              for e in errs:
+                  path = "/".join(str(p) for p in e.absolute_path) or "(root)"
+                  print(f"::error file={manifest}::{path}: {e.message}")
+              failed = failed or bool(errs)
+              print(f"  {cls.__name__}: {'FAIL' if errs else 'OK'}")
           sys.exit(1 if failed else 0)
           PY
 
-      - name: Validate Antigravity plugin.json against Google's published JSON-Schema
+      - name: Install Claude Code CLI
+        id: claude-cli
+        if: ${{ !cancelled() }}
         run: |
-          # Google's `agy plugin validate` is not installed in CI, so validate the
-          # manifest against the schema Google publishes (draft 2020-12,
-          # additionalProperties: false, at most 3 suggestedPrompts). The stricter
-          # documented Marketplace rules run in the "Validate Antigravity plugin
-          # (documented Marketplace rules)" step and in npm test
-          # (scripts/check-antigravity-plugin.js).
-          python3 - <<'PY'
-          import json, sys, time, urllib.request
-          from jsonschema import Draft202012Validator
-
-          manifest = "providers/antigravity/plugin/plugin.json"
-          url = "https://antigravity.google/schemas/v1/plugin.json"
-          print(f"Validating {manifest} against {url}")
-          schema = None
-          for attempt in range(1, 4):
-              try:
-                  with urllib.request.urlopen(url, timeout=15) as r:
-                      schema = json.loads(r.read())
-                  break
-              except Exception as e:
-                  if attempt == 3:
-                      print(f"::error file={manifest}::could not fetch schema {url} after 3 attempts: {e}")
-                      sys.exit(1)
-                  print(f"::warning::fetch {url} attempt {attempt}/3 failed ({e}); retrying in {attempt*5}s")
-                  time.sleep(attempt * 5)
-          with open(manifest) as f:
-              instance = json.load(f)
-          errs = list(Draft202012Validator(schema).iter_errors(instance))
-          for e in errs:
-              path = "/".join(str(p) for p in e.absolute_path) or "(root)"
-              print(f"::error file={manifest}::{path}: {e.message}")
-          if errs:
-              sys.exit(1)
-          print("  OK")
-          PY
+          set -e
+          # The pin must stay at 2.1.281 or later (see the loader step below).
+          bash scripts/retry.sh 3 npm install -g @anthropic-ai/claude-code@2.1.346
+          # The CLI ships as a native binary that its postinstall script puts
+          # in place. npm versions that hold install scripts for approval skip
+          # it, which leaves `claude` unable to start, so run it explicitly
+          # (harmless when npm already ran it: it re-links the same binary).
+          node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
+          claude --version
 
       - name: Smoke-test plugin loader (claude plugin validate)
+        id: claude-validate
+        if: ${{ !cancelled() && steps.claude-cli.outcome == 'success' }}
         run: |
           set -e
           set -o pipefail
@@ -337,13 +384,6 @@ jobs:
           # missing version/description/author). The pin must stay at 2.1.281
           # or later: older CLIs do not check the plugin's MCP server entries
           # and do not run the plugin directory checks gated below.
-          bash scripts/retry.sh 3 npm install -g @anthropic-ai/claude-code@2.1.341
-          # The CLI ships as a native binary that its postinstall script puts
-          # in place. npm versions that hold install scripts for approval skip
-          # it, which leaves `claude` unable to start, so run it explicitly
-          # (harmless when npm already ran it: it re-links the same binary).
-          node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
-          claude --version
           claude plugin validate --strict .claude-plugin/marketplace.json
           claude plugin validate --strict providers/claude/plugin | tee /tmp/plugin-validate.txt
           # --strict does not fail on the "plugin directory checks" (missing
@@ -363,6 +403,8 @@ jobs:
             || (echo "::error::claude plugin validate did not run its plugin directory checks; the gate above cannot be trusted"; exit 1)
 
       - name: Smoke-test plugin install (end-to-end install flow)
+        id: claude-install
+        if: ${{ !cancelled() && steps.claude-cli.outcome == 'success' }}
         run: |
           set -e
           # Goes one level beyond `plugin validate`: actually exercises the
@@ -374,7 +416,7 @@ jobs:
           #
           # Uses a temp HOME so the install doesn't pollute the runner state
           # or interact with anything else.
-          export HOME=$(mktemp -d)
+          HOME="$(mktemp -d)"; export HOME
           claude plugin marketplace add "$PWD/.claude-plugin/marketplace.json"
           claude plugin install shippo@shippo
           claude plugin list | tee /tmp/plugin-list.txt
@@ -383,6 +425,8 @@ jobs:
           echo "✓ install flow works end-to-end"
 
       - name: Smoke-test Codex plugin loader (codex CLI)
+        id: codex-loader
+        if: ${{ !cancelled() }}
         run: |
           set -e
           # Validate the Codex plugin's marketplace catalog through OpenAI's
@@ -400,9 +444,13 @@ jobs:
           echo "✓ Codex catalog parsed by the codex CLI; shippo@shippo discovered"
 
       - name: Validate SKILL.md frontmatter (custom)
+        id: frontmatter
+        if: ${{ !cancelled() }}
         run: npm run validate-frontmatter
 
       - name: Validate app-plugin package source
+        id: app-plugin-source
+        if: ${{ !cancelled() }}
         # The Claude apps (claude.ai / Desktop / Cowork) load the plugin as a
         # single ZIP built by scripts/build-app-plugin.js. This asserts the
         # plugin source (providers/claude/plugin/) is well-formed (manifest with
@@ -410,6 +458,8 @@ jobs:
         run: npm run check:app-plugin
 
       - name: Validate Antigravity plugin (documented Marketplace rules)
+        id: antigravity-rules
+        if: ${{ !cancelled() }}
         # Zero-dependency stand-in for Google's `agy plugin validate`: manifest
         # fields, logo, mcp_config.json (hosted OAuth endpoint, no static auth),
         # and skill frontmatter, per https://antigravity.google/docs/build-plugins.
@@ -419,6 +469,8 @@ jobs:
           npm run test:antigravity-plugin
 
       - name: Check skill tool references against MCP catalog
+        id: tool-references
+        if: ${{ !cancelled() }}
         # Catches the drift class where a skill references an MCP tool name
         # that doesn't exist on the live server (e.g. kebab-case
         # leftovers, typos, renames). Catalog is vendored at
@@ -427,65 +479,47 @@ jobs:
         run: npm run check-tool-references
 
       - name: Validate skills against agentskills.io spec (skills-ref)
+        id: skills-ref
+        if: ${{ !cancelled() }}
         run: |
           set -e
-          # Anthropic's first-party validator. Runs against canonical skills/
+          # skills-ref from npm: an agentskills.io spec validator. It is a
+          # community package, not Anthropic's, and lists no source repository,
+          # so keep the exact pin. Runs against canonical skills/
           # and the 1:1 mirrors under providers/claude/plugin/skills/,
           # providers/codex/plugin/skills/, and providers/antigravity/plugin/skills/.
           # The ClawHub bundle has a `version:` field
           # required by ClawHub's spec but rejected by the agent-skills spec, so
           # it's intentionally not validated here, clawhub sync --dry-run covers it.
+          # Fetch it once with retries (network), then validate without retries,
+          # so an invalid skill fails once instead of reading like a network flake.
+          bash scripts/retry.sh 3 npx -y -p skills-ref@0.1.5 true
           for skill_dir in skills/*/ providers/claude/plugin/skills/*/ providers/codex/plugin/skills/*/ providers/antigravity/plugin/skills/*/; do
             # Skip the references-only sidecar dir under skills/shippo/
             if [ -f "${skill_dir}SKILL.md" ]; then
               echo "Validating $skill_dir"
-              bash scripts/retry.sh 3 npx -y skills-ref@0.1.5 validate "${skill_dir%/}"
+              npx -y skills-ref@0.1.5 validate "${skill_dir%/}"
             fi
           done
 
-      - name: Authenticate ClawHub CLI
-        # PRs from forks on a public repo do NOT receive repo secrets, so
-        # CLAWHUB_TOKEN is unavailable. Skip the ClawHub auth + dry-run on fork
-        # PRs (everything else in this job is offline and still runs); a
-        # maintainer re-runs them from a same-repo branch after review.
-        if: ${{ github.event.pull_request.head.repo.fork != true }}
-        env:
-          CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
-        run: |
-          set -e
-          if [ -z "$CLAWHUB_TOKEN" ]; then
-            echo "::warning::CLAWHUB_TOKEN secret not set; skipping ClawHub auth (dry-run will be skipped too)."
-            echo "skip_clawhub=1" >> "$GITHUB_ENV"
-            exit 0
-          fi
-          # Inject token into clawhub CLI config so sync --dry-run can read
-          # registry state (sync requires auth even for dry-run because it
-          # compares local against published versions).
-          mkdir -p "$HOME/Library/Application Support/clawhub" "$HOME/.config/clawhub"
-          # Try both common config locations (CLI picks the right one per platform).
-          REGISTRY="https://clawhub.ai"
-          for cfg_dir in "$HOME/Library/Application Support/clawhub" "$HOME/.config/clawhub"; do
-            cat > "$cfg_dir/config.json" <<EOF
-          {"registry": "$REGISTRY", "token": "$CLAWHUB_TOKEN"}
-          EOF
-          done
-          bash scripts/retry.sh 3 npx -y clawhub@0.19.0 whoami
-
       - name: Validate ClawHub bundle is publish-ready (clawhub sync --dry-run)
-        # Skipped on fork PRs (no CLAWHUB_TOKEN) and when auth was skipped due to
-        # a missing token; same-repo PRs with the secret present run it fully.
-        if: ${{ github.event.pull_request.head.repo.fork != true && env.skip_clawhub != '1' }}
+        id: clawhub-dry-run
+        if: ${{ !cancelled() }}
+        # --dry-run needs no CLAWHUB_TOKEN (the CLI only requires auth for a real
+        # publish), so this runs on fork PRs too and PR CI holds no ClawHub secret.
         run: |
           set -e
           # ClawHub's first-party publish-readiness check. Confirms the bundle
           # at providers/clawhub/skills/shippo/ has a valid slug,
           # metadata.openclaw block, and file count for publishing to ClawHub.
           # Strictly read-only: --dry-run scans + reports what WOULD publish,
-          # never actually publishes. Token has broader capability but this
-          # step only ever invokes dry-run.
-          bash scripts/retry.sh 3 npx -y clawhub@0.19.0 sync --dry-run --root providers/clawhub/skills
+          # never actually publishes. --dir limits the scan to the bundle (the
+          # CLI otherwise also scans ./skills and reports 10 skills).
+          bash scripts/retry.sh 3 npx -y clawhub@0.19.0 --dir providers/clawhub/skills sync --dry-run --no-clawdbot-roots
 
       - name: Verify version fields match across manifests
+        id: version-match
+        if: ${{ !cancelled() }}
         run: |
           M=$(jq -r '.plugins[0].version' .claude-plugin/marketplace.json)
           P=$(jq -r '.version' providers/claude/plugin/.claude-plugin/plugin.json)
@@ -499,11 +533,13 @@ jobs:
           echo "version match (all 5): $M"
 
       - name: Verify sync produces no drift (npm test)
+        id: npm-test
+        if: ${{ !cancelled() }}
         run: |
           npm test
-          if ! git diff --quiet; then
+          if [ -n "$(git status --porcelain --untracked-files=all -- providers/ .claude-plugin/)" ]; then
             echo "::error::providers/ has drifted from skills/. Run 'npm test' locally and commit the result. See CONTRIBUTING.md → Setup."
-            git diff --stat
+            git status --short --untracked-files=all -- providers/ .claude-plugin/
             exit 1
           fi
           echo "npm test: no drift"
@@ -512,29 +548,51 @@ jobs:
         if: ${{ always() }}
         env:
           JOB_STATUS: ${{ job.status }}
+          STEPS_JSON: ${{ toJSON(steps) }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          VERSION=$(jq -r .version package.json 2>/dev/null || echo '?')
-          ENDPOINT=$(jq -r '.mcpServers["shippo-mcp"].url' providers/claude/plugin/.mcp.json 2>/dev/null || echo '?')
-          TOOLS=$(python3 -c "import json;print(len(json.load(open('tools/mcp-catalog.json'))))" 2>/dev/null || echo '?')
-          SKILLS=$(ls -d skills/*/ 2>/dev/null | grep -v 'skills/shippo/' | wc -l | tr -d ' ')
-          if [ "$JOB_STATUS" = "success" ]; then BADGE="### ✅ PASS"; CHECKS="- ✅ All checks passed."; else BADGE="### ❌ FAIL"; CHECKS="- ❌ One or more checks failed, open the run and look for the red step."; fi
-          {
-            echo "## 🛡️ Validate"
-            echo ""
-            echo "$BADGE"
-            echo ""
-            echo "| Fact | Value |"
-            echo "|---|---|"
-            echo "| Version | \`$VERSION\` |"
-            echo "| MCP endpoint | \`$ENDPOINT\` (per-user OAuth) |"
-            echo "| Skills | $SKILLS |"
-            echo "| MCP tools in catalog | $TOOLS |"
-            echo ""
-            echo "**Covered:** direct-edit guard, JSON manifests, token-leak + ClawScan scans, .mcp.json schema (Claude + Codex), Antigravity plugin (Google's JSON-Schema + documented Marketplace rules), OAuth reachability probe, plugin loaders (claude + codex), frontmatter, tool references vs catalog, agentskills.io spec, ClawHub publish dry-run, five-way version match, sync drift, ClawHub + app-plugin version-drift guards."
-            echo ""
-            echo "$CHECKS"
-          } > validate-summary.md
-          cat validate-summary.md >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import json, os
+          steps = json.loads(os.environ["STEPS_JSON"])
+
+          def fact(get):
+              try:
+                  return get()
+              except Exception:
+                  return "?"
+
+          version = fact(lambda: json.load(open("package.json"))["version"])
+          endpoint = fact(lambda: json.load(open("providers/claude/plugin/.mcp.json"))["mcpServers"]["shippo-mcp"]["url"])
+          skills = fact(lambda: sum(1 for d in os.listdir("skills") if d != "shippo" and os.path.isdir(os.path.join("skills", d))))
+          tools = fact(lambda: len(json.load(open("tools/mcp-catalog.json"))))
+
+          label = {"success": "✅ pass", "failure": "❌ FAIL", "skipped": "⚪ skipped", "cancelled": "⚪ cancelled",
+                   "warn": "⚠️ warn (non-blocking)"}
+          # A continue-on-error step that failed keeps the job green: show it as a warning.
+          for s in steps.values():
+              if s["outcome"] == "failure" and s["conclusion"] == "success":
+                  s["outcome"] = "warn"
+          setup = {"python-deps", "claude-cli"}  # setup steps carry ids too; list only the checks
+          rows = [(sid, s["outcome"]) for sid, s in steps.items() if sid not in setup]
+          failed = [sid for sid, o in rows if o == "failure"]
+          # A failed setup step shows up as skipped checks; name it.
+          failed += [sid for sid in setup if steps.get(sid, {}).get("outcome") == "failure"]
+          ok = os.environ["JOB_STATUS"] == "success"
+          out = ["## 🛡️ Validate", "", "### ✅ PASS" if ok else "### ❌ FAIL", "",
+                 "| Fact | Value |", "|---|---|",
+                 f"| Version | `{version}` |",
+                 f"| MCP endpoint | `{endpoint}` (per-user OAuth) |",
+                 f"| Skills | {skills} |",
+                 f"| MCP tools in catalog | {tools} |", ""]
+          if failed:
+              out += [f"Failed: {', '.join(f'`{x}`' for x in failed)}. Every other check still ran; see the table.", ""]
+          out += ["| Check | Result |", "|---|---|"] + [f"| `{sid}` | {label.get(o, o)} |" for sid, o in rows]
+          if os.environ.get("EVENT_NAME") != "pull_request":
+              out += ["", "The PR-only guards are skipped on this event."]
+          md = "\n".join(out) + "\n"
+          open("validate-summary.md", "w").write(md)
+          open(os.environ["GITHUB_STEP_SUMMARY"], "a").write(md)
+          PY
 
       - name: Post validate summary to the PR
         if: ${{ always() && github.event_name == 'pull_request' }}
@@ -542,7 +600,7 @@ jobs:
         # continue-on-error so a GitHub API blip (503 fetching PR comments,
         # observed 3x on 2026-07-16) cannot fail an otherwise-passing check.
         continue-on-error: true
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('fs');
@@ -551,7 +609,7 @@ jobs:
             const body = `${marker}\n${fs.readFileSync('validate-summary.md', 'utf8')}`;
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;
-            const { data: comments } = await github.rest.issues.listComments({ owner, repo, issue_number });
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
             const existing = comments.find((c) => c.body && c.body.includes(marker));
             if (existing) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
