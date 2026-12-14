@@ -6,7 +6,7 @@
 -->
 # Shippo for OpenClaw
 
-Ship packages with Shippo from your OpenClaw agent. This plugin includes Shippo's hosted MCP server, which gives the agent the tools to rate, buy, validate and track, and 9 agent skills that teach it which tool to use when: rate shopping, label purchase, package tracking, address validation, customs declarations, batch shipping, shipping analysis, draft support tickets, and API-version change guidance.
+Ship packages with Shippo from your OpenClaw agent. This plugin includes Shippo's hosted MCP server, which gives the agent the tools to rate, buy, validate and track, and 9 agent skills that teach it which tool to use when. The skills cover rate shopping, label purchase with customs declarations, package tracking, address validation, batch shipping, shipping analysis, integration guidance, draft support tickets, and API version changes.
 
 ## Install
 
@@ -14,7 +14,7 @@ Ship packages with Shippo from your OpenClaw agent. This plugin includes Shippo'
 openclaw plugins install clawhub:@shippo/shippo
 ```
 
-A running Gateway loads the plugin as soon as it is installed; otherwise it loads at the next start.
+Installing applies to a running Gateway without a restart. The Shippo skills and tools are available from the next agent session.
 
 ## Sign in
 
