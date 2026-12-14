@@ -76,7 +76,7 @@ All channels, including the ClawHub digest, target the hosted OAuth MCP. Keep th
 
 ### Claude Code plugin version
 
-**Single source of truth:** `package.json:version`. Edit it once; `npm test` propagates the value into `.claude-plugin/marketplace.json` and the Claude, Codex and Antigravity plugin manifests (`providers/claude/plugin/.claude-plugin/plugin.json`, `providers/codex/plugin/.codex-plugin/plugin.json`, `providers/antigravity/plugin/plugin.json`) via `scripts/inject-version.js`. Don't edit the manifest version fields directly, they'll get overwritten on next sync.
+**Single source of truth:** `package.json:version`. Edit it once; `npm test` propagates the value into `.claude-plugin/marketplace.json`, `providers/claude/plugin/.claude-plugin/plugin.json`, the Codex plugin's `plugin.json` and `.codex-plugin/plugin.json`, and `providers/antigravity/plugin/plugin.json` via `scripts/inject-version.js`. Don't edit the manifest version fields directly, they'll get overwritten on next sync.
 
 Bump `package.json:version` when the change affects Claude Code distribution, i.e., anything that changes the published `shippo-plugin.zip`:
 
