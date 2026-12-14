@@ -55,6 +55,7 @@ ALLOWED_PATTERNS=(
   # OpenAI plugin directory package sources (scripts/build-openai-plugin.js
   # reads the skill content itself from canonical skills/ at build time).
   '^providers/openai/plugin/\.codex-plugin/plugin\.json$'
+  '^providers/openai/plugin/\.mcp\.json$'
   '^providers/openai/plugin/assets/icon\.png$'
   '^providers/openai/plugin/skills/[^/]+/agents/openai\.yaml$'
 )

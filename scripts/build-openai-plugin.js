@@ -29,9 +29,11 @@
  * of package.json:version, and every upload must use a version OpenAI has not
  * seen for this plugin, so bump it before each upload.
  *
- * The MCP connection and reviewer test credentials are managed in OpenAI's
- * dashboard; the package never carries an MCP config, hooks, app references,
- * or credentials, and the check below fails if it would.
+ * The package declares the listing's existing MCP connection in .mcp.json, as
+ * OpenAI requires: it rejects a package that omits it, and an upload cannot
+ * change its URL. Reviewer test credentials stay in OpenAI's dashboard; the
+ * package never carries hooks, app references or credentials, and the check
+ * below fails if it would.
  *
  * Rules enforced (OpenAI: developers.openai.com/plugins/deploy/submission and
  * /plugins/build/plugins; skill metadata limits from the Codex client, which
@@ -45,18 +47,22 @@
  *              URLs with no embedded credentials, at most 3 unique default
  *              prompts of at most 128 characters, and logo + composerIcon that
  *              resolve to a square PNG, JPEG, WebP or SVG in the package, at
- *              least 48x48 (raster at most 4096 a side) and at most 5 MiB. No
- *              mcpServers, hooks,
- *              apps, $schema, test_credentials, reviewer_instructions, or
- *              credential-like keys anywhere.
+ *              least 48x48 (raster at most 4096 a side) and at most 5 MiB;
+ *              mcpServers is "./.mcp.json". No hooks, apps, $schema,
+ *              test_credentials, reviewer_instructions, or credential-like
+ *              keys anywhere.
+ *   mcp        .mcp.json declares exactly one server, named "shippo", at the
+ *              listing's exact URL, with only url and extensions (no headers,
+ *              API keys or bearer tokens), and OAuth with Dynamic Client
+ *              Registration against the endpoints Shippo publishes.
  *   skills     the canonical skill set, each with an openai.yaml; SKILL.md
  *              frontmatter name (matching its folder, kebab-case, at most 64)
  *              and description (1 to 1024); openai.yaml holds only
  *              interface.display_name (at most 64), short_description and
  *              default_prompt (at most 1024 each); every
- *              `shippo/references/<file>` a skill cites and every relative
- *              Markdown link resolves inside the package.
- *   package    files at the archive root only; no README.md, .mcp.json,
+ *              references/<file>.md path and every relative Markdown link
+ *              resolves from the citing file's folder inside the package.
+ *   package    files at the archive root only; no README.md, portable
  *              mcp.json, .app.json, hooks, or root plugin.json; nothing that
  *              looks like a live secret; no unexpected files in
  *              providers/openai/plugin/ (assets must be referenced by the
@@ -97,6 +103,25 @@ const STAGE_NAME = 'package';
 // Shippo listing.
 const PLUGIN_NAME = 'app-6a3be8ce7d0c81918cb8bcc8f6d0008e';
 const MANIFEST_REL = '.codex-plugin/plugin.json';
+const MCP_REL = '.mcp.json';
+const MCP_FIELD = './.mcp.json';
+// The listing's existing MCP connection. OpenAI rejects a package that omits it
+// ("Removing the MCP isn't supported"), and an upload cannot change its URL (only
+// OpenAI support can). The OAuth endpoints are the ones Shippo publishes at
+// https://goshippo.com/.well-known/oauth-authorization-server.
+const LISTING_MCP = {
+  name: 'shippo',
+  url: 'https://mcp.shippo.com/',
+  auth: {
+    type: 'oauth',
+    authorizationUrl: 'https://goshippo.com/oauth/authorize',
+    tokenUrl: 'https://goshippo.com/oauth/access_token',
+    registrationUrl: 'https://goshippo.com/oauth/clients',
+    client: { mode: 'dcr' },
+  },
+};
+// OAuth field names in the MCP auth block that are not credentials.
+const MCP_NON_CREDENTIAL_KEYS = new Set(['authorizationUrl', 'tokenUrl', 'registrationUrl', 'tokenEndpointAuthMethod']);
 const SKILLS_FIELD = './skills/';
 const OPENAI_YAML_REL = 'agents/openai.yaml';
 const REFS_REL = 'shippo/references';
@@ -108,7 +133,7 @@ const COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
 const ROOT_KEYS = new Set([
   'name', 'version', 'description', 'author', 'homepage', 'repository', 'license',
-  'keywords', 'skills', 'interface', 'extensions', 'id',
+  'keywords', 'skills', 'mcpServers', 'interface', 'extensions', 'id',
 ]);
 const INTERFACE_KEYS = new Set([
   'displayName', 'shortDescription', 'longDescription', 'developerName', 'category',
@@ -123,7 +148,6 @@ const MAX_ICON_BYTES = 5 * 1024 * 1024;
 
 // Keys that must not appear at any depth of the manifest or an openai.yaml.
 const FORBIDDEN_KEYS = {
-  mcpServers: 'this listing\'s MCP server is attached in OpenAI\'s dashboard and the live 2.0.0 package has no MCP file; do not add one here',
   hooks: 'plugins with lifecycle hooks are not eligible for the public directory',
   apps: 'packages with app references (apps / .app.json) cannot be submitted',
   test_credentials: 'OpenAI rejects it in ZIP metadata; reviewer credentials go in the dashboard\'s Review details',
@@ -134,8 +158,7 @@ const CREDENTIAL_KEY_RE = /(secret|passw(or)?d|credential|api[_-]?key|token|bear
 
 // Files that must never be packaged (matched on the file name at any depth).
 const FORBIDDEN_FILES = {
-  '.mcp.json': 'this listing\'s MCP server is attached in OpenAI\'s dashboard and the live 2.0.0 package has no MCP file; do not add one here',
-  'mcp.json': 'this listing\'s MCP server is attached in OpenAI\'s dashboard and the live 2.0.0 package has no MCP file; do not add one here',
+  'mcp.json': 'a Codex-format package declares its MCP server in the root .mcp.json; a portable mcp.json is not read',
   '.app.json': 'packages with app references (apps / .app.json) cannot be submitted',
   'hooks.json': 'plugins with lifecycle hooks are not eligible for the public directory',
   'README.md': 'READMEs are not part of the package',
@@ -224,9 +247,9 @@ function checkHttpsUrl(errors, where, value, max) {
 }
 
 // Walk an object and report forbidden or credential-like keys at any depth.
-function scanKeys(errors, label, value, trail = []) {
+function scanKeys(errors, label, value, trail = [], allowed = new Set()) {
   if (Array.isArray(value)) {
-    value.forEach((v, i) => scanKeys(errors, label, v, [...trail, String(i)]));
+    value.forEach((v, i) => scanKeys(errors, label, v, [...trail, String(i)], allowed));
     return;
   }
   if (!isObject(value)) return;
@@ -234,10 +257,10 @@ function scanKeys(errors, label, value, trail = []) {
     const where = `${label}: ${[...trail, key].join('.')}`;
     if (Object.prototype.hasOwnProperty.call(FORBIDDEN_KEYS, key)) {
       errors.push(`${where} is not allowed: ${FORBIDDEN_KEYS[key]}`);
-    } else if (CREDENTIAL_KEY_RE.test(key)) {
+    } else if (CREDENTIAL_KEY_RE.test(key) && !allowed.has(key)) {
       errors.push(`${where} looks like a credential; credentials never go in the package`);
     }
-    scanKeys(errors, label, child, [...trail, key]);
+    scanKeys(errors, label, child, [...trail, key], allowed);
   }
 }
 
@@ -303,7 +326,7 @@ function checkOpenAIYaml(errors, where, text) {
   scanKeys(errors, where, doc);
   for (const key of Object.keys(doc)) {
     if (key === 'dependencies') {
-      errors.push(`${where}: dependencies is not allowed: the MCP connection is configured in OpenAI's dashboard, never in the package`);
+      errors.push(`${where}: dependencies is not allowed: the package declares its one MCP server in .mcp.json, not per skill`);
     } else if (key !== 'interface') {
       errors.push(`${where}: unexpected top-level key "${key}" (only interface is packaged)`);
     }
@@ -357,6 +380,9 @@ function checkManifest(errors, m) {
     if ('url' in m.author) checkHttpsUrl(errors, `${where}: author.url`, m.author.url, 2048);
   }
   if ('homepage' in m) checkHttpsUrl(errors, `${where}: homepage`, m.homepage, 2048);
+  if (m.mcpServers !== MCP_FIELD) {
+    errors.push(`${where}: mcpServers must be "${MCP_FIELD}" (the listing's existing MCP connection; OpenAI rejects a package that omits it; got ${JSON.stringify(m.mcpServers)})`);
+  }
   if (m.skills !== SKILLS_FIELD) {
     errors.push(`${where}: skills must be "${SKILLS_FIELD}" (a Codex-format package names its skills directory here; got ${JSON.stringify(m.skills)})`);
   }
@@ -556,7 +582,7 @@ function checkSource(errors, sourceDir, canonical) {
       errors.push(`${where} is not allowed: ${FORBIDDEN_FILES[base]}`);
       continue;
     }
-    if (rel === MANIFEST_REL) continue;
+    if (rel === MANIFEST_REL || rel === MCP_REL) continue;
     const m = rel.match(/^skills\/([^/]+)\/agents\/openai\.yaml$/);
     if (m) {
       if (canonical.includes(m[1])) yamls.push(m[1]);
@@ -566,7 +592,7 @@ function checkSource(errors, sourceDir, canonical) {
     } else if (rel === 'plugin.json') {
       errors.push(`${where} is not allowed: a root plugin.json turns the package into the portable format, and OpenAI then ignores .codex-plugin/plugin.json`);
     } else {
-      errors.push(`${where}: unexpected file (only ${MANIFEST_REL}, the icons it names under assets/, and skills/<skill>/${OPENAI_YAML_REL} live here; skill content comes from skills/)`);
+      errors.push(`${where}: unexpected file (only ${MANIFEST_REL}, ${MCP_REL}, the icons the manifest names under assets/, and skills/<skill>/${OPENAI_YAML_REL} live here; skill content comes from skills/)`);
     }
   }
   return { yamls, assets };
@@ -605,6 +631,10 @@ function collectPackage(opts = {}) {
     }
     add(MANIFEST_REL, raw);
   }
+
+  // The listing's MCP connection.
+  const mcpPath = path.join(sourceDir, MCP_REL);
+  if (fs.existsSync(mcpPath)) add(MCP_REL, fs.readFileSync(mcpPath));
 
   // Icons: every file under assets/ must be one the manifest names.
   const named = new Set();
@@ -646,7 +676,7 @@ function checkPackageEntries(errors, files, manifest, canonical) {
   for (const [name, data] of files) {
     const segments = name.split('/');
     const base = segments[segments.length - 1];
-    if (!['.codex-plugin', 'assets', 'skills'].includes(segments[0])) {
+    if (name !== MCP_REL && !['.codex-plugin', 'assets', 'skills'].includes(segments[0])) {
       errors.push(`${name}: unexpected path at the package root`);
     }
     if (Object.prototype.hasOwnProperty.call(FORBIDDEN_FILES, base)) errors.push(`${name} is not allowed: ${FORBIDDEN_FILES[base]}`);
@@ -710,6 +740,57 @@ function checkPackageEntries(errors, files, manifest, canonical) {
   }
 
   checkIcons(errors, manifest, files);
+  checkMcp(errors, files);
+}
+
+// The root .mcp.json must declare the listing's existing MCP connection, exactly.
+function checkMcp(errors, files) {
+  const where = MCP_REL;
+  const raw = files.get(MCP_REL);
+  if (!raw) {
+    errors.push(`${where}: missing; it declares the listing's existing MCP connection, and OpenAI rejects a package that omits it`);
+    return;
+  }
+  let doc;
+  try {
+    doc = JSON.parse(raw.toString('utf8'));
+  } catch (e) {
+    errors.push(`${where}: invalid JSON (${e.message})`);
+    return;
+  }
+  scanKeys(errors, where, doc, [], MCP_NON_CREDENTIAL_KEYS);
+  if (!isObject(doc) || Object.keys(doc).length !== 1 || !isObject(doc.mcpServers)) {
+    errors.push(`${where}: must be {"mcpServers": {...}} and nothing else`);
+    return;
+  }
+  const servers = Object.entries(doc.mcpServers);
+  if (servers.length !== 1) {
+    errors.push(`${where}: must declare exactly one remote MCP server (got ${servers.length})`);
+    return;
+  }
+  const [name, server] = servers[0];
+  if (name !== LISTING_MCP.name) errors.push(`${where}: the server must be named "${LISTING_MCP.name}" (got ${JSON.stringify(name)})`);
+  if (!isObject(server)) {
+    errors.push(`${where}: mcpServers.${name} must be an object`);
+    return;
+  }
+  const extra = Object.keys(server).filter(k => k !== 'url' && k !== 'extensions');
+  if (extra.length) {
+    errors.push(`${where}: mcpServers.${name} may only have url and extensions (found ${extra.join(', ')}); OpenAI does not support headers, API keys or fixed bearer tokens for public remote MCP servers`);
+  }
+  if (server.url !== LISTING_MCP.url) {
+    errors.push(`${where}: url must be ${LISTING_MCP.url}, the listing's existing MCP URL exactly; an upload cannot change it (OpenAI support can) (got ${JSON.stringify(server.url)})`);
+  }
+  const ext = isObject(server.extensions) ? server.extensions : {};
+  const extKeys = Object.keys(ext);
+  if (extKeys.length !== 1 || extKeys[0] !== 'com.openai' || !isObject(ext['com.openai']) || Object.keys(ext['com.openai']).join() !== 'auth') {
+    errors.push(`${where}: extensions must be {"com.openai": {"auth": {...}}} and nothing else`);
+    return;
+  }
+  const auth = ext['com.openai'].auth;
+  if (JSON.stringify(auth) !== JSON.stringify(LISTING_MCP.auth)) {
+    errors.push(`${where}: extensions["com.openai"].auth must be exactly ${JSON.stringify(LISTING_MCP.auth)} (OAuth with Dynamic Client Registration against the endpoints Shippo publishes; got ${JSON.stringify(auth)})`);
+  }
 }
 
 /** Check a plugin source (copies welcome). Returns a list of error strings. */

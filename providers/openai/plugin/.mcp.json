@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "shippo": {
+      "url": "https://mcp.shippo.com/",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://goshippo.com/oauth/authorize",
+            "tokenUrl": "https://goshippo.com/oauth/access_token",
+            "registrationUrl": "https://goshippo.com/oauth/clients",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}

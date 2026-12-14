@@ -101,7 +101,7 @@ function readZip(buf) {
 }
 
 function expectedEntries() {
-  const names = ['.codex-plugin/plugin.json', 'assets/icon.png'];
+  const names = ['.codex-plugin/plugin.json', '.mcp.json', 'assets/icon.png'];
   for (const skill of CANONICAL_SKILLS) {
     names.push(`skills/${skill}/SKILL.md`, `skills/${skill}/agents/openai.yaml`);
     if (fs.readFileSync(path.join(DEFAULTS.skillsDir, skill, 'SKILL.md'), 'utf8').includes('shippo/references/')) {
@@ -117,7 +117,7 @@ test('the shipped OpenAI plugin sources pass every check', () => {
   assert.deepEqual(checkPlugin(), []);
 });
 
-test('builds a deterministic root-level ZIP of the canonical skills, without READMEs or MCP config', () => {
+test('builds a deterministic root-level ZIP of the canonical skills and the listing MCP declaration, without READMEs', () => {
   const out = tmpDir('openai-plugin-out-');
   try {
     const first = buildPlugin({ outDir: out });
@@ -136,8 +136,9 @@ test('builds a deterministic root-level ZIP of the canonical skills, without REA
       // The only change from canonical: ../shippo/references/ citations point at the skill's own copy.
       assert.equal(files.get(`skills/${skill}/SKILL.md`).toString('utf8'), rewriteReferencePaths(canonical), `${skill}/SKILL.md must equal canonical after the reference-path rewrite`);
     }
+    assert.ok(files.get('.mcp.json').equals(fs.readFileSync(path.join(DEFAULTS.sourceDir, '.mcp.json'))), '.mcp.json must be packaged byte for byte at the archive root');
     for (const name of files.keys()) {
-      assert.doesNotMatch(name, /(^|\/)(README\.md|\.mcp\.json|mcp\.json|\.app\.json|hooks\.json)$/);
+      assert.doesNotMatch(name, /(^|\/)(README\.md|mcp\.json|\.app\.json|hooks\.json)$/);
     }
 
     // The unpacked copy matches the archive.
@@ -283,10 +284,40 @@ test('rejects an asset the manifest does not name', () => {
   assertRejects(withCopy(o => fs.copyFileSync(iconPath(o), path.join(o.sourceDir, 'assets', 'old-icon.png'))), /assets\/old-icon\.png: not named by any icon field/);
 });
 
-test('rejects MCP configuration in the package', () => {
-  assertRejects(withCopy(o => writeFile(o.sourceDir, '.mcp.json', '{"mcpServers":{}}\n')), /\.mcp\.json is not allowed: this listing's MCP server is attached in OpenAI's dashboard/);
-  assertRejects(withCopy(o => writeFile(o.sourceDir, 'mcp.json', '{"mcpServers":{}}\n')), /mcp\.json is not allowed/);
-  assertRejects(withCopy(o => editManifest(o, m => { m.mcpServers = './.mcp.json'; })), /mcpServers is not allowed/);
+function editMcp(opts, fn) {
+  const p = path.join(opts.sourceDir, '.mcp.json');
+  const doc = JSON.parse(fs.readFileSync(p, 'utf8'));
+  fn(doc, doc.mcpServers.shippo);
+  fs.writeFileSync(p, JSON.stringify(doc, null, 2) + '\n');
+}
+
+test('the package declares the listing MCP server: one server, exact URL, OAuth with DCR', () => {
+  const doc = JSON.parse(fs.readFileSync(path.join(DEFAULTS.sourceDir, '.mcp.json'), 'utf8'));
+  assert.deepEqual(Object.keys(doc.mcpServers), ['shippo']);
+  const server = doc.mcpServers.shippo;
+  assert.equal(server.url, 'https://mcp.shippo.com/', 'the URL OpenAI has on file, trailing slash included; an upload cannot change it');
+  assert.deepEqual(server.extensions['com.openai'].auth, {
+    type: 'oauth',
+    authorizationUrl: 'https://goshippo.com/oauth/authorize',
+    tokenUrl: 'https://goshippo.com/oauth/access_token',
+    registrationUrl: 'https://goshippo.com/oauth/clients',
+    client: { mode: 'dcr' },
+  });
+  const manifest = JSON.parse(fs.readFileSync(path.join(DEFAULTS.sourceDir, '.codex-plugin', 'plugin.json'), 'utf8'));
+  assert.equal(manifest.mcpServers, './.mcp.json');
+});
+
+test('rejects a package without the listing MCP declaration, or with a changed one', () => {
+  assertRejects(withCopy(o => fs.rmSync(path.join(o.sourceDir, '.mcp.json'))), /\.mcp\.json: missing; it declares the listing's existing MCP connection/);
+  assertRejects(withCopy(o => editManifest(o, m => { delete m.mcpServers; })), /mcpServers must be "\.\/\.mcp\.json"/);
+  assertRejects(withCopy(o => editMcp(o, d => { d.mcpServers.other = { url: 'https://example.com/mcp' }; })), /exactly one remote MCP server \(got 2\)/);
+  assertRejects(withCopy(o => editMcp(o, (d, srv) => { srv.url = 'https://mcp.shippo.com'; })), /url must be https:\/\/mcp\.shippo\.com\/, the listing's existing MCP URL exactly/);
+  assertRejects(withCopy(o => editMcp(o, (d, srv) => { srv.headers = { 'X-Shippo': '1' }; })), /may only have url and extensions \(found headers\)/);
+  assertRejects(withCopy(o => editMcp(o, (d, srv) => { srv.apiKey = 'x'; })), /apiKey looks like a credential/);
+  assertRejects(withCopy(o => editMcp(o, (d, srv) => { srv.extensions['com.openai'].auth.client = { mode: 'provided', clientSecret: 'x' }; })), /clientSecret looks like a credential/);
+  assertRejects(withCopy(o => editMcp(o, (d, srv) => { srv.extensions['com.openai'].auth.type = 'none'; })), /auth must be exactly/);
+  assertRejects(withCopy(o => editMcp(o, (d, srv) => { delete srv.extensions['com.openai'].auth.registrationUrl; })), /auth must be exactly/);
+  assertRejects(withCopy(o => writeFile(o.sourceDir, 'mcp.json', '{"mcpServers":{}}\n')), /mcp\.json is not allowed: a Codex-format package declares its MCP server in the root \.mcp\.json/);
 });
 
 test('rejects lifecycle hooks and app references', () => {
