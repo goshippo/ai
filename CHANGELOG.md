@@ -2,11 +2,16 @@
 
 ## [Unreleased]
 
-Local bridge `@shippo/shippo-mcp` 3.0.4 -> 3.0.5 (`tools/modelcontextprotocol`). `package.json:version` stays 1.5.10. Closes all 72 open Dependabot alerts in this repo, all of them in the bridge's lockfile.
+ClawHub bundle 1.4.12 -> 1.4.13. No plugin version change.
+
+Local bridge `@shippo/shippo-mcp` 3.0.4 -> 3.0.5 (`tools/modelcontextprotocol`). `package.json:version` stays 1.5.11. Closes all 72 open Dependabot alerts in this repo, all of them in the bridge's lockfile.
 
 ### Security
 - Bridge dependencies: the MCP SDK floor is `^1.32.2` (was `^1.26.0`; the lockfile held 1.29.0), and the lockfile is regenerated, so the SDK and the packages under it (hono, @hono/node-server, fast-uri, ip-address, body-parser, proxy-addr, cross-spawn, qs, zod) are on fixed versions. `npm audit` in the bridge reports 0 (was 17). `shippo.dxt` bundles the code the bridge loads from the lockfile, and of the affected packages that is the SDK and zod: the 3.0.4 `.dxt` carries SDK 1.29.0 and zod 4.4.3 (3.0.5: 1.32.2 and 4.6.7). The other affected packages belong to SDK features the bridge does not load, so they were in the lockfile but not in the `.dxt`. A fresh npm install of 3.0.4 already resolves fixed versions, because npm installs do not use the repo's lockfile.
 - Build tools: `@anthropic-ai/dxt` is removed (deprecated; it brought in node-forge, tmp and a second zod). esbuild is `^0.28.2`, and tsup is `^9.0.0` because tsup 8 holds esbuild at 0.27. Building with tsup 9 needs Node 22.18+, 24.11+ or 26+ (CI's Node 22 and 24 qualify). The published package still runs on Node 18 and later, and its `dist/index.js` is byte-identical to 3.0.4's.
+
+### Fixed
+- ClawHub listing icon: 1.4.12 was published by the `Publish ClawHub bundle` workflow with `clawhub@0.19.0`, whose `skill publish` uploads text files only, so `assets/icon.png` was left out and the skill lost its icon on clawhub.ai (1.4.9 to 1.4.11, published by hand with 0.28.0, have it). The workflow now uses `clawhub@0.28.0`, passes the bundle folder as an absolute path (0.28.0 rejects a relative one), and after publishing checks that the new version lists `assets/icon.png` and `agents/openai.yaml`. 1.4.13 republishes the same content with the icon.
 
 ### Changed
 - `.dxt` packing: `build-dxt.ts` (replaces `build-dxt.js`) checks `manifest.json` against the official MCP Bundle manifest schema (`schemas/mcpb-manifest-v0.1.schema.json`, copied from `@anthropic-ai/mcpb` 2.1.2) and the packers' rule that it names its manifest version, checks that its version matches `package.json` and that its entry point, icon and launch arguments point at packed files, then zips a fixed list of files with fflate. It no longer uses a packer package: the successor, `@anthropic-ai/mcpb` 2.1.2, still pins zod 3 and tmp 0.0.33, which have open advisories with no fixed version in range (modelcontextprotocol/mcpb#308). The `.dxt` holds the same 8 files as 3.0.4. The file list replaces `.dxtignore`, so a build can neither drop the entry point (as 3.0.3 did) nor pick up `node_modules`. Zip entries now record Unix file modes.
@@ -14,6 +19,20 @@ Local bridge `@shippo/shippo-mcp` 3.0.4 -> 3.0.5 (`tools/modelcontextprotocol`).
 
 ### Added
 - `tools/modelcontextprotocol/test/dxt.test.ts`, part of the bridge's `npm test`, which runs on every pull request that touches the bridge. Until now the `.dxt` was built only at release time, on the tag. The tests check that the manifest passes the schema, and that unknown keys, a missing required field, a malformed URL, a missing manifest version, a version mismatch, or an entry point, icon or launch argument that is not on the file list are refused, and that a build with such a manifest writes nothing. They check that the zip holds exactly the listed files, with their contents and modes. They also build a real `.dxt` in a temporary folder, unpack it with no `node_modules`, and check that its entry point runs and reports the package version.
+
+## 1.5.11
+
+`package.json:version` 1.5.10 -> 1.5.11. Ships a new icon in the Claude app-plugin release.
+
+### Changed
+- Every icon this repo ships is now the navy hippo on a white background, the same mark as the ChatGPT and Codex listing: the Claude plugin icon (`providers/claude/plugin/.claude-plugin/icon.png`, now 1024 px), the Antigravity logo (`providers/antigravity/plugin/assets/logo.svg`), and the MCP bridge icons (`tools/modelcontextprotocol/shippo_icon.png` and `assets/shippo-logo.png`, which ship with the next bridge release). The ClawHub skill icon (`providers/clawhub/skills/shippo/assets/icon.png`, added in 1.5.10) already uses this mark.
+
+### Changed (listing)
+- The Claude plugin's `plugin.json` sets `privacyPolicyUrl` to the same privacy policy the README links. The Claude directory's validation now asks for it (a "No privacy policy URL" note), and `claude plugin validate --strict --profile directory` (Claude Code 2.1.346) accepts it with nothing to report. On 2026-12-11 the portal had reported the field as unrecognized, which is why it was removed then. `CONTRIBUTING.md` and the validate workflow's comment describe the new rule.
+
+### Added
+- `tests/claude-plugin-listing.test.js` (`npm run test:claude-plugin-listing`, part of `npm test`) fails when `plugin.json` has no https `privacyPolicyUrl` or when it differs from the README's "Privacy policy" link.
+- `tests/brand-icons.test.js` (`npm run test:brand-icons`, part of `npm test`) reads each icon's pixels, or the SVG's paint, and fails when an icon has a transparent background, is not square, still uses the old green, or when the Claude icon is outside the 512 to 2048 px the Claude directory accepts. It also fails when an image under `providers/` or `tools/` is missing from its list, so a new icon cannot skip the check.
 
 ## 1.5.10
 
