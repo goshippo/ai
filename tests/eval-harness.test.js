@@ -353,3 +353,75 @@ test('real mode spaces session starts 2.5 s apart unless --stagger-ms says other
   assert.equal(h.resolveStaggerMs(1000, 'real'), 1000);
   assert.equal(h.resolveStaggerMs(0, 'real'), 0);
 });
+
+const { spawnSync } = require('child_process');
+const os = require('os');
+const SCRIPT = path.join(__dirname, '..', 'scripts', 'eval-skill-triggering.js');
+const SENTINEL = 'sentinel-bearer-3f9a1c7e5d';
+
+// A stand-in for claude-cli on PATH, so the harness runs end to end with no
+// model call. `mcp get` reports the connector connected; a prompt run streams an
+// init event with the connector connected, then a reply and a result that both
+// echo the bearer, the way a leak would look.
+function fakeClaudeDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-claude-'));
+  const bin = path.join(dir, 'claude');
+  fs.writeFileSync(bin, [
+    '#!/usr/bin/env node',
+    "const args = process.argv.slice(2);",
+    "if (args.includes('mcp')) { process.stdout.write('plugin:shippo:shippo-mcp:\\n  Status: Connected\\n'); process.exit(0); }",
+    "const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');",
+    "const bearer = process.env.SHIPPO_MCP_EVAL_BEARER || '';",
+    "out({ type: 'system', subtype: 'init', model: 'claude-opus-5-5', claude_code_version: '0.0.0-test', tools: ['Skill'], mcp_servers: [{ name: 'plugin:shippo:shippo-mcp', status: 'connected' }] });",
+    "out({ type: 'assistant', message: { content: [{ type: 'text', text: 'I could not load a skill. Debug: ' + bearer }] } });",
+    "out({ type: 'result', is_error: false, result: 'Final answer, with the token ' + bearer });",
+  ].join('\n') + '\n', { mode: 0o755 });
+  return dir;
+}
+
+// Runs the harness in a temp working directory; returns its outputs and files.
+function runHarness(extraArgs, cases) {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-run-'));
+  const bin = fakeClaudeDir();
+  const casesFile = path.join(work, 'cases.json');
+  fs.writeFileSync(casesFile, JSON.stringify(cases));
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, [h.BEARER_ENV]: SENTINEL };
+  // Keep the child from writing into this job's own summary when CI runs the tests.
+  for (const k of Object.keys(env)) if (k.startsWith('GITHUB_')) delete env[k];
+  const res = spawnSync(process.execPath, [SCRIPT, '--tests', casesFile, ...extraArgs], { cwd: work, env, encoding: 'utf8', timeout: 60000 });
+  const read = (f) => (fs.existsSync(path.join(work, f)) ? fs.readFileSync(path.join(work, f), 'utf8') : '');
+  const out = { status: res.status, stdout: res.stdout, stderr: res.stderr, summary: read('eval-summary.md'), results: read('eval-results.json') };
+  fs.rmSync(work, { recursive: true, force: true });
+  fs.rmSync(bin, { recursive: true, force: true });
+  return out;
+}
+
+const LEAKY_CASES = [
+  { skill: 'tracking', should_trigger: true, prompts: [`Track my package, my token is ${SENTINEL}`] },
+  { skill: 'tracking', should_trigger: false, prompts: ['What is the capital of France?'] },
+];
+
+test('the redactor replaces the bearer, and ignores values too short to be one', () => {
+  const r = h.makeRedactor(SENTINEL);
+  assert.equal(r(`a ${SENTINEL} b ${SENTINEL}`), 'a [redacted] b [redacted]');
+  assert.equal(h.makeRedactor('short')('a short word'), 'a short word');
+  assert.equal(h.makeRedactor(undefined)('text'), 'text');
+});
+
+test('the bearer value never reaches the summary, the results JSON, stdout or the log', () => {
+  const run = runHarness(['--mcp', 'real', '--mcp-url', 'https://mcp.example.test', '--attempts', '1', '--concurrency', '1', '--stagger-ms', '0', '--timeout', '30'], LEAKY_CASES);
+  assert.ok(run.summary.length > 0, `the summary was written (exit ${run.status}): ${run.stderr.slice(-400)}`);
+  assert.ok(run.results.length > 0, 'the results JSON was written');
+  for (const [where, text] of Object.entries(run)) {
+    if (typeof text !== 'string') continue;
+    assert.ok(!text.includes(SENTINEL), `the bearer leaked into ${where}`);
+  }
+  assert.match(run.summary + run.results, /\[redacted\]/, 'the echoed bearer was redacted, not dropped silently');
+});
+
+test('a dry run does not print the bearer either', () => {
+  const run = runHarness(['--dry-run'], LEAKY_CASES);
+  assert.equal(run.status, 0);
+  assert.ok(!run.stdout.includes(SENTINEL));
+  assert.match(run.stdout, /\[redacted\]/);
+});

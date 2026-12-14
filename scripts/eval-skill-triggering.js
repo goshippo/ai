@@ -162,7 +162,7 @@ function parseArgs(argv) {
     else if (a === '--mcp-url') args.mcpUrl = argv[++i];
     else if (a === '--stagger-ms') args.staggerMs = Math.max(0, Number(argv[++i]));
     else if (a === '-h' || a === '--help') { printHelp(); process.exit(0); }
-    else { console.error(`unknown flag: ${a}`); process.exit(2); }
+    else { printErr(`unknown flag: ${a}`); process.exit(2); }
   }
   return args;
 }
@@ -170,6 +170,28 @@ function parseArgs(argv) {
 function printHelp() {
   console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 30).join('\n').replace(/^\/\*\*?|\s*\*\/?$/gm, ''));
 }
+
+// The bearer must never appear in anything the harness writes: the summary
+// (job summary and PR comment), the results JSON, stdout or the log. GitHub
+// masks secrets in the job log only, not in comments or artifacts, and a run's
+// output can echo text the harness did not write (a model response, CLI
+// stderr). Values shorter than 8 characters are not redacted, so a test value
+// cannot blank out ordinary words.
+function makeRedactor(secret) {
+  if (typeof secret !== 'string' || secret.length < 8) return (text) => text;
+  const forms = [...new Set([secret, JSON.stringify(secret).slice(1, -1)])];
+  return (text) => {
+    let s = String(text);
+    for (const f of forms) s = s.split(f).join('[redacted]');
+    return s;
+  };
+}
+
+const redact = makeRedactor(process.env[BEARER_ENV]);
+function printOut(text) { process.stdout.write(redact(text) + '\n'); }
+function printErr(text) { process.stderr.write(redact(text) + '\n'); }
+function writeOut(file, text) { fs.writeFileSync(file, redact(text)); }
+function appendOut(file, text) { fs.appendFileSync(file, redact(text)); }
 
 // --stagger-ms when given, else REAL_STAGGER_MS in real mode and
 // DEFAULT_STAGGER_MS otherwise.
@@ -614,7 +636,7 @@ async function startGate(opts) {
 
 function progress(opts, text) {
   if (opts.log) opts.log(text);
-  else process.stderr.write(text + '\n');
+  else printErr(text);
 }
 
 // Real mode: CONNECTOR_INVALID_LIMIT runs in a row without a connected
@@ -966,7 +988,7 @@ async function main() {
   if (args.limit) cases = cases.slice(0, args.limit);
 
   if (args.dryRun) {
-    console.log(JSON.stringify({ planned: cases.length, sample: cases.slice(0, 3) }, null, 2));
+    printOut(JSON.stringify({ planned: cases.length, sample: cases.slice(0, 3) }, null, 2));
     return 0;
   }
 
@@ -991,9 +1013,9 @@ async function main() {
       // Say why on the PR instead of leaving a bare red check.
       const md = `## 🎯 Skill-triggering eval\n\n### ❌ Not scored: the Shippo connector was not usable\n\n${err.message}\n`;
       if (process.env.GITHUB_STEP_SUMMARY) {
-        try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n'); } catch {}
+        try { appendOut(process.env.GITHUB_STEP_SUMMARY, md + '\n'); } catch {}
       }
-      try { fs.writeFileSync('eval-summary.md', md + '\n'); } catch {}
+      try { writeOut('eval-summary.md', md + '\n'); } catch {}
     }
     throw err;
   } finally {
@@ -1005,16 +1027,16 @@ async function main() {
   // write a file the workflow can post as a sticky PR comment.
   const md = formatMarkdown(summary, results, args);
   if (process.env.GITHUB_STEP_SUMMARY) {
-    try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + '\n'); } catch {}
+    try { appendOut(process.env.GITHUB_STEP_SUMMARY, md + '\n'); } catch {}
   }
-  try { fs.writeFileSync('eval-summary.md', md + '\n'); } catch {}
+  try { writeOut('eval-summary.md', md + '\n'); } catch {}
   const doc = resultsDocument(summary, results, args);
-  try { fs.writeFileSync('eval-results.json', JSON.stringify(doc, null, 2) + '\n'); } catch {}
+  try { writeOut('eval-results.json', JSON.stringify(doc, null, 2) + '\n'); } catch {}
 
   if (args.json) {
-    console.log(JSON.stringify(doc, null, 2));
+    printOut(JSON.stringify(doc, null, 2));
   } else {
-    console.log(formatHuman(summary, results));
+    printOut(formatHuman(summary, results));
   }
 
   // Distinguish a HARNESS/AUTH failure from a real triggering miss. Runs that
@@ -1022,23 +1044,23 @@ async function main() {
   // every run is_error) are invalid; past the limit the numbers above are
   // meaningless, not a skill regression, so the eval exits 2.
   if (summary.tooManyInvalid) {
-    console.error(`\n!! ${summary.invalidAttempts}/${summary.attempts} attempts were invalid (more than ${(INVALID_SHARE_LIMIT * 100).toFixed(0)}%): a CLI error, a timeout, or a run that ended without a result. This is a harness/auth problem, NOT skill triggering. Check the ANTHROPIC_API_KEY secret and the claude CLI.`);
+    printErr(`\n!! ${summary.invalidAttempts}/${summary.attempts} attempts were invalid (more than ${(INVALID_SHARE_LIMIT * 100).toFixed(0)}%): a CLI error, a timeout, or a run that ended without a result. This is a harness/auth problem, NOT skill triggering. Check the ANTHROPIC_API_KEY secret and the claude CLI.`);
     return 2;
   }
   if (summary.invalidAttempts > 0) {
-    console.error(`\nNote: ${summary.invalidAttempts}/${summary.attempts} attempts were invalid and were run again; ${summary.notScored} prompt(s) not scored.`);
+    printErr(`\nNote: ${summary.invalidAttempts}/${summary.attempts} attempts were invalid and were run again; ${summary.notScored} prompt(s) not scored.`);
   }
 
   const ok = summary.passRate >= PASS_THRESHOLD && summary.fpRate <= FP_THRESHOLD;
   if (!ok) {
-    console.error(`\nFAIL: pass=${(summary.passRate * 100).toFixed(1)}% (need >=${PASS_THRESHOLD * 100}%)  fp=${(summary.fpRate * 100).toFixed(1)}% (need <=${FP_THRESHOLD * 100}%)`);
+    printErr(`\nFAIL: pass=${(summary.passRate * 100).toFixed(1)}% (need >=${PASS_THRESHOLD * 100}%)  fp=${(summary.fpRate * 100).toFixed(1)}% (need <=${FP_THRESHOLD * 100}%)`);
   }
   return ok ? 0 : 1;
 }
 
 if (require.main === module) {
   main().then((code) => process.exit(code)).catch((err) => {
-    console.error(err && err.exitCode ? `\n!! ${err.message}` : err);
+    printErr(err && err.exitCode ? `\n!! ${err.message}` : (err && err.stack) || String(err));
     process.exit((err && err.exitCode) || 2);
   });
 }
@@ -1057,6 +1079,7 @@ module.exports = {
   isShippoMcpTool,
   isSkillTool,
   loadCases,
+  makeRedactor,
   parseConnectorCheck,
   prepareRunEnv,
   processLine,
