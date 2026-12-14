@@ -33,7 +33,7 @@
  * dashboard; the package never carries an MCP config, hooks, app references,
  * or credentials, and the check below fails if it would.
  *
- * Rules enforced (OpenAI: developers.openai.com/apps-sdk/deploy/submission and
+ * Rules enforced (OpenAI: developers.openai.com/plugins/deploy/submission and
  * /plugins/build/plugins; skill metadata limits from the Codex client, which
  * ignores longer values):
  *   manifest   name is the listing's existing identifier (lowercase letters,

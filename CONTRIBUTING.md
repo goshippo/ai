@@ -233,7 +233,7 @@ Before submitting: run `agy plugin validate --strict ./providers/antigravity/plu
 
 ## Updating the OpenAI plugin directory listing
 
-OpenAI's plugin directory publishes one Shippo listing to both ChatGPT and Codex. The listing's metadata and bundled skills change only when a new package ZIP is uploaded; changes to the hosted MCP server's tools are picked up by OpenAI's scans and need no upload. See OpenAI's [Upload and submit your plugin](https://developers.openai.com/apps-sdk/deploy/submission) and [Build plugins](https://developers.openai.com/plugins/build/plugins). This is separate from `providers/codex/plugin/`, which Codex users install from this repo's marketplace.
+OpenAI's plugin directory publishes one Shippo listing to both ChatGPT and Codex. The listing's metadata and bundled skills change only when a new package ZIP is uploaded; changes to the hosted MCP server's tools are picked up by OpenAI's scans and need no upload. See OpenAI's [Upload and submit your plugin](https://developers.openai.com/plugins/deploy/submission) and [Build plugins](https://developers.openai.com/plugins/build/plugins). This is separate from `providers/codex/plugin/`, which Codex users install from this repo's marketplace.
 
 `scripts/build-openai-plugin.js` builds the ZIP from these sources:
 
