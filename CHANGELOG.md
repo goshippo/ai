@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+ClawHub bundle 1.4.12 -> 1.4.13. No plugin version change.
+
+### Fixed
+- ClawHub listing icon: 1.4.12 was published by the `Publish ClawHub bundle` workflow with `clawhub@0.19.0`, whose `skill publish` uploads text files only, so `assets/icon.png` was left out and the skill lost its icon on clawhub.ai (1.4.9 to 1.4.11, published by hand with 0.28.0, have it). The workflow now uses `clawhub@0.28.0`, passes the bundle folder as an absolute path (0.28.0 rejects a relative one), and after publishing checks that the new version lists `assets/icon.png` and `agents/openai.yaml`. 1.4.13 republishes the same content with the icon.
+
+## 1.5.10
+
 `package.json:version` 1.5.9 -> 1.5.10 and ClawHub bundle 1.4.7 -> 1.4.12 (1.4.9, 1.4.10 and 1.4.11 were published to ClawHub from earlier commits of this change). Fixes the findings of ClawHub's security audits of the ClawHub bundle 1.4.7, 1.4.9 and 1.4.10; ClawHub rated 1.4.11 clean, with no findings. This change also lands #43 (AI-742), whose entry follows under Changed: #43 does not merge on its own, so ClawHub publishes once, with both sets of fixes.
 
 ### Fixed
