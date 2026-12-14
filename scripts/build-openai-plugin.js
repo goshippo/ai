@@ -125,9 +125,12 @@ const LISTING_MCP = {
     baseScopes: [],
     defaultScopes: ['*'],
     oidcEnabled: false,
-    // Not in OpenAI's auth field reference, but its "Review your MCP configuration"
-    // step compares them with the live connection and clears them if left out.
-    // Values from https://goshippo.com/.well-known/oauth-authorization-server.
+    // Not in OpenAI's auth field reference. OpenAI stores them with the uploaded
+    // settings, but its "Review your MCP configuration" table lists both as Removed
+    // whether or not the ZIP declares them (checked with 2.1.2 and 2.1.3 on
+    // 2026-12-14): it reads the live values from the server's published metadata.
+    // They stay here so the repo matches the uploaded 2.1.3 package. Values from
+    // https://goshippo.com/.well-known/oauth-authorization-server.
     scopesSupported: ['*'],
     tokenEndpointAuthMethodsSupported: ['none'],
   },
