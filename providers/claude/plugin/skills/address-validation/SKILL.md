@@ -11,7 +11,7 @@ description: Validate, parse, and standardize shipping addresses via the Shippo 
 
 # Address Validation
 
-If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
 
 ## Address Field Format
 

@@ -115,7 +115,7 @@ codex plugin add shippo@shippo   # install the "shippo" plugin
 codex mcp login shippo           # authorize the remote MCP over OAuth
 ```
 
-In the Codex app, sign in from **Settings > MCP servers** (select **Authenticate** next to the Shippo server); in the IDE extension, from the gear menu > **MCP servers** > **Authenticate**.
+In the ChatGPT desktop app, sign in from **Settings > MCP servers** (select **Authenticate** next to the Shippo server); in the Codex IDE extension, from the gear menu > **MCP servers** > **Authenticate**.
 
 See [`providers/codex/plugin/`](/providers/codex/plugin) for details. (To pull just the skill content without the plugin, Codex's `skill-installer` can also install a single `providers/codex/plugin/skills/<name>` directory.)
 
@@ -157,7 +157,7 @@ openclaw skills install @shippo/shippo
 
 The Claude apps load the plugin as a single ZIP. `shippo-plugin.zip` (the whole plugin: manifest, OAuth MCP config, and all skills) is attached to every plugin release (`v<version>`) on [GitHub Releases](https://github.com/goshippo/ai/releases). Download it and add it via the app's Plugins UI. A Team/Enterprise admin can provision it org-wide in one step: Organization settings → Plugins → upload `shippo-plugin.zip` → set "Installed by default" (or assign to a group), and all skills become available to members. (Code execution must be enabled in Organization settings.)
 
-After adding the plugin, connect Shippo once: open the Shippo connector in the app's connector settings and select **Connect**, then sign in with your Shippo account. On Team and Enterprise plans an Owner adds the connector first; each member then connects their own account.
+After adding the plugin, connect Shippo once: open **Customize > Connectors**, select the Shippo connector and select **Connect**, then sign in with your Shippo account. On Team and Enterprise plans an Owner adds the connector first; each member then connects their own account.
 
 To build the ZIP locally: `npm run build:app-plugin` (output in `dist/app-plugin/`).
 

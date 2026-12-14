@@ -39,20 +39,16 @@ metadata:
 
 **MCP server:** Shippo's hosted MCP at `https://mcp.shippo.com`, with per-user Shippo OAuth. You authorize once through Shippo on first use, with nothing to copy or configure. Your Shippo sign-in does not expire, so there is no refresh step.
 
-Point your MCP client at the hosted server:
+If you installed the Shippo plugin, the server is already declared: sign in under **Settings > MCP** (select **Sign in** for `shippo-mcp`), or run `openclaw mcp login shippo-mcp` on the machine that runs the Gateway.
 
-```json
-{
-  "mcpServers": {
-    "shippo": {
-      "type": "http",
-      "url": "https://mcp.shippo.com"
-    }
-  }
-}
+With this skill alone, add the server in OpenClaw and sign in once, on the machine that runs the Gateway:
+
+```bash
+openclaw mcp set shippo '{"url":"https://mcp.shippo.com","transport":"streamable-http","auth":"oauth"}'
+openclaw mcp login shippo
 ```
 
-Then sign in once: in OpenClaw, open **Settings > MCP** and select **Sign in** for `shippo`, or run `openclaw mcp login shippo` on the machine that runs the Gateway. No local Node process and nothing to store.
+You can also sign in under **Settings > MCP**: select **Sign in** for `shippo`. In another MCP client, add `https://mcp.shippo.com` as a remote server and sign in from its MCP server settings. No local Node process and nothing to store.
 
 **Prerequisites:** A Shippo account and at least one carrier account (Shippo's carrier accounts are enabled by default for U.S. outbound shipments; UPS needs its terms accepted in the Shippo web app first). See `references/tool-reference.md` for the full tool catalog.
 

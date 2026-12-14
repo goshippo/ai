@@ -15,20 +15,16 @@ metadata:
 
 **MCP server:** Shippo's hosted MCP at `https://mcp.shippo.com`, with per-user Shippo OAuth. You authorize once through Shippo on first use, with nothing to copy or configure. Your Shippo sign-in does not expire, so there is no refresh step.
 
-Point your MCP client at the hosted server:
+If you installed the Shippo plugin, the server is already declared: sign in under **Settings > MCP** (select **Sign in** for `shippo-mcp`), or run `openclaw mcp login shippo-mcp` on the machine that runs the Gateway.
 
-```json
-{
-  "mcpServers": {
-    "shippo": {
-      "type": "http",
-      "url": "https://mcp.shippo.com"
-    }
-  }
-}
+With this skill alone, add the server in OpenClaw and sign in once, on the machine that runs the Gateway:
+
+```bash
+openclaw mcp set shippo '{"url":"https://mcp.shippo.com","transport":"streamable-http","auth":"oauth"}'
+openclaw mcp login shippo
 ```
 
-Then sign in once: in OpenClaw, open **Settings > MCP** and select **Sign in** for `shippo`, or run `openclaw mcp login shippo` on the machine that runs the Gateway. No local Node process and nothing to store.
+You can also sign in under **Settings > MCP**: select **Sign in** for `shippo`. In another MCP client, add `https://mcp.shippo.com` as a remote server and sign in from its MCP server settings. No local Node process and nothing to store.
 
 **Prerequisites:** A Shippo account and at least one carrier account (Shippo's carrier accounts are enabled by default for U.S. outbound shipments; UPS needs its terms accepted in the Shippo web app first). See `references/tool-reference.md` for the full tool catalog.
 
@@ -90,7 +86,7 @@ The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelo
 
 ### Connecting
 
-The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings; the steps for each client are in `references/sign-in.md`. If the four Shippo tools are not available in this session, the server is not signed in yet: help the user sign in instead of trying another way to reach Shippo. Your Shippo sign-in does not expire, so there is no refresh step. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
+The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings; the steps for each client are in `references/sign-in.md`. If you need the Shippo tools and cannot find them (search for them first if your client loads tools on demand, and wait for a server that is still connecting), the server is not connected in this session: help the user connect and sign in instead of trying another way to reach Shippo. Your Shippo sign-in does not expire, so there is no refresh step. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
 
 - **Two 401 strings to recognize:**
   - `"Token does not exist"`: the sign-in is invalid, revoked, or for a different account. Re-authorize the Shippo OAuth session.
@@ -115,7 +111,7 @@ Append `.md` to any docs URL for raw markdown (for example `https://docs.goshipp
 
 ## Address Validation
 
-If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
 
 ### Address Field Format
 
@@ -196,7 +192,7 @@ If `CreateAddress` returns a "Duplicate address" error, the address already exis
 
 ## Rate Shopping
 
-If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
 
 ### Get Rates for a Shipment
 
@@ -263,7 +259,7 @@ Read each rate's `attributes` array: it already marks the cheapest, fastest, and
 
 ## Label Purchase
 
-If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
 
 ### Purchases Are Live
 
@@ -441,7 +437,7 @@ Use orders to represent e-commerce fulfillment requests. An order captures the s
 
 ## Tracking
 
-If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
 
 ### Track by Number
 
@@ -541,7 +537,7 @@ For a tracking number not bought through Shippo:
 
 ## Batch Shipping
 
-If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
 
 ### Purchases Are Live
 
@@ -659,7 +655,7 @@ confirm (Manifest Confirmation Gate) -> `CreateManifest` (transaction object_ids
 
 ## Shipping Analysis
 
-If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
 
 ### Geographic Cost Analysis
 
@@ -772,7 +768,7 @@ Before making a change to a production integration:
 
 ## Support Ticket Builder
 
-If the Shippo tools are not available in this session, the Shippo MCP server is not signed in yet: help the user sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
 
 Turn a single shipment identifier into a complete, **classified**, well-structured
 support package for the Shippo support team. The agent classifies the issue,

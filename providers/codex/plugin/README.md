@@ -48,7 +48,7 @@ Step 3 opens the browser OAuth flow against the Shippo MCP server. Codex forward
 your per-user Shippo bearer automatically on every call. There is no API key to
 copy and no static token in the plugin.
 
-In the Codex app, sign in from **Settings > MCP servers**: select **Authenticate**
+In the ChatGPT desktop app, sign in from **Settings > MCP servers**: select **Authenticate**
 next to the Shippo server. In the IDE extension, open the gear menu, then
 **MCP servers**, then **Authenticate**.
 

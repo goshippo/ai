@@ -66,11 +66,16 @@ Further down, this pack refers to four Shippo tools: \`shippo_list_tools\`, \`sh
 ---
 `;
 
+// sign-in.md is left out on purpose: its steps are specific to each MCP client,
+// and this pack is for assistants that may have no Shippo tools at all. Pointers
+// to it are sent to the pack's own connector notes instead (SIGN_IN_POINTER).
 const REF_ORDER = [
-  'sign-in', 'rate-shopping-guide', 'address-formats', 'customs-guide',
+  'rate-shopping-guide', 'address-formats', 'customs-guide',
   'international-shipping', 'label-formats', 'carrier-guide',
   'csv-format', 'error-reference', 'response-envelope', 'tool-reference',
 ];
+
+const SIGN_IN_POINTER = 'the "Knowledge vs. actions" section at the top of this document';
 
 function stripFrontmatterAndBanner(text) {
   text = text.replace(/^---\n[\s\S]*?\n---\n+/, '');
@@ -104,10 +109,16 @@ function main() {
     const m = stripFrontmatterAndBanner(fs.readFileSync(rp, 'utf8')).match(/^#\s+(.+)$/m);
     if (m) refTitles[name] = m[1].trim();
   }
-  body = body.replace(/`(?:\.\.\/)?(?:shippo\/)?references\/([a-z0-9-]+)\.md`/g, (full, slug) =>
-    refTitles[slug]
-      ? 'the "' + refTitles[slug] + '" section in the Reference Guides below'
-      : 'the Reference Guides section below');
+  const pointerFor = (slug) =>
+    slug === 'sign-in'
+      ? SIGN_IN_POINTER
+      : refTitles[slug]
+        ? 'the "' + refTitles[slug] + '" section in the Reference Guides below'
+        : 'the Reference Guides section below';
+  body = body.replace(/`(?:\.\.\/)?(?:shippo\/)?references\/([a-z0-9-]+)\.md`/g, (full, slug) => pointerFor(slug));
+  // The reference guides cite each other by bare file name; those files do not
+  // exist next to this pack, so name the section instead.
+  const bareRef = new RegExp('`(' + ['sign-in', ...REF_ORDER].join('|') + ')\\.md`', 'g');
 
   const parts = [
     BANNER + HEADER,
@@ -123,6 +134,7 @@ function main() {
     let ref = stripFrontmatterAndBanner(fs.readFileSync(p, 'utf8'));
     // Demote every heading one level so the reference nests under "# Reference Guides".
     ref = ref.replace(/^(#{1,5}) /gm, (m, h) => '#' + h + ' ');
+    ref = ref.replace(bareRef, (full, slug) => pointerFor(slug));
     parts.push('\n\n' + ref);
   }
 
