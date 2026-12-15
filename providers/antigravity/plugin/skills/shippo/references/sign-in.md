@@ -18,6 +18,7 @@ Before you treat the tools as missing:
 
 - If your client loads tools on demand, search for the Shippo tools by name first.
 - If the client shows the Shippo server as still connecting, wait and look again.
+- Some chat apps offer a plugin's tools only on messages that mention it. In ChatGPT, if the Shippo tools are missing in this turn although the user has connected Shippo, ask them to send the request again and mention Shippo (type **@Shippo**, or open the **+** menu in the message box and select **Shippo**) before you treat the server as not connected.
 
 If you still cannot find them, the Shippo MCP server is not connected in this session. Most often the user has not signed in yet. The server may also not be added, or may be turned off.
 
@@ -25,7 +26,7 @@ If you still cannot find them, the Shippo MCP server is not connected in this se
 2. Give them the step for their client from the list below. If you cannot tell which client this is, give the "Any other MCP client" step.
 3. Ask them to ask again once the server is connected.
 
-Do not try to reach Shippo another way: no REST calls, no `curl`, no scripts, and never ask for a Shippo API token.
+Do not try to reach Shippo another way: no REST calls, no `curl`, no scripts, and never ask for a Shippo API token. Never answer a question about the user's Shippo data (rates, tracking status, labels, addresses) from a web search or from memory while the tools are missing: say that Shippo could not be reached.
 
 ---
 
@@ -40,4 +41,4 @@ The server uses per-user Shippo OAuth. The user signs in once with their own Shi
 - **OpenClaw:** with the Shippo plugin, open the plugin's page and select **Sign in** under **Accounts** (the server is `shippo-mcp`). For a Shippo server you added yourself, open **Settings > MCP** and select **Sign in** for it. From a shell on the machine that runs the Gateway, while the Gateway is running: `openclaw mcp login <server name>`.
 - **Any other MCP client:** open the client's MCP server settings, add `https://mcp.shippo.com` as a remote server if it is not there yet, and sign in to it.
 
-After sign-in the four tools become available. Some clients show them only after a new message or a restart. The sign-in does not expire. If a tool call later fails with `"Token does not exist"` or `"Authentication credentials were not provided"`, sign in again the same way.
+After sign-in the four tools become available. Some clients show them only after a new message or a restart. There is nothing to refresh or rotate. A client can still ask the user to sign in again, for example when the authorization session has expired; they sign in the same way. If a tool call later fails with `"Token does not exist"` or `"Authentication credentials were not provided"`, sign in again the same way.

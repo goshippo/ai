@@ -2,9 +2,30 @@
 
 ## [Unreleased]
 
-`package.json:version` 1.5.13 and ClawHub bundle 1.4.14. ClawHub 1.4.13 (the icon fix under Fixed) was published from main without a plugin version change.
+`package.json:version` 1.5.14 and ClawHub bundle 1.4.15 (1.5.13 and 1.4.14 carry the sign-in guidance; 1.5.14 and 1.4.15 add the skill guidance fixes listed first under Fixed). ClawHub 1.4.13 (the icon fix under Fixed) was published from main without a plugin version change.
 
 ### Fixed
+- Skill guidance that could cost money or buy the wrong thing, found by an audit of the skills against Shippo's documentation and by running them in a chat app:
+  - Label format: the skills sent `label_file_type: PDF_4x6` on every purchase, overriding the default format saved in the account's label settings. A format is now sent only when the user asks for one.
+  - USPS labels: the domestic flow now puts the sender's `phone` and `email` on the shipment, which USPS needs at purchase.
+  - Tracking: looking up a package that was not bought through Shippo is billable. Tracking and Shippo Support Ticket now say so and get a go-ahead before `GetTrack`; no amount is quoted.
+  - Batches: the purchase gate asked for an "estimated total cost" that no batch response carries. It now gives a total only as the sum of rates that were actually fetched, and otherwise says none is available.
+  - Refunds: Shippo Support Ticket now says an unused label can be refunded directly within 90 days of purchase and that a ticket is for a rejected or stalled request. An existing refund is read from the transaction's `status`, not from `ListRefunds`, which takes no filters.
+  - Rate comparison: Rate Shopping now says to compare carrier rates with `CreateShipment`, and that `CreateLiveRate` is only for a store's checkout, needs shipping options on the account, and needs complete line items.
+  - Dimensional weight: the USPS divisor is 166, not 139.
+- Skill guidance that sent an assistant the wrong way:
+  - Running an operation: six skills now say that operation names are run through `shippo_read_execute_tool` or `shippo_write_execute_tool` by exact name, and that a keyword search with `shippo_list_tools` returns only matching operations, not everything Shippo offers.
+  - Response shape: the references described a wrapper (`ContentType`, `StatusCode`, `RawResponse`) that the hosted MCP does not return. `response-envelope.md` (now titled "Response Shape"), `error-reference.md`, Shippo Best Practices and the ClawHub skill describe the plain Shippo object and tool errors.
+  - Tracking numbers: format lines are hints for recognizing a carrier, never a reason to refuse or change a number. USPS examples now cover the 22 digit, 26 digit and international shapes.
+  - API version: Upgrade Shippo told integrations not to pin a version. Code that calls the REST API directly should keep sending its `Shippo-API-Version` header; calls through the hosted MCP take no version.
+  - Sign-in: "does not expire" is gone; a client can still ask the user to sign in again. A chat app that offers a plugin's tools only on messages that mention it is covered, and Shippo data is never answered from a web search or from memory when the tools are missing.
+  - Shippo Support Ticket: operations are looked up by name, the current time is never made up (the generation time may be "Not available"), a label-created event is never the first carrier scan, the tracking webhook branch checks for a test webhook and an unregistered number, and the ticket is pasted into a request to Shippo support (the tags are a suggested category, not a queue).
+  - Shipping Analysis: history is read with a date range, an explicit page size and paging, and the report says how many rows and which dates it covers.
+
+### Added
+- `tests/skill-guidance.test.js` (`npm run test:skill-guidance`, part of `npm test`): one test per mistake above, plus one that fails when any generated provider copy still carries the old wording.
+
+### Fixed (sign-in and listing)
 - ClawHub listing icon: 1.4.12 was published by the `Publish ClawHub bundle` workflow with `clawhub@0.19.0`, whose `skill publish` uploads text files only, so `assets/icon.png` was left out and the skill lost its icon on clawhub.ai (1.4.9 to 1.4.11, published by hand with 0.28.0, have it). The workflow now uses `clawhub@0.28.0`, passes the bundle folder as an absolute path (0.28.0 rejects a relative one), and after publishing checks that the new version lists `assets/icon.png` and `agents/openai.yaml`. 1.4.13 republishes the same content with the icon.
 - Sessions where the Shippo tools are missing: most clients load the skills before the Shippo MCP server is connected, but offer its four tools only once it is, and the skills said nothing about that case. In a signed-out Antigravity session the agent found the sign-in steps only by reading the plugin README. A new shared reference, `skills/shippo/references/sign-in.md`, says what to do: look for the tools first (some clients load tools on demand, and a server can still be connecting), then tell the user the server is not connected, give their client's step, and never try another way to reach Shippo. It gives the step for Claude Code, the Claude apps, ChatGPT and Codex, Google Antigravity, OpenClaw and other MCP clients. Each workflow skill points to it before its first section, and Best Practices, `error-reference.md` and Upgrade Shippo point to it instead of a generic `/mcp`.
 - Knowledge pack: it does not include the sign-in reference, whose steps are specific to each MCP client. Pointers to that reference lead to the pack's own "Knowledge vs. actions" notes on adding the connector, and a reference guide cited by bare file name is now named by its section.

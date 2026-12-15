@@ -2,6 +2,8 @@
 
 Per-carrier nuances, requirements, and gotchas for the major carriers supported by Shippo.
 
+The tracking number formats below are hints for recognizing a carrier, not a validity test. Never refuse, reject or change a tracking number because it does not match one; if the carrier is not clear, ask the user.
+
 ---
 
 ## USPS
@@ -15,7 +17,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 - **No DDP support.** USPS always ships DDU (recipient pays duties/taxes). Do not set `incoterm` to `DDP` for USPS.
 - **Flat-rate options** available via parcel templates (e.g., `USPS_FlatRateEnvelope`, `USPS_SmallFlatRateBox`, `USPS_MediumFlatRateBox1`, `USPS_LargeFlatRateBox`). When using flat rate, parcel dimensions are ignored -- only weight matters for eligibility.
 - **EEL/PFC required** for international shipments. USPS will warn/reject if `eel_pfc` is missing on customs declarations.
-- **Tracking number format:** 20-22 digits, or starts with `9` followed by 20+ digits (e.g., `9400111899223100001234`).
+- **Tracking number format (hint only):** USPS numbers come in several shapes, for example `9400111899223100001234` (22 digits), `92701901755477000000000011` (26 digits) and `EB000098472US` (an international number).
 - **Max weight:** 70 lbs domestic, 66 lbs international (varies by destination).
 - **Signature confirmation:** Available via `extra.signature_confirmation` (`STANDARD`, `ADULT`, or `CERTIFIED` for Certified Mail, which is USPS only). Not available on all service levels.
 
@@ -98,7 +100,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 - **Tracking number format:** 10 digits (e.g., `1234567890`).
 - **Max weight:** 150 lbs per package.
 - **Signature:** Included by default on most service levels.
-- **Volumetric weight** (dimensional weight) is calculated using a divisor of 5000 (cm) or 139 (inches), the same divisor UPS and FedEx use; USPS also uses 139, but only for parcels over 1 cubic foot.
+- **Volumetric weight** (dimensional weight) is calculated using a divisor of 5000 (cm) or 139 (inches), the same divisor UPS and FedEx use; USPS uses 166 (inches), and only for parcels over 1 cubic foot.
 
 ### Common Service Levels
 | Token | Name |
@@ -132,4 +134,4 @@ These surcharges are common across carriers and can significantly impact final c
 - **FedEx:** 4x6 standard (Shippo lists PNG, 8.5x11 PDF, 4x6 PDF, ZPL II, A4 PDF and A6 PDF for FedEx)
 - **DHL Express:** 4x6 standard
 
-When in doubt, use `PDF_4x6`: it works for USPS, UPS, FedEx and DHL Express. A few carriers (for example Mondial Relay, Poste Italiane and Purolator) do not offer it.
+Send a label format only when the user asks for one; otherwise Shippo uses the default format saved in the account's label settings. `PDF_4x6` works for USPS, UPS, FedEx and DHL Express. A few carriers (for example Mondial Relay, Poste Italiane and Purolator) do not offer it.

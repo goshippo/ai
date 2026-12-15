@@ -7,7 +7,11 @@ description: Compare multi-carrier shipping rates, find cheapest/fastest options
 
 If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
 
+The operation names in this skill (such as `CreateShipment`) are not tools you call directly. Run an operation by passing its exact name to `shippo_read_execute_tool` (reads) or `shippo_write_execute_tool` (writes), and get its arguments from `shippo_describe_tool` with the same name. When you know the name, use it as it is written here: a keyword search with `shippo_list_tools` returns only the operations whose text matches the words, not everything Shippo offers.
+
 ## Get Rates for a Shipment
+
+To compare carrier rates for a package, always use `CreateShipment` as below. `CreateLiveRate` is a different feature: see Checkout Rates.
 
 1. Collect: origin address, destination address, parcel (length, width, height, distance_unit, weight, mass_unit). All dimension and weight values must be **strings** (e.g., `"10"` not `10`).
 2. Validate both addresses with `ValidateAddress` (see Address Validation). A quote only for comparison can skip this, but validate both before buying a label from these rates.
@@ -38,7 +42,7 @@ For international shipments, include a customs declaration in the `CreateShipmen
 
 ## Checkout Rates (Line Items)
 
-Call `CreateLiveRate` instead of `CreateShipment`. Accepts `address_from`, `address_to`, and `line_items` (each with title, quantity, total_price, currency, weight, weight_unit).
+`CreateLiveRate` is only for a store's checkout. It returns one price per shipping option (service group) set up on the account, so it fails on an account that has none: check with `ListServiceGroups` first. Send `address_to`, at least one entry in `line_items` (each with `quantity`, `total_price`, `currency`, `weight` and `weight_unit`; price and weight as text such as `"1.5"`, quantity as a whole number), and a `parcel` with text dimensions unless `GetDefaultParcelTemplate` shows a default. If the call fails with a generic error, do not retry it: check those three things.
 
 ---
 

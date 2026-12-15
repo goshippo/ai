@@ -7,6 +7,8 @@ description: Validate, parse, and standardize shipping addresses via the Shippo 
 
 If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
 
+The operation names in this skill (such as `ValidateAddress`) are not tools you call directly. Run an operation by passing its exact name to `shippo_read_execute_tool` (reads) or `shippo_write_execute_tool` (writes), and get its arguments from `shippo_describe_tool` with the same name. When you know the name, use it as it is written here: a keyword search with `shippo_list_tools` returns only the operations whose text matches the words, not everything Shippo offers.
+
 ## Address Field Format
 
 The Shippo API uses **v1 field names** for address components in most endpoints (including `CreateShipment`). Always use:

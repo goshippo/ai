@@ -1,0 +1,266 @@
+'use strict';
+
+// Skill guidance that cost money, bought the wrong thing, or sent an assistant
+// the wrong way (AI-762). Each test names the mistake it guards against. They
+// read the canonical skills, and the last group reads everything generated from
+// them, so a stale copy in a provider bundle fails too.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const skill = (name) => read(`skills/${name}/SKILL.md`);
+const ref = (name) => read(`skills/shippo/references/${name}.md`);
+const CATALOG = new Set(JSON.parse(read('tools/mcp-catalog.json')));
+
+const walk = (dir, keep) => {
+  const out = [];
+  for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+    if (e.name === 'node_modules') continue;
+    const rel = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...walk(rel, keep));
+    else if (keep(rel)) out.push(rel);
+  }
+  return out;
+};
+const isText = (p) => /\.(md|template)$/.test(p);
+
+// Skills that explain the four tools in their own words.
+const OWN_WORDING = ['shippo-best-practices', 'upgrade-shippo', 'shippo-support-ticket'];
+const OPERATION_SKILLS = fs
+  .readdirSync(path.join(ROOT, 'skills'), { withFileTypes: true })
+  .filter((e) => e.isDirectory() && fs.existsSync(path.join(ROOT, 'skills', e.name, 'SKILL.md')))
+  .map((e) => e.name)
+  .filter((name) => !OWN_WORDING.includes(name));
+
+// The section of a skill under one heading, up to the next heading of the same or a higher level.
+const section = (text, heading) => {
+  const lines = text.split('\n');
+  const start = lines.findIndex((l) => l.replace(/^#+\s*/, '') === heading && l.startsWith('#'));
+  assert.notEqual(start, -1, `no heading "${heading}"`);
+  const level = lines[start].match(/^#+/)[0].length;
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((l) => /^#+\s/.test(l) && l.match(/^#+/)[0].length <= level);
+  return rest.slice(0, end === -1 ? rest.length : end).join('\n');
+};
+
+// --- how an operation is run ------------------------------------------------
+
+test('each skill that names operations says they are run through the execute tools, by exact name', () => {
+  assert.ok(OPERATION_SKILLS.length >= 6, OPERATION_SKILLS.join(', '));
+  for (const name of OPERATION_SKILLS) {
+    const lines = skill(name).split('\n');
+    const found = lines.filter((l) => l.startsWith('The operation names in this skill (such as `'));
+    assert.equal(found.length, 1, `${name}: the paragraph appears ${found.length} times`);
+    const para = found[0];
+    const example = para.match(/such as `([A-Za-z]+)`/)[1];
+    assert.ok(CATALOG.has(example), `${name}: example operation ${example} is not in the catalog`);
+    for (const tool of ['shippo_read_execute_tool', 'shippo_write_execute_tool', 'shippo_describe_tool', 'shippo_list_tools']) {
+      assert.ok(para.includes(`\`${tool}\``), `${name}: ${tool}`);
+    }
+    // A keyword search is not the whole catalog: the mistake that made an assistant refuse a tracking lookup.
+    assert.match(para, /returns only the operations whose text matches the words, not everything Shippo offers/, name);
+    // It sits directly after the paragraph on missing tools, before the first workflow.
+    const at = lines.indexOf(para);
+    assert.equal(lines[at - 1], '', name);
+    assert.ok(lines[at - 2].startsWith('If you need a Shippo tool and cannot find one'), `${name}: not after the missing-tools paragraph`);
+  }
+});
+
+test('the support ticket skill looks operations up by name and does not search for "support"', () => {
+  const s = skill('shippo-support-ticket');
+  assert.match(s, /Look each one up by that name with\s+`shippo_describe_tool`/);
+  assert.match(s, /Do not search the operation list for words like\s+"support" or "ticket"/);
+});
+
+test('the discovery pattern says a query returns only matching operations', () => {
+  assert.match(skill('shippo-best-practices'), /with no arguments it lists every operation; a `query` returns only the operations whose text matches/);
+  assert.match(skill('upgrade-shippo'), /`shippo_list_tools` \(with no arguments, so nothing is filtered out\)/);
+});
+
+// --- money ------------------------------------------------------------------
+
+test('a label format is sent only when the user asks for one', () => {
+  const s = skill('label-purchase');
+  assert.match(s, /Add `label_file_type` only if the user asked for a format/);
+  assert.match(s, /If you leave it out, Shippo uses the default label format saved in the account's label settings/);
+  for (const p of walk('skills', isText)) {
+    const t = read(p);
+    for (const stale of ['Default to `PDF_4x6`', '(default `PDF_4x6`)', 'When in doubt, use `PDF_4x6`', 'Labels default to `PDF_4x6`', 'Shippo will fall back to a supported one']) {
+      assert.ok(!t.includes(stale), `${p}: "${stale}"`);
+    }
+  }
+});
+
+test('the domestic label flow puts the USPS sender phone and email on the shipment', () => {
+  const step = section(skill('label-purchase'), 'Domestic Label')
+    .split('\n')
+    .find((l) => l.includes('Call `CreateShipment`'));
+  assert.ok(step, 'no CreateShipment step');
+  assert.match(step, /sender's `phone` and `email` in `address_from`: USPS needs both to buy the label/);
+});
+
+test('tracking a package bought outside Shippo is announced as billable before the lookup', () => {
+  const t = section(skill('tracking'), 'Track by Number');
+  const billable = t.indexOf('billable');
+  const call = t.indexOf('call `GetTrack`');
+  assert.ok(billable !== -1 && call !== -1 && billable < call, 'tracking: the notice must come before the call');
+  assert.match(t, /get their go-ahead first/);
+  assert.match(section(skill('tracking'), 'Quick Reference'), /billable to track: say so and get a go-ahead first/);
+
+  const s = skill('shippo-support-ticket');
+  assert.ok(s.indexOf('billable') !== -1 && s.indexOf('billable') < s.indexOf('call `GetTrack`'), 'support ticket: the notice must come before the call');
+  // No amount is quoted anywhere: the price is not in the docs the skills are checked against.
+  for (const name of ['tracking', 'shippo-support-ticket']) {
+    const para = skill(name).split('\n').filter((l) => l.includes('billable')).join(' ');
+    assert.doesNotMatch(para, /\$\s?\d|\d+\s?cents/, name);
+  }
+});
+
+test('a batch purchase gate never asks for a total the batch cannot give', () => {
+  const s = skill('batch-shipping');
+  assert.match(s, /The batch itself carries no prices/);
+  assert.match(s, /Otherwise say that no total is available before purchase/);
+  for (const p of walk('skills', isText)) {
+    assert.doesNotMatch(read(p), /estimated total cost/i, p);
+  }
+});
+
+test('a refund is confirmed from the transaction status, not from an unfiltered refund list', () => {
+  const s = skill('label-purchase');
+  assert.match(s, /a `status` of `REFUNDPENDING` or `REFUNDED` means it does/);
+  assert.ok(!s.includes('look in `ListRefunds`'));
+  assert.ok(!ref('error-reference').includes('`GetTransaction` and `ListRefunds` for `CreateRefund`'));
+  const ticket = skill('shippo-support-ticket');
+  assert.match(ticket, /Do not page through `ListRefunds` for this/);
+  assert.match(ticket, /within 90\s+days from the day the label was purchased/);
+});
+
+// --- wrong numbers and wrong refusals ---------------------------------------
+
+test('the USPS dimensional weight divisor is 166', () => {
+  const row = ref('rate-shopping-guide')
+    .split('\n')
+    .find((l) => l.startsWith('| USPS |'));
+  assert.ok(row, 'no USPS row');
+  assert.ok(row.includes('166') && !row.includes('139'), row);
+  assert.match(ref('carrier-guide'), /USPS uses 166 \(inches\)/);
+});
+
+test('tracking number shapes are hints, never a reason to refuse a number', () => {
+  for (const name of ['carrier-guide', 'error-reference']) {
+    const t = ref(name);
+    assert.match(t, /not a validity test/, name);
+    assert.ok(t.includes('EB000098472US'), `${name}: the international example`);
+    assert.doesNotMatch(t, /20-22 digits|often 20 to 22/, name);
+  }
+  assert.match(section(skill('tracking'), 'Track by Number'), /never refuse or change a number because it does not match one/);
+});
+
+test('a spending history analysis is bounded, paged and says what it covered', () => {
+  const s = section(skill('shipping-analysis'), 'Historical Cost Optimization');
+  for (const word of ['`object_created_gte`', '`results`', '`page`', '`next`']) {
+    assert.ok(s.includes(word), word);
+  }
+  assert.match(s, /Always tell the user how many transactions and shipments the analysis is based on/);
+  assert.match(skill('shipping-analysis'), /`ListCarrierAccounts` with `results` set to 100/);
+});
+
+test('rate comparison uses CreateShipment, and CreateLiveRate is only for a checkout', () => {
+  const s = skill('rate-shopping');
+  assert.match(section(s, 'Get Rates for a Shipment'), /To compare carrier rates for a package, always use `CreateShipment`/);
+  const checkout = section(s, 'Checkout Rates (Line Items)');
+  assert.match(checkout, /`CreateLiveRate` is only for a store's checkout/);
+  assert.match(checkout, /check with `ListServiceGroups` first/);
+  for (const field of ['`quantity`', '`total_price`', '`currency`', '`weight`', '`weight_unit`']) {
+    assert.ok(checkout.includes(field), field);
+  }
+  assert.ok(!s.includes('Call `CreateLiveRate` instead of `CreateShipment`'));
+});
+
+// --- the support ticket -----------------------------------------------------
+
+test('the support ticket never invents the current time or a first carrier scan', () => {
+  const s = skill('shippo-support-ticket');
+  assert.match(s, /\*\*Where "now" comes from\.\*\*/);
+  assert.match(s, /never fill in a made-up time such as midnight/);
+  assert.match(s, /"generated_at": "<ISO8601 UTC, or null without the current time>"/);
+  assert.match(s, /None yet \(label created only\)/);
+  assert.match(s, /a label-created or pre-transit event is never the first carrier scan/);
+});
+
+test('the support ticket says where it goes and promises no routing', () => {
+  const s = skill('shippo-support-ticket');
+  assert.ok(s.includes('https://support.goshippo.com/'));
+  assert.match(s, /suggested category/);
+  assert.match(s, /pasting one does not route the request anywhere/);
+  assert.doesNotMatch(s, /Jira|Slack|pipeline/);
+  assert.doesNotMatch(s, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, 'no email address');
+});
+
+test('the tracking webhook branch checks the two other documented causes', () => {
+  const s = skill('shippo-support-ticket');
+  assert.match(s, /\*\*Test webhook:\*\*/);
+  assert.match(s, /\*\*Number never registered:\*\*/);
+  assert.match(s, /`is_test`/);
+});
+
+// --- versions, sign-in and the response shape -------------------------------
+
+test('integration code keeps its API version header', () => {
+  const s = skill('upgrade-shippo');
+  assert.doesNotMatch(s, /Don't pin anything client-side|single long-lived/);
+  assert.match(s, /should keep sending its `Shippo-API-Version` header/);
+  assert.match(s, /without the header the API uses the account's default version/);
+});
+
+test('a missing tool is never answered from a web search, and a sign-in can be asked for again', () => {
+  const s = ref('sign-in');
+  assert.match(s, /type \*\*@Shippo\*\*/);
+  assert.match(s, /Never answer a question about the user's Shippo data .* from a web search or from memory/);
+  assert.match(s, /A client can still ask the user to sign in again/);
+  for (const p of walk('skills', isText)) {
+    assert.doesNotMatch(read(p), /does not expire/, p);
+  }
+});
+
+test('the response shape is the plain Shippo object, with tool errors for failures', () => {
+  const s = ref('response-envelope');
+  assert.match(s, /There is no wrapper around the answer/);
+  assert.match(s, /`isError: true`/);
+  assert.ok(ref('error-reference').includes('## Tool errors on the hosted MCP') || ref('error-reference').includes('### Tool errors on the hosted MCP'));
+  // The link from one reference to the other still lands on a heading.
+  assert.ok(s.includes('error-reference.md#tool-errors-on-the-hosted-mcp'));
+  for (const p of walk('skills', isText)) {
+    const t = read(p);
+    assert.doesNotMatch(t, /Speakeasy/, p);
+    assert.doesNotMatch(t, /`StatusCode` inside the envelope|Find the field whose key is NOT/, p);
+  }
+});
+
+// --- everything generated from the skills -----------------------------------
+
+test('no generated copy still carries the old guidance', () => {
+  const copies = [...walk('providers', isText), ...walk('.claude-plugin', isText)].filter((p) => !p.endsWith(path.join('providers', 'README.md')));
+  assert.ok(copies.length > 40, `only ${copies.length} generated files found`);
+  const STALE = [
+    /Speakeasy/,
+    /estimated total cost/i,
+    /\(default `PDF_4x6`\)/,
+    /Default to `PDF_4x6`/,
+    /sign-in does not expire/,
+    /Don't pin anything client-side/,
+    /Call `CreateLiveRate` instead of `CreateShipment`/,
+    /USPS: 20-22 digits/,
+    /\| USPS \| 139/,
+  ];
+  for (const p of copies) {
+    const t = read(p);
+    for (const re of STALE) {
+      assert.doesNotMatch(t, re, p);
+    }
+  }
+});

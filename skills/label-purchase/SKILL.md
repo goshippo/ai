@@ -7,6 +7,8 @@ description: Purchase domestic and international shipping labels (including labe
 
 If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
 
+The operation names in this skill (such as `CreateTransaction`) are not tools you call directly. Run an operation by passing its exact name to `shippo_read_execute_tool` (reads) or `shippo_write_execute_tool` (writes), and get its arguments from `shippo_describe_tool` with the same name. When you know the name, use it as it is written here: a keyword search with `shippo_list_tools` returns only the operations whose text matches the words, not everything Shippo offers.
+
 ## Purchases Are Live
 
 Label purchases charge the authorized Shippo account for real. **Before purchasing, explicitly state "this will charge your Shippo account" with the carrier, service, and cost, and require the user to acknowledge.** Do not purchase without that confirmation.
@@ -31,10 +33,10 @@ Before every call to `CreateTransaction`, summarize the following and ask the us
 ## Domestic Label
 
 1. Validate both addresses with `ValidateAddress` (see Address Validation). If either comes back `invalid`, or `partially_valid` with corrections, resolve it with the user as Address Validation describes before you create the shipment.
-2. Call `CreateShipment` with `address_from`, `address_to` (as inline address objects using v1 field names -- `street1`, `city`, `state`, `zip`, `country`), `parcels`, and `async: false`.
+2. Call `CreateShipment` with `address_from`, `address_to` (as inline address objects using v1 field names -- `street1`, `city`, `state`, `zip`, `country`), `parcels`, and `async: false`. Include the sender's `phone` and `email` in `address_from`: USPS needs both to buy the label, so ask for them if missing.
 3. Present rates to the user. Let them choose.
 4. **Confirm purchase** (see Purchase Confirmation Gate above).
-5. Call `CreateTransaction` with: `rate` (selected rate object_id), `label_file_type` (default `PDF_4x6`), `async: false`.
+5. Call `CreateTransaction` with: `rate` (selected rate object_id) and `async: false`. Add `label_file_type` only if the user asked for a format (see Label Format Options).
 6. Check response `status`:
    - `SUCCESS`: return `tracking_number`, `label_url` (exactly as returned: a shortened S3 signed URL does not open), and `tracking_url_provider`.
    - `QUEUED`/`WAITING`: poll `GetTransaction` until resolved.
@@ -86,7 +88,7 @@ To generate a return label, swap `address_from` and `address_to` so the original
 
 ## Label Format Options
 
-Default to `PDF_4x6` unless the user specifies otherwise. Supported formats: `PDF_4x6`, `PDF_4x8`, `PDF_A4`, `PDF_A5`, `PDF_A6`, `PDF`, `PDF_2.3x7.5`, `PNG`, `PNG_2.3x7.5`, `ZPLII`.
+Send `label_file_type` only when the user asks for a format. If you leave it out, Shippo uses the default label format saved in the account's label settings in the Shippo dashboard. Supported formats: `PDF_4x6`, `PDF_4x8`, `PDF_A4`, `PDF_A5`, `PDF_A6`, `PDF`, `PDF_2.3x7.5`, `PNG`, `PNG_2.3x7.5`, `ZPLII`.
 
 ---
 
@@ -139,7 +141,7 @@ Before every call to `CreateRefund`:
 
 1. After the user confirms, call `CreateRefund` once per label, with `transaction` set to the transaction `object_id` and `async: false`.
 2. Report the refund's `object_id` and `status`: `QUEUED` (Shippo is processing it), `PENDING` (waiting for carrier tracking data, up to 14 days), `SUCCESS` (accepted; a credit appears on the next Shippo invoice) or `ERROR` (rejected because the label was used).
-3. If `CreateRefund` returns an error, do not send it again. Check whether the refund exists: call `GetTransaction` again (`REFUNDPENDING` or `REFUNDED` means it does) and look in `ListRefunds` for a refund whose `transaction` is this label. If neither shows one, tell the user it failed and suggest Shippo support. On the hosted MCP, a second refund request for a label that is already being refunded comes back as "An internal error occurred. Please retry later."; sending it again does not help. The one exception is a `Parameter validation failed` error, which never reached Shippo: correct the arguments, show the request to the user again and get a new yes before sending it.
+3. If `CreateRefund` returns an error, do not send it again. Check whether the refund exists: call `GetTransaction` again: a `status` of `REFUNDPENDING` or `REFUNDED` means it does (`ListRefunds` takes no filters and returns one page, so it cannot show that a refund is missing). If the status is neither, tell the user it failed and suggest Shippo support. On the hosted MCP, a second refund request for a label that is already being refunded comes back as "An internal error occurred. Please retry later."; sending it again does not help. The one exception is a `Parameter validation failed` error, which never reached Shippo: correct the arguments, show the request to the user again and get a new yes before sending it.
 
 ---
 
