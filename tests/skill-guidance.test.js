@@ -241,6 +241,10 @@ test('the response shape is the plain Shippo object, with tool errors for failur
   // Most failures carry no HTTP status: the text must not present the status as the normal case.
   assert.match(s, /Usually the text is the server's own explanation/);
   assert.match(s, /Some failures carry Shippo's HTTP status/);
+  // The instruction that stops repeat calls, wherever the generic line is described.
+  for (const p of ['skills/shippo/references/response-envelope.md', 'skills/shippo/references/error-reference.md', 'providers/clawhub/skills/shippo/SKILL.md.template']) {
+    assert.match(read(p), /Treat that line as something in the request to check, not as a reason to retry/, p);
+  }
   assert.doesNotMatch(s, /When Shippo answered with an HTTP error, the text names the status/);
   assert.doesNotMatch(ref('error-reference'), /it carries the actual error detail/);
   assert.ok(ref('error-reference').includes('## Tool errors on the hosted MCP') || ref('error-reference').includes('### Tool errors on the hosted MCP'));
