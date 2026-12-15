@@ -174,7 +174,10 @@ test('rate comparison uses CreateShipment, and CreateLiveRate is only for a chec
   const s = skill('rate-shopping');
   assert.match(section(s, 'Get Rates for a Shipment'), /To compare carrier rates for a package, always use `CreateShipment`/);
   const checkout = section(s, 'Checkout Rates (Line Items)');
-  assert.match(checkout, /`CreateLiveRate` is only for a store's checkout/);
+  // WHEN to use it, not only what it is: an assistant asked for rates in a chat is not setting up a checkout.
+  assert.match(checkout, /Use `CreateLiveRate` only when the user is setting up or testing the shipping prices their own online store shows at checkout/);
+  assert.match(checkout, /Never use it to get, compare or quote rates for a package: that is `CreateShipment`/);
+  assert.match(checkout, /nothing a label can be bought from/);
   assert.match(checkout, /check with `ListServiceGroups` first/);
   for (const field of ['`quantity`', '`total_price`', '`currency`', '`weight`', '`weight_unit`']) {
     assert.ok(checkout.includes(field), field);
