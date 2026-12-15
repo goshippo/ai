@@ -269,6 +269,24 @@ test('a missing tool is never answered from a web search, and a sign-in can be a
   }
 });
 
+test('fact-check corrections stay corrected', () => {
+  const er = ref('error-reference');
+  assert.match(er, /`REFUNDREJECTED` once a refund is under way or decided; a request refused at once leaves it unchanged/);
+  assert.doesNotMatch(er, /once the refund exists/);
+  const rs = skill('rate-shopping');
+  assert.match(rs, /A declaration without `certify` is refused too\./);
+  assert.doesNotMatch(rs, /`certify: false` or without it, and through/);
+  assert.match(rs, /`CreateLiveRate` is a different feature/);
+  const si = ref('sign-in');
+  assert.doesNotMatch(si, /Most clients load these skills|Most often the user has not signed in/);
+  for (const p of ['skills/shippo/references/response-envelope.md', 'providers/clawhub/skills/shippo/SKILL.md.template']) {
+    assert.match(read(p), /one the operation does not take is refused by name/, p);
+    assert.doesNotMatch(read(p), /A rejected argument reads/, p);
+  }
+  // An example tracking number must pass its own USPS check digit (MOD 10).
+  for (const p of walk('skills', isText)) assert.doesNotMatch(read(p), /9400111899223100001234/, p);
+});
+
 test('the response shape is the plain Shippo object, with tool errors for failures', () => {
   const s = ref('response-envelope');
   assert.match(s, /There is no wrapper around the answer/);

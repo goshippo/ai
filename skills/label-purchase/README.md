@@ -22,7 +22,7 @@ Purchase domestic and international shipping labels via the Shippo API. **Every 
 
 - "Buy a USPS Priority Mail label from 350 5th Ave NYC to 1 Hacker Way Menlo Park, 2lb package"
 - "Ship 2 books worth $30 internationally from California to London"
-- "Create a return label for tracking 9400111899223100001234"
+- "Create a return label for tracking 9400111899223100001236"
 - "Void this label: txn_abc123"
 - "Create an order for 3 line items, buy its label, and tell me where to download the packing slip"
 
