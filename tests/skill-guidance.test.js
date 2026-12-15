@@ -140,6 +140,11 @@ test('a refund is confirmed from the transaction status, not from an unfiltered 
   // A request refused at once never changes the label's status, so a clean status does not prove that nobody asked.
   assert.match(ticket, /It does not rule out a request that was refused at once/);
   assert.doesNotMatch(ticket, /any other status means none has been\s+requested/);
+  assert.doesNotMatch(ticket, /already shows whether a refund was\s+requested/);
+  assert.match(ticket, /"none in progress"/);
+  // Only a transaction is a bought label; a shipment alone is a rate request.
+  assert.match(ticket, /A transaction ID means the label was bought through Shippo\./);
+  assert.doesNotMatch(ticket, /transaction or shipment ID means/);
   assert.match(ticket, /within 90\s+days from the day the label was purchased/);
 });
 
