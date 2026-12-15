@@ -198,7 +198,9 @@ test('the support ticket never invents the current time or a first carrier scan'
 
 test('the support ticket says where it goes and promises no routing', () => {
   const s = skill('shippo-support-ticket');
-  assert.ok(s.includes('https://support.goshippo.com/'));
+  // Compare the host of each link exactly: a substring test would also pass for a look-alike address.
+  const hosts = [...s.matchAll(/https?:\/\/[^\s)>\]"']+/g)].map((m) => new URL(m[0]).hostname);
+  assert.ok(hosts.includes('support.goshippo.com'), `no link to the Shippo Support Portal; hosts: ${hosts.join(', ')}`);
   assert.match(s, /suggested category/);
   assert.match(s, /pasting one does not route the request anywhere/);
   assert.doesNotMatch(s, /Jira|Slack|pipeline/);
