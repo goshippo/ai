@@ -173,13 +173,13 @@ The hosted server has no response envelope: a successful call returns the plain 
 
 ### Tool-result errors (`isError: true`)
 
-The MCP tool response has `isError: true` with a text block containing a plaintext message. When Shippo answered with an HTTP error, the message names the status:
+The MCP tool response has `isError: true` with a text block containing a plaintext message. Usually the message is the server's own explanation in a `[shippo-mcp] ...` block, sometimes after the line `An internal error occurred. Please retry later.` Treat that line as something in the request to check, not as a reason to retry. Some failures carry Shippo's HTTP status:
 
 ```
 API request failed with status: 404 - {"detail":"Not found."}
 ```
 
-Report the message to the user; it carries the actual error detail. The patterns above (for example "Object not found", "Permission denied" and "Generic gateway errors") say what the common messages mean and what to do.
+Report the message to the user. The generic line does not say what went wrong, so say what you checked. The patterns above (for example "Object not found", "Permission denied" and "Generic gateway errors") say what the common messages mean and what to do.
 
 ### Argument-validation errors
 

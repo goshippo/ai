@@ -12,7 +12,7 @@ Before you treat the tools as missing:
 
 - If your client loads tools on demand, search for the Shippo tools by name first.
 - If the client shows the Shippo server as still connecting, wait and look again.
-- Some chat apps offer a plugin's tools only on messages that mention it. In ChatGPT, if the Shippo tools are missing in this turn although the user has connected Shippo, ask them to send the request again and mention Shippo (type **@Shippo**, or open the **+** menu in the message box and select **Shippo**) before you treat the server as not connected.
+- If the Shippo tools are missing in this turn although the user has connected Shippo, ask them to send the request again and mention Shippo (in ChatGPT, type **@Shippo**, or open the **+** menu in the message box and select **Shippo**) before you treat the server as not connected.
 
 If you still cannot find them, the Shippo MCP server is not connected in this session. Most often the user has not signed in yet. The server may also not be added, or may be turned off.
 

@@ -32,7 +32,7 @@ You can also sign in under **Settings > MCP**: select **Sign in** for `shippo`. 
 
 **Response shape:** The hosted MCP returns the plain Shippo object for the operation you ran (for example a shipment, a transaction or a list page), with no wrapper around it: there are no `ContentType`, `StatusCode` or `RawResponse` keys. Read its fields directly. See `references/response-envelope.md`.
 
-**Errors:** A failed call comes back as a tool error: the tool result has `isError: true` and a text message instead of a Shippo object. When Shippo answered with an HTTP error, the text names the status, for example `API request failed with status: 404 - {"detail":"Not found."}`. Argument-validation failures (missing required field, wrong parameter casing) have text that starts with `Parameter validation failed:`; standalone or legacy servers may instead return JSON-RPC error code `-32602`. Handle both paths when reporting errors to the user. See `references/error-reference.md`.
+**Errors:** A failed call comes back as a tool error: the tool result has `isError: true` and a text message instead of a Shippo object. Usually the text is the server's own explanation in a `[shippo-mcp] ...` block, sometimes after the line `An internal error occurred. Please retry later.` Treat that line as something in the request to check, not as a reason to retry. A rejected argument reads `Parameter validation failed: ...` and names the field. Some failures carry Shippo's HTTP status, as `API request failed with status: 404 - {"detail":"Not found."}`. Standalone or legacy servers may instead return JSON-RPC error code `-32602` for a rejected argument. Handle both paths when reporting errors to the user. See `references/error-reference.md`.
 
 ---
 
@@ -82,7 +82,7 @@ Read the relevant skill or reference before answering integration questions or w
 
 ### Response handling
 
-The hosted MCP returns the plain Shippo object, with no wrapper around it. A failure comes back as a tool error (`isError: true`) whose text names the HTTP status when Shippo returned one. See `references/response-envelope.md` and `references/error-reference.md` for the response shape and error-handling patterns.
+The hosted MCP returns the plain Shippo object, with no wrapper around it. A failure comes back as a tool error (`isError: true`) with a text message: usually the server's own explanation, and only sometimes Shippo's HTTP status. See `references/response-envelope.md` and `references/error-reference.md` for the response shape and error-handling patterns.
 
 ### Connecting
 
@@ -231,7 +231,7 @@ For international shipments, include a customs declaration in the `CreateShipmen
 
 ### Checkout Rates (Line Items)
 
-`CreateLiveRate` is only for a store's checkout. It returns one price per shipping option (service group) set up on the account, so it fails on an account that has none: check with `ListServiceGroups` first. Send `address_to`, at least one entry in `line_items` (each with `quantity`, `total_price`, `currency`, `weight` and `weight_unit`; price and weight as text such as `"1.5"`, quantity as a whole number), and a `parcel` with text dimensions unless `GetDefaultParcelTemplate` shows a default. If the call fails with a generic error, do not retry it: check those three things.
+`CreateLiveRate` is only for a store's checkout. It returns one price per shipping option (service group) set up on the account, so it fails on an account that has none: check with `ListServiceGroups` first. Send `address_to`, at least one entry in `line_items` (each with `quantity`, `total_price`, `currency`, `weight` and `weight_unit`; price and weight as text such as `"1.5"`, quantity as a whole number), and a `parcel` with its dimensions and weight as text unless `GetDefaultParcelTemplate` shows a default. If the call fails with a generic error, do not retry it: check those three things.
 
 ---
 

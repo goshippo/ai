@@ -42,7 +42,7 @@ For international shipments, include a customs declaration in the `CreateShipmen
 
 ## Checkout Rates (Line Items)
 
-`CreateLiveRate` is only for a store's checkout. It returns one price per shipping option (service group) set up on the account, so it fails on an account that has none: check with `ListServiceGroups` first. Send `address_to`, at least one entry in `line_items` (each with `quantity`, `total_price`, `currency`, `weight` and `weight_unit`; price and weight as text such as `"1.5"`, quantity as a whole number), and a `parcel` with text dimensions unless `GetDefaultParcelTemplate` shows a default. If the call fails with a generic error, do not retry it: check those three things.
+`CreateLiveRate` is only for a store's checkout. It returns one price per shipping option (service group) set up on the account, so it fails on an account that has none: check with `ListServiceGroups` first. Send `address_to`, at least one entry in `line_items` (each with `quantity`, `total_price`, `currency`, `weight` and `weight_unit`; price and weight as text such as `"1.5"`, quantity as a whole number), and a `parcel` with its dimensions and weight as text unless `GetDefaultParcelTemplate` shows a default. If the call fails with a generic error, do not retry it: check those three things.
 
 ---
 

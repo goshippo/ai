@@ -63,6 +63,7 @@ test('each skill that names operations says they are run through the execute too
     }
     // A keyword search is not the whole catalog: the mistake that made an assistant refuse a tracking lookup.
     assert.match(para, /returns only the operations whose text matches the words, not everything Shippo offers/, name);
+    assert.match(para, /\) are not tools you call directly\. Run an operation by passing its exact name to/, name);
     // It sits directly after the paragraph on missing tools, before the first workflow.
     const at = lines.indexOf(para);
     assert.equal(lines[at - 1], '', name);
@@ -214,12 +215,18 @@ test('integration code keeps its API version header', () => {
   const s = skill('upgrade-shippo');
   assert.doesNotMatch(s, /Don't pin anything client-side|single long-lived/);
   assert.match(s, /should keep sending its `Shippo-API-Version` header/);
+  // The same rule where the skill introduces versions, not only in the audit steps.
+  assert.match(s, /Integration code that calls the Shippo REST API directly .* sends it in the `Shippo-API-Version` header/);
+  assert.match(s, /Through the hosted MCP you do not set a version/);
   assert.match(s, /without the header the API uses the account's default version/);
 });
 
 test('a missing tool is never answered from a web search, and a sign-in can be asked for again', () => {
   const s = ref('sign-in');
   assert.match(s, /type \*\*@Shippo\*\*/);
+  // An instruction for when the tools are missing, not a claim about how any chat app behaves.
+  assert.match(s, /^- If the Shippo tools are missing in this turn although the user has connected Shippo, ask them to send the request again and mention Shippo/m);
+  assert.doesNotMatch(s, /Some chat apps offer/);
   assert.match(s, /Never answer a question about the user's Shippo data .* from a web search or from memory/);
   assert.match(s, /A client can still ask the user to sign in again/);
   for (const p of walk('skills', isText)) {
@@ -231,6 +238,11 @@ test('the response shape is the plain Shippo object, with tool errors for failur
   const s = ref('response-envelope');
   assert.match(s, /There is no wrapper around the answer/);
   assert.match(s, /`isError: true`/);
+  // Most failures carry no HTTP status: the text must not present the status as the normal case.
+  assert.match(s, /Usually the text is the server's own explanation/);
+  assert.match(s, /Some failures carry Shippo's HTTP status/);
+  assert.doesNotMatch(s, /When Shippo answered with an HTTP error, the text names the status/);
+  assert.doesNotMatch(ref('error-reference'), /it carries the actual error detail/);
   assert.ok(ref('error-reference').includes('## Tool errors on the hosted MCP') || ref('error-reference').includes('### Tool errors on the hosted MCP'));
   // The link from one reference to the other still lands on a heading.
   assert.ok(s.includes('error-reference.md#tool-errors-on-the-hosted-mcp'));

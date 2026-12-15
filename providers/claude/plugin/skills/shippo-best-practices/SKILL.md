@@ -60,7 +60,7 @@ Read the relevant skill or reference before answering integration questions or w
 
 ## Response handling
 
-The hosted MCP returns the plain Shippo object, with no wrapper around it. A failure comes back as a tool error (`isError: true`) whose text names the HTTP status when Shippo returned one. See `../shippo/references/response-envelope.md` and `../shippo/references/error-reference.md` for the response shape and error-handling patterns.
+The hosted MCP returns the plain Shippo object, with no wrapper around it. A failure comes back as a tool error (`isError: true`) with a text message: usually the server's own explanation, and only sometimes Shippo's HTTP status. See `../shippo/references/response-envelope.md` and `../shippo/references/error-reference.md` for the response shape and error-handling patterns.
 
 ## Connecting
 

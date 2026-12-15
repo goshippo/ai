@@ -85,7 +85,7 @@ Read the relevant skill or reference before answering integration questions or w
 
 ### Response handling
 
-The hosted MCP returns the plain Shippo object, with no wrapper around it. A failure comes back as a tool error (`isError: true`) whose text names the HTTP status when Shippo returned one. See the "Response Shape" section in the Reference Guides below and the "Error Reference" section in the Reference Guides below for the response shape and error-handling patterns.
+The hosted MCP returns the plain Shippo object, with no wrapper around it. A failure comes back as a tool error (`isError: true`) with a text message: usually the server's own explanation, and only sometimes Shippo's HTTP status. See the "Response Shape" section in the Reference Guides below and the "Error Reference" section in the Reference Guides below for the response shape and error-handling patterns.
 
 ### Connecting
 
@@ -234,7 +234,7 @@ For international shipments, include a customs declaration in the `CreateShipmen
 
 ### Checkout Rates (Line Items)
 
-`CreateLiveRate` is only for a store's checkout. It returns one price per shipping option (service group) set up on the account, so it fails on an account that has none: check with `ListServiceGroups` first. Send `address_to`, at least one entry in `line_items` (each with `quantity`, `total_price`, `currency`, `weight` and `weight_unit`; price and weight as text such as `"1.5"`, quantity as a whole number), and a `parcel` with text dimensions unless `GetDefaultParcelTemplate` shows a default. If the call fails with a generic error, do not retry it: check those three things.
+`CreateLiveRate` is only for a store's checkout. It returns one price per shipping option (service group) set up on the account, so it fails on an account that has none: check with `ListServiceGroups` first. Send `address_to`, at least one entry in `line_items` (each with `quantity`, `total_price`, `currency`, `weight` and `weight_unit`; price and weight as text such as `"1.5"`, quantity as a whole number), and a `parcel` with its dimensions and weight as text unless `GetDefaultParcelTemplate` shows a default. If the call fails with a generic error, do not retry it: check those three things.
 
 ---
 
@@ -2380,13 +2380,13 @@ The hosted server has no response envelope: a successful call returns the plain 
 
 #### Tool-result errors (`isError: true`)
 
-The MCP tool response has `isError: true` with a text block containing a plaintext message. When Shippo answered with an HTTP error, the message names the status:
+The MCP tool response has `isError: true` with a text block containing a plaintext message. Usually the message is the server's own explanation in a `[shippo-mcp] ...` block, sometimes after the line `An internal error occurred. Please retry later.` Treat that line as something in the request to check, not as a reason to retry. Some failures carry Shippo's HTTP status:
 
 ```
 API request failed with status: 404 - {"detail":"Not found."}
 ```
 
-Report the message to the user; it carries the actual error detail. The patterns above (for example "Object not found", "Permission denied" and "Generic gateway errors") say what the common messages mean and what to do.
+Report the message to the user. The generic line does not say what went wrong, so say what you checked. The patterns above (for example "Object not found", "Permission denied" and "Generic gateway errors") say what the common messages mean and what to do.
 
 #### Argument-validation errors
 
@@ -2411,7 +2411,7 @@ The result is the Shippo API response for the operation you ran, the plain Shipp
 
 ### Failure
 
-A failed call comes back as a tool error: the tool result has `isError: true` and a text message instead of a Shippo object. When Shippo answered with an HTTP error, the text names the status, for example `API request failed with status: 404 - {"detail":"Not found."}`. Other failures have their own text, such as `An internal error occurred. Please retry later.` or `Parameter validation failed: ...`, and the server may add a `[shippo-mcp] ...` guidance block. See [error-reference.md](error-reference.md#tool-errors-on-the-hosted-mcp) for what each one means and what to do.
+A failed call comes back as a tool error: the tool result has `isError: true` and a text message instead of a Shippo object. Usually the text is the server's own explanation in a `[shippo-mcp] ...` block, sometimes after the line `An internal error occurred. Please retry later.` Treat that line as something in the request to check, not as a reason to retry. A rejected argument reads `Parameter validation failed: ...` and names the field. Some failures carry Shippo's HTTP status, as `API request failed with status: 404 - {"detail":"Not found."}`. See [error-reference.md](error-reference.md#tool-errors-on-the-hosted-mcp) for what each one means and what to do.
 
 
 ## Shippo MCP Operation Reference
