@@ -12,7 +12,7 @@ How a user connects and signs in to Shippo's hosted MCP server, and what to do w
 
 ## If the Shippo tools are not available
 
-The four Shippo tools (`shippo_list_tools`, `shippo_describe_tool`, `shippo_read_execute_tool`, `shippo_write_execute_tool`) come from Shippo's hosted MCP server at `https://mcp.shippo.com`. Most clients load these skills before the server is connected, but offer the tools only once it is.
+The four Shippo tools (`shippo_list_tools`, `shippo_describe_tool`, `shippo_read_execute_tool`, `shippo_write_execute_tool`) come from Shippo's hosted MCP server at `https://mcp.shippo.com`. A client may load these skills before the server is connected, and offer the tools only once it is.
 
 Before you treat the tools as missing:
 
@@ -20,7 +20,7 @@ Before you treat the tools as missing:
 - If the client shows the Shippo server as still connecting, wait and look again.
 - If the Shippo tools are missing in this turn although the user has connected Shippo, ask them to send the request again and mention Shippo (in ChatGPT, type **@Shippo**, or open the **+** menu in the message box and select **Shippo**) before you treat the server as not connected.
 
-If you still cannot find them, the Shippo MCP server is not connected in this session. Most often the user has not signed in yet. The server may also not be added, or may be turned off.
+If you still cannot find them, the Shippo MCP server is not connected in this session. The user may not have signed in yet; the server may also not be added, or may be turned off.
 
 1. Tell the user that the Shippo MCP server is not connected, so you cannot reach Shippo. If the client reports an error for the server, pass the error on.
 2. Give them the step for their client from the list below. If you cannot tell which client this is, give the "Any other MCP client" step.
@@ -41,4 +41,4 @@ The server uses per-user Shippo OAuth. The user signs in once with their own Shi
 - **OpenClaw:** with the Shippo plugin, open the plugin's page and select **Sign in** under **Accounts** (the server is `shippo-mcp`). For a Shippo server you added yourself, open **Settings > MCP** and select **Sign in** for it. From a shell on the machine that runs the Gateway, while the Gateway is running: `openclaw mcp login <server name>`.
 - **Any other MCP client:** open the client's MCP server settings, add `https://mcp.shippo.com` as a remote server if it is not there yet, and sign in to it.
 
-After sign-in the four tools become available. Some clients show them only after a new message or a restart. There is nothing to refresh or rotate. A client can still ask the user to sign in again, for example when the authorization session has expired; they sign in the same way. If a tool call later fails with `"Token does not exist"` or `"Authentication credentials were not provided"`, sign in again the same way.
+After sign-in the four tools become available. Some clients show them only after a new message or a restart. There is nothing to refresh or rotate. A client can still ask the user to sign in again, for example when the authorization session has expired; they sign in the same way. If the client says the Shippo server needs authorization again, or reports `"OAuth bearer rejected by Shippo"`, sign in again the same way.

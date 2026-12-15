@@ -42,7 +42,7 @@ Map user requests: "overnight" = estimated_days 1, "2-day" = estimated_days <= 2
 
 ## International Rates
 
-For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see `../shippo/references/customs-guide.md`). The declaration must carry `certify: true` and `certify_signer`, the full name of the person certifying it. Shippo refuses a declaration sent with `certify: false` or without it, and through the hosted MCP that refusal arrives as a generic error with no reason. So before the call, confirm with the user that the customs details are accurate and whose name certifies them, then send `certify: true` with that name. Never send `certify: false`. Some carriers also require a phone number on the destination address for international rate retrieval.
+For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see `../shippo/references/customs-guide.md`). The declaration must carry `certify: true` and `certify_signer`, the full name of the person certifying it. Shippo refuses a declaration with `certify: false`, and through the hosted MCP that refusal arrives as a generic error with no reason. A declaration without `certify` is refused too. So before the call, confirm with the user that the customs details are accurate and whose name certifies them, then send `certify: true` with that name. Never send `certify: false`. Some carriers also require a phone number on the destination address for international rate retrieval.
 
 ---
 

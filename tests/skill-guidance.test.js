@@ -207,7 +207,7 @@ test('an international quote certifies the customs declaration, and never sends 
   const row = ref('customs-guide').split('\n').find((l) => l.startsWith('| `certify` |'));
   assert.match(row, /Must be `true`/);
   assert.match(row, /sent with `false`, or without it, is refused/);
-  assert.match(ref('error-reference'), /check `certify` first: the request is refused unless it is `true`/);
+  assert.match(ref('error-reference'), /check `certify` first: the request is refused unless it is `true`, and with `false`/);
   // The purchase flow already said it; it must keep saying it.
   assert.match(skill('label-purchase'), /certify: true, certify_signer/);
 });
@@ -261,6 +261,9 @@ test('a missing tool is never answered from a web search, and a sign-in can be a
   assert.doesNotMatch(s, /Some chat apps offer/);
   assert.match(s, /Never answer a question about the user's Shippo data .* from a web search or from memory/);
   assert.match(s, /A client can still ask the user to sign in again/);
+  // The error a signed-out user actually gets from the hosted server, not ones it never sends.
+  assert.match(s, /"OAuth bearer rejected by Shippo"/);
+  assert.doesNotMatch(s, /Token does not exist/);
   for (const p of walk('skills', isText)) {
     assert.doesNotMatch(read(p), /does not expire/, p);
   }

@@ -23,7 +23,7 @@ The tracking number formats below are hints for recognizing a carrier, not a val
 - **No DDP support.** USPS always ships DDU (recipient pays duties/taxes). Do not set `incoterm` to `DDP` for USPS.
 - **Flat-rate options** available via parcel templates (e.g., `USPS_FlatRateEnvelope`, `USPS_SmallFlatRateBox`, `USPS_MediumFlatRateBox1`, `USPS_LargeFlatRateBox`). When using flat rate, parcel dimensions are ignored -- only weight matters for eligibility.
 - **EEL/PFC required** for international shipments. USPS will warn/reject if `eel_pfc` is missing on customs declarations.
-- **Tracking number format (hint only):** USPS numbers come in several shapes, for example `9400111899223100001234` (22 digits), `92701901755477000000000011` (26 digits) and `EB000098472US` (an international number).
+- **Tracking number format (hint only):** USPS numbers come in several shapes, for example `9400111899223100001236` (22 digits), `92701901755477000000000011` (26 digits) and `EB000098472US` (an international number).
 - **Max weight:** 70 lbs domestic, 66 lbs international (varies by destination).
 - **Signature confirmation:** Available via `extra.signature_confirmation` (`STANDARD`, `ADULT`, or `CERTIFIED` for Certified Mail, which is USPS only). Not available on all service levels.
 

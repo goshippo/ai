@@ -228,7 +228,7 @@ Map user requests: "overnight" = estimated_days 1, "2-day" = estimated_days <= 2
 
 ### International Rates
 
-For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see the "Customs Declaration Guide" section in the Reference Guides below). The declaration must carry `certify: true` and `certify_signer`, the full name of the person certifying it. Shippo refuses a declaration sent with `certify: false` or without it, and through the hosted MCP that refusal arrives as a generic error with no reason. So before the call, confirm with the user that the customs details are accurate and whose name certifies them, then send `certify: true` with that name. Never send `certify: false`. Some carriers also require a phone number on the destination address for international rate retrieval.
+For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see the "Customs Declaration Guide" section in the Reference Guides below). The declaration must carry `certify: true` and `certify_signer`, the full name of the person certifying it. Shippo refuses a declaration with `certify: false`, and through the hosted MCP that refusal arrives as a generic error with no reason. A declaration without `certify` is refused too. So before the call, confirm with the user that the customs details are accurate and whose name certifies them, then send `certify: true` with that name. Never send `certify: false`. Some carriers also require a phone number on the destination address for international rate retrieval.
 
 ---
 
@@ -1982,7 +1982,7 @@ The tracking number formats below are hints for recognizing a carrier, not a val
 - **No DDP support.** USPS always ships DDU (recipient pays duties/taxes). Do not set `incoterm` to `DDP` for USPS.
 - **Flat-rate options** available via parcel templates (e.g., `USPS_FlatRateEnvelope`, `USPS_SmallFlatRateBox`, `USPS_MediumFlatRateBox1`, `USPS_LargeFlatRateBox`). When using flat rate, parcel dimensions are ignored -- only weight matters for eligibility.
 - **EEL/PFC required** for international shipments. USPS will warn/reject if `eel_pfc` is missing on customs declarations.
-- **Tracking number format (hint only):** USPS numbers come in several shapes, for example `9400111899223100001234` (22 digits), `92701901755477000000000011` (26 digits) and `EB000098472US` (an international number).
+- **Tracking number format (hint only):** USPS numbers come in several shapes, for example `9400111899223100001236` (22 digits), `92701901755477000000000011` (26 digits) and `EB000098472US` (an international number).
 - **Max weight:** 70 lbs domestic, 66 lbs international (varies by destination).
 - **Signature confirmation:** Available via `extra.signature_confirmation` (`STANDARD`, `ADULT`, or `CERTIFIED` for Certified Mail, which is USPS only). Not available on all service levels.
 
@@ -2352,7 +2352,7 @@ Common Shippo API errors, their causes, and recovery steps.
 #### Generic gateway errors
 - **Pattern:** `An internal error occurred. Please retry later.` on a tool result.
 - **Cause:** This is the gateway's catch-all relay message, and it covers input-side conditions as well as transient ones. In practice the most common cause is an input issue: an object ID that is not visible to the authorized account or is the wrong ID type.
-- **Recovery:** Verify the inputs first: confirm the ID via the matching `List*` operation, or check the schema with `shippo_describe_tool`. For a read, if the inputs check out, retry once; a second identical failure means stop and report. **Never repeat a write** (for example `CreateTransaction`, `PurchaseBatch`, `CreateRefund`, `CreateManifest`, `createWebhook`, `CreateTrack`) after this error, a timeout or a 5xx: it may already have taken effect, or the object may already be in that state (a second refund request for a label that is already being refunded returns this error). Check the current state with the matching read first: `ListTransactions` with `rate` set to the rate you tried to buy (a failed `CreateTransaction` returns no transaction ID), `GetTransaction` for `CreateRefund` (its `status` reads `REFUNDPENDING` or `REFUNDED` once the refund exists), `GetBatch` for `PurchaseBatch`, `ListManifests` for `CreateManifest`, `listWebhooks` for webhook writes. `CreateTrack` has no read: tell the user the registration may have gone through and do not register the number again. Then tell the user what you found.
+- **Recovery:** Verify the inputs first: confirm the ID via the matching `List*` operation, or check the schema with `shippo_describe_tool`. For a read, if the inputs check out, retry once; a second identical failure means stop and report. **Never repeat a write** (for example `CreateTransaction`, `PurchaseBatch`, `CreateRefund`, `CreateManifest`, `createWebhook`, `CreateTrack`) after this error, a timeout or a 5xx: it may already have taken effect, or the object may already be in that state (a second refund request for a label that is already being refunded returns this error). Check the current state with the matching read first: `ListTransactions` with `rate` set to the rate you tried to buy (a failed `CreateTransaction` returns no transaction ID), `GetTransaction` for `CreateRefund` (its `status` reads `REFUNDPENDING`, `REFUNDED` or `REFUNDREJECTED` once a refund is under way or decided; a request refused at once leaves it unchanged), `GetBatch` for `PurchaseBatch`, `ListManifests` for `CreateManifest`, `listWebhooks` for webhook writes. `CreateTrack` has no read: tell the user the registration may have gone through and do not register the number again. Then tell the user what you found.
 
 ---
 
@@ -2387,7 +2387,7 @@ The MCP tool response has `isError: true` with a text block containing a plainte
 API request failed with status: 404 - {"detail":"Not found."}
 ```
 
-Report the message to the user. The generic line does not say what went wrong, so say what you checked. On an international `CreateShipment`, or on `CreateCustomsDeclaration`, check `certify` first: the request is refused unless it is `true`, and that refusal arrives as the generic line. The patterns above (for example "Object not found", "Permission denied" and "Generic gateway errors") say what the common messages mean and what to do.
+Report the message to the user. The generic line does not say what went wrong, so say what you checked. On an international `CreateShipment`, or on `CreateCustomsDeclaration`, check `certify` first: the request is refused unless it is `true`, and with `false` that refusal arrives as the generic line. The patterns above (for example "Object not found", "Permission denied" and "Generic gateway errors") say what the common messages mean and what to do.
 
 #### Argument-validation errors
 
@@ -2412,7 +2412,7 @@ The result is the Shippo API response for the operation you ran, the plain Shipp
 
 ### Failure
 
-A failed call comes back as a tool error: the tool result has `isError: true` and a text message instead of a Shippo object. Usually the text is the server's own explanation in a `[shippo-mcp] ...` block, sometimes after the line `An internal error occurred. Please retry later.` Treat that line as something in the request to check, not as a reason to retry. A rejected argument reads `Parameter validation failed: ...` and names the field. Some failures carry Shippo's HTTP status, as `API request failed with status: 404 - {"detail":"Not found."}`. See [error-reference.md](error-reference.md#tool-errors-on-the-hosted-mcp) for what each one means and what to do.
+A failed call comes back as a tool error: the tool result has `isError: true` and a text message instead of a Shippo object. Usually the text is the server's own explanation in a `[shippo-mcp] ...` block, sometimes after the line `An internal error occurred. Please retry later.` Treat that line as something in the request to check, not as a reason to retry. An argument the schema rejects reads `Parameter validation failed: ...`; one the operation does not take is refused by name. Some failures carry Shippo's HTTP status, as `API request failed with status: 404 - {"detail":"Not found."}`. See [error-reference.md](error-reference.md#tool-errors-on-the-hosted-mcp) for what each one means and what to do.
 
 
 ## Shippo MCP Operation Reference
