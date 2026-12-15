@@ -12,7 +12,6 @@
   - Batches: the purchase gate asked for an "estimated total cost" that no batch response carries. It now gives a total only as the sum of rates that were actually fetched, and otherwise says none is available.
   - Refunds: Shippo Support Ticket now says an unused label can be refunded directly within 90 days of purchase and that a ticket is for a rejected or stalled request. An existing refund is read from the transaction's `status`, not from `ListRefunds`, which takes no filters.
   - Rate comparison: Rate Shopping now says to compare carrier rates with `CreateShipment`, and that `CreateLiveRate` is used only when the user is setting up or testing their own store's checkout prices: it needs shipping options on the account and complete line items, and returns nothing a label can be bought from.
-  - Dimensional weight: the USPS divisor is 166, not 139.
   - International quotes: Rate Shopping now says the customs declaration must carry `certify: true` and the certifying person's name, that the user confirms the customs details first, and never to send `certify: false`. A declaration sent with `false` is refused, and through the hosted MCP the refusal carries no reason. The customs guide and the error reference say the same.
 - Skill guidance that sent an assistant the wrong way:
   - Running an operation: six skills now say that operation names are run through `shippo_read_execute_tool` or `shippo_write_execute_tool` by exact name, and that a keyword search with `shippo_list_tools` returns only matching operations, not everything Shippo offers.

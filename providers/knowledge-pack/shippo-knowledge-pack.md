@@ -1270,7 +1270,7 @@ dim_weight = (length x width x height) / divisor
 **Divisors by carrier:**
 | Carrier | Divisor (inches) | Divisor (cm) |
 |---|---|---|
-| USPS | 166 (only for parcels over 1,728 cubic inches) | Use inches |
+| USPS | 139 (only for parcels over 1,728 cubic inches) | 5000 |
 | UPS | 139 | 5000 |
 | FedEx | 139 | 5000 |
 | DHL Express | 139 | 5000 |
@@ -1278,9 +1278,8 @@ dim_weight = (length x width x height) / divisor
 If the package is large but light (e.g., a pillow), dimensional weight will exceed actual weight and the carrier will charge the higher dim weight rate. This causes unexpected price jumps when dimensions increase.
 
 **Example:** A 24x18x12 inch box weighing 5 lbs:
-- Dim weight (UPS, FedEx, DHL Express): 24 x 18 x 12 / 139 = 37.3 lbs
-- Dim weight (USPS, because the box is over 1,728 cubic inches): 24 x 18 x 12 / 166 = 31.2 lbs
-- Carriers charge for 38 lbs (USPS: 32 lbs), not 5 lbs
+- Dim weight (UPS, FedEx, DHL Express, and USPS because the box is over 1,728 cubic inches): 24 x 18 x 12 / 139 = 37.3 lbs
+- Carrier charges for 38 lbs, not 5 lbs
 
 When a user reports surprisingly high rates, check if dimensional weight is the cause.
 
@@ -2064,7 +2063,7 @@ The tracking number formats below are hints for recognizing a carrier, not a val
 - **Tracking number format:** 10 digits (e.g., `1234567890`).
 - **Max weight:** 150 lbs per package.
 - **Signature:** Included by default on most service levels.
-- **Volumetric weight** (dimensional weight) is calculated using a divisor of 5000 (cm) or 139 (inches), the same divisor UPS and FedEx use; USPS uses 166 (inches), and only for parcels over 1 cubic foot.
+- **Volumetric weight** (dimensional weight) is calculated using a divisor of 5000 (cm) or 139 (inches), the same divisor UPS and FedEx use; USPS also uses 139, but only for parcels over 1 cubic foot.
 
 #### Common Service Levels
 | Token | Name |

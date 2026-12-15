@@ -142,13 +142,16 @@ test('a refund is confirmed from the transaction status, not from an unfiltered 
 
 // --- wrong numbers and wrong refusals ---------------------------------------
 
-test('the USPS dimensional weight divisor is 166', () => {
+test('the USPS dimensional weight divisor is 139, over one cubic foot', () => {
+  // USPS Domestic Mail Manual 223.1.4.2 and 283.1.4.2, marked 7-12-26: "divide the result by 139"
+  // when the volume is over 1,728 cubic inches. It was 166 before 12 July 2026, and older pages
+  // and samples still say so. Check the manual, not a sample, before changing this.
   const row = ref('rate-shopping-guide')
     .split('\n')
     .find((l) => l.startsWith('| USPS |'));
   assert.ok(row, 'no USPS row');
-  assert.ok(row.includes('166') && !row.includes('139'), row);
-  assert.match(ref('carrier-guide'), /USPS uses 166 \(inches\)/);
+  assert.ok(row.includes('139') && row.includes('1,728') && !row.includes('166'), row);
+  assert.match(ref('carrier-guide'), /USPS also uses 139, but only for parcels over 1 cubic foot/);
 });
 
 test('tracking number shapes are hints, never a reason to refuse a number', () => {
@@ -292,7 +295,7 @@ test('no generated copy still carries the old guidance', () => {
     /Don't pin anything client-side/,
     /Call `CreateLiveRate` instead of `CreateShipment`/,
     /USPS: 20-22 digits/,
-    /\| USPS \| 139/,
+    /\| USPS \| 166/,
   ];
   for (const p of copies) {
     const t = read(p);
