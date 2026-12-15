@@ -228,7 +228,7 @@ Map user requests: "overnight" = estimated_days 1, "2-day" = estimated_days <= 2
 
 ### International Rates
 
-For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see the "Customs Declaration Guide" section in the Reference Guides below). The declaration must carry `certify: true` and `certify_signer`, the full name of the person certifying it. Shippo refuses a declaration with `certify: false`, and through the hosted MCP that refusal arrives as a generic error with no reason. A declaration without `certify` is refused too. So before the call, confirm with the user that the customs details are accurate and whose name certifies them, then send `certify: true` with that name. Never send `certify: false`. Some carriers also require a phone number on the destination address for international rate retrieval.
+For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see the "Customs Declaration Guide" section in the Reference Guides below). The declaration must carry `certify: true` and `certify_signer`, the full name of the person certifying it: use the name the user gives, and never invent one or copy an example name. Shippo refuses a declaration with `certify: false`, and through the hosted MCP that refusal arrives as a generic error with no reason. A declaration without `certify` is refused too. So before the call, confirm with the user that the customs details are accurate and whose name certifies them, then send `certify: true` with that name. Never send `certify: false`. Each item's `origin_country` is where the item was made, not the country it ships from: if the user has not said, ask, and do not assume the ship-from country. Some carriers also require a phone number on the destination address for international rate retrieval.
 
 ---
 
@@ -312,7 +312,7 @@ Before every call to `CreateTransaction`, summarize the following and ask the us
 All domestic steps apply, plus customs handling before shipment creation. See the "Customs Declaration Guide" section in the Reference Guides below for the full customs workflow.
 
 1. Validate both addresses with `ValidateAddress`, as in domestic step 1. Sender must include `email` and `phone`; recipient must include `phone`. Ask if missing.
-2. Collect each item's description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country and tariff_number. These go inline in the declaration (step 3); do not call `CreateCustomsItem`, because no hosted MCP field accepts its object_id.
+2. Collect each item's description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country and tariff_number. `origin_country` is where each item was made, not the ship-from country; ask if the user has not said. These go inline in the declaration (step 3); do not call `CreateCustomsItem`, because no hosted MCP field accepts its object_id.
 3. Build the customs declaration: contents_type, non_delivery_option, certify: true, certify_signer, eel_pfc for US exports (for most, `NOEEI_30_36` to Canada and `NOEEI_30_37_a` elsewhere; see the customs guide for when an AES filing is needed), incoterm (see Incoterms Decision Logic below), and the items as inline item objects (the hosted MCP does not accept customs item object_ids here). Do not call `CreateCustomsDeclaration` for this: `CreateShipment` takes the declaration inline, not its object_id. See the "Customs Declaration Guide" section in the Reference Guides below for field details.
 4. Call `CreateShipment` with all standard fields plus `customs_declaration` as the full inline declaration object (the hosted MCP validates this field as an inline object, not an object_id string).
 5. Present rates and **confirm purchase** (see Purchase Confirmation Gate). For a US export, the confirmation also names the `eel_pfc` code and asks the user to confirm it (see EEL/PFC for US Exports in the customs guide). Then purchase the label and return results as in the domestic flow.
@@ -1545,7 +1545,7 @@ Build one inline item object per distinct item type in the shipment. The fields 
 | `mass_unit` | string | One of: `g`, `kg`, `lb`, `oz` |
 | `value_amount` | string | Total declared value of this line item, that is quantity times the value per unit (as a string, e.g., "75.00") |
 | `value_currency` | string | ISO 4217 currency code (e.g., `USD`, `EUR`, `GBP`) |
-| `origin_country` | string | ISO 3166-1 alpha-2 country code where the item was manufactured (e.g., `US`, `CN`) |
+| `origin_country` | string | ISO 3166-1 alpha-2 code of the country where the item was made, not the country it ships from (e.g., `US`, `CN`). If the user has not said, ask. |
 
 #### Optional Fields
 
@@ -1597,7 +1597,7 @@ Build the declaration as an inline object with the items from step 1 inline in `
 | Field | Type | Description |
 |---|---|---|
 | `certify` | boolean | Must be `true`. Certifies the information is accurate. A declaration sent with `false`, or without it, is refused. |
-| `certify_signer` | string | Full name of the person certifying the declaration. |
+| `certify_signer` | string | Full name of the person certifying the declaration. Use the name the user gives; never invent one or copy an example name. |
 | `contents_type` | string | Type of shipment contents. See values below. |
 | `non_delivery_option` | string | What to do if the package is undeliverable. See values below. |
 | `items` | array | Array of inline customs item objects (description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country, plus optional tariff_number or hs_code). |
@@ -1711,7 +1711,7 @@ When processing a CSV batch that includes international rows:
 2. For each international row, build inline customs items from the row data (use `package_description` for the item description, `package_weight` for net_weight, `declared_value` for value_amount).
 3. Build one inline customs declaration per international row. Do not call `CreateCustomsItem` or `CreateCustomsDeclaration` for this; the batch takes the declaration inline.
 4. Include the full declaration as an inline object in each batch shipment's `shipment.customs_declaration` field (not an object_id string).
-5. Ask the user once for shared values: `contents_type`, `non_delivery_option`, and `certify_signer`. Reuse across all international rows unless the CSV provides per-row values.
+5. Ask the user once for shared values: `contents_type`, `non_delivery_option`, `certify_signer`, and, if the CSV has no column for where the items were made, `origin_country`. Reuse across all international rows unless the CSV provides per-row values. Never fill `origin_country` from `sender_country`.
 
 ---
 
@@ -2596,7 +2596,7 @@ List all customs declarations. Supports pagination.
 
 #### `CreateCustomsItem`
 Create a customs item (individual line item within a declaration). Stores a reusable item only: `CreateCustomsDeclaration` and the inline `customs_declaration` take items as inline objects, not object_ids.
-- **Required:** `description` (string), `quantity` (integer), `net_weight` (string), `mass_unit` (string), `value_amount` (string), `value_currency` (string), `origin_country` (string)
+- **Required:** `description` (string), `quantity` (integer), `net_weight` (string), `mass_unit` (string), `value_amount` (string), `value_currency` (string), `origin_country` (string; where the item was made, not the ship-from country)
 - **Optional:** `tariff_number` (string), `hs_code` (string, used when `tariff_number` is not provided; if both are sent, `tariff_number` is used), `sku_code` (string), `eccn_ear99` (string), `metadata` (string)
 
 #### `GetCustomsItem`

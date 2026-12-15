@@ -269,6 +269,22 @@ test('a missing tool is never answered from a web search, and a sign-in can be a
   }
 });
 
+test('origin country is where the item was made, and the signer is the user\'s own name', () => {
+  // Assistants filled origin_country with the ship-from country when the user never said where the item was made.
+  const origin = /`origin_country` is where (the|each) item was made, not the (country it ships from|ship-from country)/;
+  assert.match(skill('rate-shopping'), origin);
+  assert.match(skill('rate-shopping'), /if the user has not said, ask, and do not assume the ship-from country/);
+  assert.match(skill('label-purchase'), origin);
+  assert.match(skill('label-purchase'), /ask if the user has not said/);
+  const cg = ref('customs-guide');
+  assert.match(cg, /\| `origin_country` \| string \| [^|]*where the item was made, not the country it ships from[^|]*If the user has not said, ask\. \|/);
+  assert.match(cg, /Never fill `origin_country` from `sender_country`\./);
+  assert.match(ref('tool-reference'), /`origin_country` \(string; where the item was made, not the ship-from country\)/);
+  // The signer is never made up: the hosted definitions used to carry an example name.
+  assert.match(skill('rate-shopping'), /use the name the user gives, and never invent one or copy an example name/);
+  assert.match(cg, /\| `certify_signer` \| string \| [^|]*never invent one or copy an example name\. \|/);
+});
+
 test('fact-check corrections stay corrected', () => {
   const er = ref('error-reference');
   assert.match(er, /`REFUNDREJECTED` once a refund is under way or decided; a request refused at once leaves it unchanged/);
