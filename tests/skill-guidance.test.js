@@ -137,6 +137,9 @@ test('a refund is confirmed from the transaction status, not from an unfiltered 
   assert.ok(!ref('error-reference').includes('`GetTransaction` and `ListRefunds` for `CreateRefund`'));
   const ticket = skill('shippo-support-ticket');
   assert.match(ticket, /Do not page through `ListRefunds` for this/);
+  // A request refused at once never changes the label's status, so a clean status does not prove that nobody asked.
+  assert.match(ticket, /It does not rule out a request that was refused at once/);
+  assert.doesNotMatch(ticket, /any other status means none has been\s+requested/);
   assert.match(ticket, /within 90\s+days from the day the label was purchased/);
 });
 

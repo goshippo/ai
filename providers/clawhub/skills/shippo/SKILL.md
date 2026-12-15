@@ -847,8 +847,8 @@ ambiguous; do not guess an ID type.
 
 > **Tracking can cost money.** Tracking a label bought through Shippo is free.
 > Tracking a package bought outside Shippo is billable: Shippo charges per
-> tracking number. A transaction or shipment ID means the label was bought
-> through Shippo. When you start from a tracking number alone, ask whether the
+> tracking number. A transaction ID means the label was bought through Shippo.
+> When you start from a tracking number alone, ask whether the
 > label was bought through Shippo; if it was not, or the person is not sure,
 > tell them the lookup is billable and get their go-ahead before calling
 > `GetTrack`. Without it, build the ticket from what they supplied and mark the
@@ -891,7 +891,7 @@ Issue-type-specific reads (Step 4):
 
 - `GetRate`: purchased `amount`, `currency`, `provider`, `servicelevel`, `estimated_days` (billing)
 - `GetParcel`: declared `length/width/height`, `distance_unit`, `weight`, `mass_unit` (billing)
-- `GetRefund`: the refund object's own `status`, only when the person has the refund's ID; the transaction's `status` already shows whether a refund was requested (refund)
+- `GetRefund`: the refund object's own `status`, only when the person has the refund's ID; the transaction's `status` shows a refund that is in progress or decided (refund)
 - `ValidateAddress`: `analysis.validation_result.value` (`valid`, `partially_valid`, `invalid`), `analysis.validation_result.reasons`, `analysis.address_type`; `ValidateAddressByID`: `validation_results.is_valid`, `validation_results.messages`, `is_residential` (address)
 - `GetCustomsDeclaration` / `GetCustomsItem`: `contents_type`, `incoterm`, `eel_pfc`, per-item HS code (`hs_code` or `tariff_number`), `value_amount`, `origin_country` (customs)
 - `ListCarrierAccounts` / `GetCarrierAccount` / `GetCarrierRegistrationStatus`: `active`, registration status (carrier-account)
@@ -971,10 +971,12 @@ fill the matching section of the output. Skip branches that don't apply.
   Compute **label age** from `object_created` to now and compare it with the
   90-day request window. For an existing refund, read the transaction's
   `status`: `REFUNDPENDING`, `REFUNDED` or `REFUNDREJECTED` means a refund was
-  already requested (report which); any other status means none has been
-  requested. Do not page through `ListRefunds` for this: it takes no filters,
-  and the transaction already answers it. If the person has the refund's ID,
-  `GetRefund` adds the refund object's own `status`. Do **not** state any other
+  already requested (report which). Any other status means no refund is in
+  progress. It does not rule out a request that was refused at once: if the
+  person says they asked, write that the label shows no refund in progress and
+  let support look it up. Do not page through `ListRefunds` for this: it takes
+  no filters. If the person has the refund's ID, `GetRefund` gives the refund
+  object's own `status`. Do **not** state any other
   eligibility rule from memory; state the facts (used/unused, age, refund
   status) and let support apply policy.
 - **`billing_adjustment`**: `GetRate` for the purchased `amount`/`currency`;
@@ -1105,7 +1107,7 @@ ISSUE-SPECIFIC FINDINGS
   <Only the block for the classified issue type; examples:>
   [unused_label_refund]  Label used (scanned)? <yes/no>; Label age: <duration, or "Not available">;
                          Within the 90-day refund request window? <yes/no, or "Not available">;
-                         Refund requested: <transaction status REFUNDPENDING / REFUNDED / REFUNDREJECTED, or "none">;
+                         Refund requested: <transaction status REFUNDPENDING / REFUNDED / REFUNDREJECTED, or "none in progress"; add "the person says they asked on <date>" if they do>;
                          Refund object: <refund object_id + status if the person gave the ID, else "Not available">
   [billing_adjustment]   Quoted rate: <amount> <ccy>; Charged: <amount> <ccy>;
                          Declared dims/wt: <...>; Likely cause: <reweigh/surcharge>
