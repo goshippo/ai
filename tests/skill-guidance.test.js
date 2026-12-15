@@ -279,6 +279,7 @@ test('origin country is where the item was made, and the signer is the user\'s o
   const cg = ref('customs-guide');
   assert.match(cg, /\| `origin_country` \| string \| [^|]*where the item was made, not the country it ships from[^|]*If the user has not said, ask\. \|/);
   assert.match(cg, /Never fill `origin_country` from `sender_country`\./);
+  assert.match(cg, /if the CSV has no column for where the items were made, `origin_country`/);
   assert.match(ref('tool-reference'), /`origin_country` \(string; where the item was made, not the ship-from country\)/);
   // The signer is never made up: the hosted definitions used to carry an example name.
   assert.match(skill('rate-shopping'), /use the name the user gives, and never invent one or copy an example name/);
