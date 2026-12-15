@@ -228,7 +228,7 @@ Map user requests: "overnight" = estimated_days 1, "2-day" = estimated_days <= 2
 
 ### International Rates
 
-For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see the "Customs Declaration Guide" section in the Reference Guides below). Some carriers also require a phone number on the destination address for international rate retrieval.
+For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see the "Customs Declaration Guide" section in the Reference Guides below). The declaration must carry `certify: true` and `certify_signer`, the full name of the person certifying it. Shippo refuses a declaration sent with `certify: false` or without it, and through the hosted MCP that refusal arrives as a generic error with no reason. So before the call, confirm with the user that the customs details are accurate and whose name certifies them, then send `certify: true` with that name. Never send `certify: false`. Some carriers also require a phone number on the destination address for international rate retrieval.
 
 ---
 
@@ -1595,7 +1595,7 @@ Build the declaration as an inline object with the items from step 1 inline in `
 
 | Field | Type | Description |
 |---|---|---|
-| `certify` | boolean | Must be `true`. Certifies the information is accurate. |
+| `certify` | boolean | Must be `true`. Certifies the information is accurate. A declaration sent with `false`, or without it, is refused. |
 | `certify_signer` | string | Full name of the person certifying the declaration. |
 | `contents_type` | string | Type of shipment contents. See values below. |
 | `non_delivery_option` | string | What to do if the package is undeliverable. See values below. |
@@ -2386,7 +2386,7 @@ The MCP tool response has `isError: true` with a text block containing a plainte
 API request failed with status: 404 - {"detail":"Not found."}
 ```
 
-Report the message to the user. The generic line does not say what went wrong, so say what you checked. The patterns above (for example "Object not found", "Permission denied" and "Generic gateway errors") say what the common messages mean and what to do.
+Report the message to the user. The generic line does not say what went wrong, so say what you checked. On an international `CreateShipment`, or on `CreateCustomsDeclaration`, check `certify` first: the request is refused unless it is `true`, and that refusal arrives as the generic line. The patterns above (for example "Object not found", "Permission denied" and "Generic gateway errors") say what the common messages mean and what to do.
 
 #### Argument-validation errors
 

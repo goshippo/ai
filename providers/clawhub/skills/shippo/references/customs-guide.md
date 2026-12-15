@@ -89,7 +89,7 @@ Build the declaration as an inline object with the items from step 1 inline in `
 
 | Field | Type | Description |
 |---|---|---|
-| `certify` | boolean | Must be `true`. Certifies the information is accurate. |
+| `certify` | boolean | Must be `true`. Certifies the information is accurate. A declaration sent with `false`, or without it, is refused. |
 | `certify_signer` | string | Full name of the person certifying the declaration. |
 | `contents_type` | string | Type of shipment contents. See values below. |
 | `non_delivery_option` | string | What to do if the package is undeliverable. See values below. |

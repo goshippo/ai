@@ -185,6 +185,22 @@ test('rate comparison uses CreateShipment, and CreateLiveRate is only for a chec
   assert.ok(!s.includes('Call `CreateLiveRate` instead of `CreateShipment`'));
 });
 
+test('an international quote certifies the customs declaration, and never sends certify false', () => {
+  // The API refuses a declaration unless `certify` is true, and through the hosted MCP the
+  // refusal has no reason attached. The skill that builds a quote has to say so itself.
+  const intl = section(skill('rate-shopping'), 'International Rates');
+  assert.match(intl, /must carry `certify: true` and `certify_signer`/);
+  assert.match(intl, /confirm with the user that the customs details are accurate and whose name certifies them/);
+  assert.match(intl, /Never send `certify: false`/);
+  assert.ok(intl.indexOf('confirm with the user') < intl.indexOf('then send `certify: true`'), 'the confirmation comes before the call');
+  const row = ref('customs-guide').split('\n').find((l) => l.startsWith('| `certify` |'));
+  assert.match(row, /Must be `true`/);
+  assert.match(row, /sent with `false`, or without it, is refused/);
+  assert.match(ref('error-reference'), /check `certify` first: the request is refused unless it is `true`/);
+  // The purchase flow already said it; it must keep saying it.
+  assert.match(skill('label-purchase'), /certify: true, certify_signer/);
+});
+
 // --- the support ticket -----------------------------------------------------
 
 test('the support ticket never invents the current time or a first carrier scan', () => {
