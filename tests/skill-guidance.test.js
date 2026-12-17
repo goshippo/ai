@@ -212,6 +212,19 @@ test('an international quote certifies the customs declaration, and never sends 
   assert.match(skill('label-purchase'), /certify: true, certify_signer/);
 });
 
+test('an international quote comes at once, without a declaration, and is never a guess', () => {
+  // Asking for the customs details before any rate call left users without a live quote, and
+  // sometimes with a price made up from general knowledge. Most carriers quote without a
+  // declaration; the declaration, confirmed by the user, comes before buying.
+  const intl = section(skill('rate-shopping'), 'International Rates');
+  assert.match(intl, /To quote, call `CreateShipment` right away without a customs declaration/);
+  assert.match(intl, /if a carrier the user would expect is missing, it may need the customs details to quote/);
+  assert.match(intl, /Never give a price from general knowledge instead of calling Shippo/);
+  assert.ok(intl.indexOf('To quote, call `CreateShipment` right away') < intl.indexOf('confirm with the user'), 'the quote comes before the customs questions');
+  assert.match(intl, /Before buying, or to add that carrier's rates, create the shipment again with a customs declaration/);
+  assert.doesNotMatch(intl, /For international shipments, include a customs declaration in the `CreateShipment` call/);
+});
+
 // --- the support ticket -----------------------------------------------------
 
 test('the support ticket never invents the current time or a first carrier scan', () => {
@@ -291,7 +304,7 @@ test('fact-check corrections stay corrected', () => {
   assert.match(er, /`REFUNDREJECTED` once a refund is under way or decided; a request refused at once leaves it unchanged/);
   assert.doesNotMatch(er, /once the refund exists/);
   const rs = skill('rate-shopping');
-  assert.match(rs, /A declaration without `certify` is refused too\./);
+  assert.match(rs, /a declaration without `certify` is refused too\./i);
   assert.doesNotMatch(rs, /`certify: false` or without it, and through/);
   assert.match(rs, /`CreateLiveRate` is a different feature/);
   const si = ref('sign-in');

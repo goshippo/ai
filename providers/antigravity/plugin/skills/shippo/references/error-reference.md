@@ -179,7 +179,7 @@ The MCP tool response has `isError: true` with a text block containing a plainte
 API request failed with status: 404 - {"detail":"Not found."}
 ```
 
-Report the message to the user. The generic line does not say what went wrong, so say what you checked. On an international `CreateShipment`, or on `CreateCustomsDeclaration`, check `certify` first: the request is refused unless it is `true`, and with `false` that refusal arrives as the generic line. The patterns above (for example "Object not found", "Permission denied" and "Generic gateway errors") say what the common messages mean and what to do.
+Report the message to the user. The generic line does not say what went wrong, so say what you checked. On an international `CreateShipment`, or on `CreateCustomsDeclaration`, check `certify` first: the request is refused unless it is `true`, and with `false` the error names the field (`Field '/certify' enum validation failed`), or on an older server arrives as the generic line. The patterns above (for example "Object not found", "Permission denied" and "Generic gateway errors") say what the common messages mean and what to do.
 
 ### Argument-validation errors
 
