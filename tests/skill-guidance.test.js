@@ -212,6 +212,16 @@ test('an international quote certifies the customs declaration, and never sends 
   assert.match(skill('label-purchase'), /certify: true, certify_signer/);
 });
 
+test('a rate from an international shipment without a declaration is never bought as is', () => {
+  // A quote now comes from a shipment with no customs declaration. Buying one of its rates as is
+  // could give a label with no customs data, so the existing-rate path sends the purchase back
+  // through International Label.
+  const s = section(skill('label-purchase'), 'Label from Existing Rate');
+  assert.match(s, /If the shipment is international and its `customs_declaration` is empty, don't buy this rate\./);
+  assert.match(s, /Follow International Label to create the shipment again with a declaration\./);
+  assert.ok(s.indexOf('`GetShipment`') < s.indexOf('`customs_declaration` is empty'), 'the shipment is read before it is checked');
+});
+
 test('an international quote comes at once, without a declaration, and is never a guess', () => {
   // Asking for the customs details before any rate call left users without a live quote, and
   // sometimes with a price made up from general knowledge. Most carriers quote without a

@@ -105,7 +105,7 @@ When purchasing a label via `CreateTransaction`, the following options may be se
 
 ## Label from Existing Rate
 
-If the user already has a rate object_id: call `GetRate` (`RateId`) for the carrier, service and cost, and `GetShipment` (`ShipmentId` set to the rate's `shipment`) for the addresses. If those addresses were not validated in this conversation, validate them first (domestic step 1). Then **confirm purchase** (see Purchase Confirmation Gate) and call `CreateTransaction` directly.
+If the user already has a rate object_id: call `GetRate` (`RateId`) for the carrier, service and cost, and `GetShipment` (`ShipmentId` set to the rate's `shipment`) for the addresses. If those addresses were not validated in this conversation, validate them first (domestic step 1). Then **confirm purchase** (see Purchase Confirmation Gate) and call `CreateTransaction` directly. If the shipment is international and its `customs_declaration` is empty, don't buy this rate. Follow International Label to create the shipment again with a declaration.
 
 ---
 
