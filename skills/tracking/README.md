@@ -18,7 +18,7 @@ Track packages across carriers, view tracking history, and register webhooks for
 
 ## Example prompts
 
-- "Track package 9400111899223100001234"
+- "Track package 9400111899223100001236"
 - "What's the status of UPS tracking 1Z999AA10123456784?"
 - "Set up a webhook to receive tracking updates at https://my-app.com/webhook"
 - "Show me all packages currently in transit"

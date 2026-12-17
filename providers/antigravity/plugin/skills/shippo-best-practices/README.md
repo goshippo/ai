@@ -8,7 +8,7 @@
 
 *Editing this skill? Edit [`SKILL.md`](SKILL.md): that's the contract the assistant loads. This README is human-facing orientation only; don't duplicate canonical facts here.*
 
-The decision-router for Shippo integrations. This skill maps a use case (checkout rates, single label, bulk fulfillment, tracking, address validation, customs) to the right Shippo primitive, Rates at Checkout vs. Shipments+Transactions vs. Batches, then enforces the cross-cutting rules that catch most integration bugs: validate addresses before purchase, parcel dimensions and weight as strings (not numbers), explicit purchase confirmation before `CreateTransaction`, and never truncating S3 signed label URLs. It also covers the Speakeasy response envelope and the 7-day rate expiry. Use it as the entry point before diving into a workflow-specific skill.
+The decision-router for Shippo integrations. This skill maps a use case (checkout rates, single label, bulk fulfillment, tracking, address validation, customs) to the right Shippo primitive, Rates at Checkout vs. Shipments+Transactions vs. Batches, then enforces the cross-cutting rules that catch most integration bugs: validate addresses before purchase, parcel dimensions and weight as strings (not numbers), explicit purchase confirmation before `CreateTransaction`, and never truncating S3 signed label URLs. It also covers the hosted MCP response shape and the 7-day rate expiry. Use it as the entry point before diving into a workflow-specific skill.
 
 ## When to use
 

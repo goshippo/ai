@@ -13,13 +13,13 @@ The Shippo MCP is hosted at `https://mcp.shippo.com`. It is OAuth-only and auto-
 
 ## API version handling
 
-The current Shippo API version is **2018-02-08**. Shippo uses a single long-lived API version, and the hosted server manages it for you server-side. You do not set the `Shippo-API-Version` header yourself when going through the hosted MCP.
+The current Shippo API version is **2018-02-08**. Through the hosted MCP you do not set a version: its operations take no version parameter. Integration code that calls the Shippo REST API directly (code the user runs, not calls you make) sends it in the `Shippo-API-Version` header; without the header the API uses the account's default version.
 
 What backward-compatibility means in practice:
 
 - Most changes are backward-compatible: new optional fields, new resources, additional webhook events. Existing calls keep working.
 - Breaking changes are rare and announced via release notes.
-- Because the server picks the version, you don't pin anything client-side. Your job is to handle new fields gracefully (see webhook versioning below) rather than to manage versions.
+- Through the hosted MCP there is nothing to pin. Your job there is to handle new fields gracefully (see webhook versioning below) rather than to manage versions.
 
 Shippo API changes are tracked in the [API release notes](https://docs.goshippo.com/api-concepts/api-change-log), listed by date under each API version. Read the entries added since your last integration change; this skill does not restate them.
 
@@ -35,7 +35,7 @@ Webhook events can include new fields without bumping the API version. To handle
 
 ### `401` errors
 
-The OAuth session is not authorized, or it is no longer valid (for example, its token was revoked). Re-authorize the Shippo OAuth session from your client's MCP server settings (many agent CLIs open them with `/mcp`), then sign in again.
+The OAuth session is not authorized, or it is no longer valid (for example, its token was revoked). Re-authorize the Shippo OAuth session from your client's MCP server settings, then sign in again (steps for each client in `../shippo/references/sign-in.md`).
 
 ### `403` errors
 
@@ -43,17 +43,17 @@ A 403 means the object belongs to another account or a platform sub-account, so 
 
 ### Tools changed or missing after a server update
 
-The hosted server auto-updates, so the tool catalog can shift without any action on your side. Re-list the current tools via `shippo_list_tools` to see what is available now.
+The hosted server auto-updates, so the tool catalog can shift without any action on your side. Re-list the current tools via `shippo_list_tools` (with no arguments, so nothing is filtered out) to see what is available now.
 
 ### "Not found" errors for objects you expect to exist
 
-Most likely the object does not exist on the authorized account, or it belongs to a different account. Confirm you are signed in to the account that owns the object (re-authorize via `/mcp` if needed).
+Most likely the object does not exist on the authorized account, or it belongs to a different account. Confirm you are signed in to the account that owns the object (re-authorize as in `../shippo/references/sign-in.md` if needed).
 
 ## Auditing an existing integration
 
 Before making a change to a production integration:
 
-1. Don't pin anything client-side. The hosted server manages the API version, so there's nothing to pin.
+1. Check how the integration sets the API version. Calls through the hosted MCP take no version, so there is nothing to pin there. Code that calls the Shippo REST API directly should keep sending its `Shippo-API-Version` header, as Shippo's docs recommend: a version set in code takes precedence over the account's default, and without the header the API uses the account's default version.
 2. Verify webhook handlers ignore unknown fields.
 3. Review the [API release notes](https://docs.goshippo.com/api-concepts/api-change-log) for any breaking changes.
-4. Re-list tools via `shippo_list_tools` after an update to catch renamed or added operations.
+4. Re-list tools via `shippo_list_tools` with no arguments after an update to catch renamed or added operations.
