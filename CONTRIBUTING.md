@@ -89,6 +89,8 @@ Bump `package.json:version` when the change affects Claude Code distribution, i.
 
 This is CI-enforced: `scripts/check-app-plugin-version-drift.sh` (the "Reject app-plugin content change without a version bump" step in `validate.yml`) fails a PR that changes any of the above without a version bump. Without it, `release.yml` (version-gated) would not re-cut the release and the published zip would silently strand behind `main`.
 
+The new version must be higher than `main`'s, not only unreleased. When two open PRs both take the next version, the one that merges second has to merge `main` first (branch protection requires it), and the check then fails it until it takes the version after that. Update its CHANGELOG entry to the new version too: when `package.json:version` changes, the check requires a CHANGELOG line that names it. A version never goes down. The same check runs on every push to `main`, against the previous commit, so a change that gets past it turns `main` red.
+
 Don't bump the plugin version for ClawHub-only changes (edits to the digest's framing template, the bundle scripts, etc.). The ClawHub publish version is independent.
 
 ### ClawHub bundle version (decoupled)
@@ -96,6 +98,8 @@ Don't bump the plugin version for ClawHub-only changes (edits to the digest's fr
 The ClawHub bundle's version lives in `providers/clawhub/skills/shippo/SKILL.md.template`'s frontmatter (`version: x.y.z`) and intentionally is NOT linked to `package.json:version`. ClawHub publish cadence may differ from the Claude Code plugin's release cadence.
 
 Bump it manually when the ClawHub-published content changes (whether the change came from canonical workflow content or the digest's framing).
+
+`scripts/check-clawhub-version-drift.sh` fails a PR that changes the bundle without raising this version above `main`'s, or that lowers it, and runs on every push to `main` the same way.
 
 ### MCP Registry server.json version (decoupled)
 
