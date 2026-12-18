@@ -8,6 +8,9 @@
  *   - providers/codex/plugin/.codex-plugin/plugin.json (.version, Codex
  *     compatibility manifest read by older Codex CLIs)
  *   - providers/antigravity/plugin/plugin.json (.version)
+ *   - providers/openclaw/plugin/openclaw.plugin.json (.version)
+ *   - providers/openclaw/plugin/.claude-plugin/plugin.json (.version)
+ *   - providers/openclaw/plugin/package.json (.version, ClawHub checks it matches the manifest)
  *
  * Single source of truth: package.json:version. Edit it once; run
  * `npm test` (which calls this script via npm run sync); every manifest
@@ -32,6 +35,11 @@ const PLUGIN_PATH = path.join(ROOT, 'providers/claude/plugin/.claude-plugin/plug
 const CODEX_PLUGIN_PATH = path.join(ROOT, 'providers/codex/plugin/plugin.json');
 const CODEX_COMPAT_PLUGIN_PATH = path.join(ROOT, 'providers/codex/plugin/.codex-plugin/plugin.json');
 const ANTIGRAVITY_PLUGIN_PATH = path.join(ROOT, 'providers/antigravity/plugin/plugin.json');
+const OPENCLAW_MANIFEST_PATHS = [
+  path.join(ROOT, 'providers/openclaw/plugin/openclaw.plugin.json'),
+  path.join(ROOT, 'providers/openclaw/plugin/.claude-plugin/plugin.json'),
+  path.join(ROOT, 'providers/openclaw/plugin/package.json'),
+];
 
 async function main() {
   const pkgRaw = await fs.readFile(PKG_PATH, 'utf8');
@@ -77,6 +85,15 @@ async function main() {
   ag.version = version;
   await fs.writeFile(ANTIGRAVITY_PLUGIN_PATH, JSON.stringify(ag, null, 2) + '\n');
   console.log(`  ✓ ${path.relative(ROOT, ANTIGRAVITY_PLUGIN_PATH)} → ${version}`);
+
+  // openclaw manifests, .version (the ClawHub plugin release takes this version)
+  for (const manifestPath of OPENCLAW_MANIFEST_PATHS) {
+    const raw = await fs.readFile(manifestPath, 'utf8');
+    const manifest = JSON.parse(raw);
+    manifest.version = version;
+    await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+    console.log(`  ✓ ${path.relative(ROOT, manifestPath)} → ${version}`);
+  }
 
   console.log('Version injection complete.');
 }

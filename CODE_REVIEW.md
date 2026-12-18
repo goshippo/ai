@@ -84,8 +84,8 @@ Not every PR needs every item. Use judgment.
       `SKILL.md.template` for ClawHub framing), never directly in the
       `providers/**` mirrors. `npm test` regenerates the mirrors.
 - [ ] **Version discipline.** If the change touches anything Claude Code consumes,
-      `package.json:version` is bumped and the 6 version fields stay in sync via
-      `npm test`. CI now enforces the bump for the app-plugin footprint
+      `package.json:version` is bumped and the version fields in every manifest stay
+      in sync via `npm test`. CI now enforces the bump for the app-plugin footprint
       (`check-app-plugin-version-drift.sh`); a green Validate means the published
       `shippo-plugin.zip` will not strand behind `main`.
 - [ ] **OAuth-only / no test-mode.** No reintroduction of API-key setup,

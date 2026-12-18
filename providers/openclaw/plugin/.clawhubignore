@@ -1,0 +1,3 @@
+# Files in this folder that ClawHub must not publish.
+README.md.template
+reports/

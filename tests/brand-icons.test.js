@@ -22,6 +22,8 @@ const PNG_ICONS = [
   { file: 'tools/modelcontextprotocol/assets/shippo-logo.png' },
   // The ClawHub skill icon; the bundle's agents/openai.yaml points at it.
   { file: 'providers/clawhub/skills/shippo/assets/icon.png' },
+  // The OpenClaw plugin icon that ClawHub shows for @shippo/shippo.
+  { file: 'providers/openclaw/plugin/assets/icon.png' },
 ];
 const SVG_ICONS = ['providers/antigravity/plugin/assets/logo.svg'];
 

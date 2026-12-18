@@ -13,7 +13,7 @@ Ship packages with Shippo from inside Claude Code. This plugin bundles 9 agent s
 | `tracking` | Track packages across carriers with status history, substatus codes, and webhooks |
 | `batch-shipping` | Process CSV files of shipments and generate labels in bulk |
 | `shipping-analysis` | Analyze costs, optimize package dimensions, compare carriers, review historical spend |
-| `shippo-support-ticket` | Build an auto-classified, routing-tagged support ticket (human + JSON) for a single shipment or label; read-only, for Shippo support agents |
+| `shippo-support-ticket` | Build an auto-classified, routing-tagged support ticket (human + JSON) for a single shipment or label; read-only, for customers and Shippo support agents |
 | `upgrade-shippo` | Guide for Shippo API version changes, webhook payload versioning, and hosted MCP update and OAuth troubleshooting |
 
 ## Usage

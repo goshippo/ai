@@ -32,7 +32,7 @@ Agents load skills by **progressive disclosure** in three stages:
 
 [Agent Skills](https://agentskills.io) is an open standard originally developed by Anthropic. The same `SKILL.md` works in Claude Code, Cursor, OpenAI Codex, GitHub Copilot, VS Code, and 30+ other agents.
 
-In this repo, the 9 skills under `skills/` are the **canonical source**. They're propagated into `providers/claude/plugin/skills/`, `providers/codex/plugin/skills/`, and `providers/antigravity/plugin/skills/` (1:1 mirrors), `providers/clawhub/skills/shippo/` (consolidated digest), and `providers/knowledge-pack/shippo-knowledge-pack.md` (a single upload-ready knowledge pack for ChatGPT and other non-skill-loading assistants) automatically by the sync scripts.
+In this repo, the 9 skills under `skills/` are the **canonical source**. They're propagated into `providers/claude/plugin/skills/`, `providers/codex/plugin/skills/`, and `providers/antigravity/plugin/skills/` (1:1 mirrors), `providers/openclaw/plugin/skills/` (the same skills, each carrying its own copy of the reference guides it cites), `providers/clawhub/skills/shippo/` (consolidated digest), and `providers/knowledge-pack/shippo-knowledge-pack.md` (a single upload-ready knowledge pack for ChatGPT and other non-skill-loading assistants) automatically by the sync scripts.
 
 ## Model Context Protocol (MCP)
 
@@ -66,7 +66,7 @@ The 9 skills in this repo are organized by **mode of engagement**: what the user
 | `tracking` | Track packages across carriers with status history, substatus codes, and webhooks |
 | `batch-shipping` | Process CSV files of shipments and generate labels in bulk |
 | `shipping-analysis` | Analyze costs, optimize package dimensions, compare carriers, review historical spend |
-| `shippo-support-ticket` | Build an auto-classified, routing-tagged support ticket (human + JSON) for a single shipment or label; read-only, for Shippo support agents |
+| `shippo-support-ticket` | Build an auto-classified, routing-tagged support ticket (human + JSON) for a single shipment or label; read-only, for customers and Shippo support agents |
 
 ### Maintain, "upgrade or migrate"
 
@@ -199,7 +199,7 @@ npm test
 git add -A && git commit -m "..."
 ```
 
-`npm test` runs all the sync steps (version injection, Claude Code + Codex + Antigravity mirrors, ClawHub digest compose, ClawHub references sync, knowledge pack build) and verifies the result is internally consistent. CI runs the same command. No `npm install` needed, the repo has no third-party dependencies, just scripts.
+`npm test` runs all the sync steps (version injection, Claude Code + Codex + Antigravity + OpenClaw mirrors, the OpenClaw README render, ClawHub digest compose, ClawHub references sync, knowledge pack build) and verifies the result is internally consistent. CI runs the same command. No `npm install` needed, the repo has no third-party dependencies, just scripts.
 
 ### Preview your edit
 

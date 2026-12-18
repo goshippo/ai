@@ -30,8 +30,8 @@ This points `core.hooksPath` at `.githooks/`, adding a **pre-commit** hook that 
 
 1. Edit `skills/<skill-name>/SKILL.md` (or `skills/shippo/references/<name>.md`).
 2. Run `npm test`: propagates changes into `providers/` and verifies the result is clean.
-3. **Verify the change landed in the right places.** Quick `git diff --stat` after `npm test` should show your canonical edit PLUS the corresponding 1:1 mirrors under `providers/claude/plugin/skills/<name>/SKILL.md` (Claude Code), `providers/codex/plugin/skills/<name>/SKILL.md` (OpenAI Codex), and `providers/antigravity/plugin/skills/<name>/SKILL.md` (Google Antigravity) AND a regenerated `providers/clawhub/skills/shippo/SKILL.md` (ClawHub digest, if your edit was inside one of the workflow sections it inlines). Spot-check the regenerated digest with `grep "<your new text>" providers/clawhub/skills/shippo/SKILL.md` to confirm.
-4. **Bump the plugin version if applicable.** If your edit affects Claude Code distribution (any change to `skills/<name>/SKILL.md`, `skills/shippo/references/`, `.mcp.json`, or the plugin manifest), bump `package.json:version`: `npm test` propagates it into `.claude-plugin/marketplace.json` and the Claude, Codex and Antigravity plugin manifests via `scripts/inject-version.js`. See [Version discipline](#version-discipline) below for the full rule. Skip this step for ClawHub-only changes (the ClawHub bundle has an independent version in its template frontmatter).
+3. **Verify the change landed in the right places.** Quick `git diff --stat` after `npm test` should show your canonical edit PLUS the corresponding 1:1 mirrors under `providers/claude/plugin/skills/<name>/SKILL.md` (Claude Code), `providers/codex/plugin/skills/<name>/SKILL.md` (OpenAI Codex), `providers/antigravity/plugin/skills/<name>/SKILL.md` (Google Antigravity), and `providers/openclaw/plugin/skills/<name>/SKILL.md` (OpenClaw, where an edited reference guide also shows up under `skills/<name>/references/` of each skill that cites it) AND a regenerated `providers/clawhub/skills/shippo/SKILL.md` (ClawHub digest, if your edit was inside one of the workflow sections it inlines). Spot-check the regenerated digest with `grep "<your new text>" providers/clawhub/skills/shippo/SKILL.md` to confirm.
+4. **Bump the plugin version if applicable.** If your edit affects Claude Code distribution (any change to `skills/<name>/SKILL.md`, `skills/shippo/references/`, `.mcp.json`, or the plugin manifest), bump `package.json:version`: `npm test` propagates it into `.claude-plugin/marketplace.json` and the Claude, Codex, Antigravity and OpenClaw plugin manifests via `scripts/inject-version.js`. See [Version discipline](#version-discipline) below for the full rule. Skip this step for ClawHub-only changes (the ClawHub bundle has an independent version in its template frontmatter).
 5. (Optional) Preview your change locally:
    - Claude Code: `claude --plugin-dir ./providers/claude/plugin` then invoke `/shippo:<skill-name>`
    - ClawHub digest: read `providers/clawhub/skills/shippo/SKILL.md` directly to see the regenerated output
@@ -76,7 +76,7 @@ All channels, including the ClawHub digest, target the hosted OAuth MCP. Keep th
 
 ### Claude Code plugin version
 
-**Single source of truth:** `package.json:version`. Edit it once; `npm test` propagates the value into `.claude-plugin/marketplace.json`, `providers/claude/plugin/.claude-plugin/plugin.json`, the Codex plugin's `plugin.json` and `.codex-plugin/plugin.json`, and `providers/antigravity/plugin/plugin.json` via `scripts/inject-version.js`. Don't edit the manifest version fields directly, they'll get overwritten on next sync.
+**Single source of truth:** `package.json:version`. Edit it once; `npm test` propagates the value into `.claude-plugin/marketplace.json`, `providers/claude/plugin/.claude-plugin/plugin.json`, the Codex plugin's `plugin.json` and `.codex-plugin/plugin.json`, `providers/antigravity/plugin/plugin.json`, and the OpenClaw plugin's `openclaw.plugin.json`, `.claude-plugin/plugin.json` and `package.json` via `scripts/inject-version.js`. Don't edit the manifest version fields directly, they'll get overwritten on next sync.
 
 Bump `package.json:version` when the change affects Claude Code distribution, i.e., anything that changes the published `shippo-plugin.zip`:
 
@@ -106,7 +106,7 @@ The `packages` entry must name the bridge version that is on npm. `scripts/check
 ## Adding a new skill
 
 1. Create `skills/<new-skill-name>/SKILL.md` with valid frontmatter (`name`, `description` at minimum).
-2. Run `npm test` to propagate it to the Claude Code, Codex and Antigravity mirrors.
+2. Run `npm test` to propagate it to the Claude Code, Codex, Antigravity and OpenClaw mirrors.
 3. Decide whether the ClawHub bundle should reflect the new skill's content; if yes, edit `providers/clawhub/skills/shippo/SKILL.md.template` to add a `{{skill:<new-skill-name>}}` placeholder where the new skill's section should appear in the digest. `npm test` will substitute the canonical body during compose, and the knowledge pack (built from the digest) picks it up too.
 4. Add should-trigger and should-NOT-trigger cases to `tests/skill-triggering.json` and register the skill in `SKILL_NAMES` in `scripts/eval-skill-triggering.js`. Without both, the eval cannot see the skill and reports a false pass.
 5. Bump `package.json:version` (the single source of truth, `npm test` propagates it into the manifests; don't edit the manifest versions directly). This bump is also what triggers the app-plugin GitHub Release on merge.
@@ -220,6 +220,22 @@ The listing's icon and links come from the plugin folder:
 - **History:** on 2026-12-11 the portal's validation reported `privacyPolicyUrl` and the other listing fields in `plugin.json` as unrecognized-field warnings, so they were removed. By 2026-12-13 the portal's validation asked for `privacyPolicyUrl`, and `claude plugin validate --strict --profile directory` (Claude Code 2.1.346) accepts it with no warning or note.
 
 Before submitting: run `claude plugin validate --strict ./providers/claude/plugin` (CI runs the same command in the validate workflow, and fails on any plugin directory warning), make sure the change is merged to `main` (leave the portal's branch field empty so the directory tracks the default branch), and bump `package.json:version` for the release (users only get updates when the version bumps).
+
+## Publishing the OpenClaw plugin to ClawHub
+
+ClawHub lists the plugin as `@shippo/shippo` (owner `shippo`), built from `providers/openclaw/plugin/`. It is separate from the `shippo` skill that the Publish ClawHub workflow publishes.
+
+- **What ClawHub shows:** the MCP server section comes from `mcpServers` in `openclaw.plugin.json`, the category from its `categories`, the skill list from the `skills` folder named in `.claude-plugin/plugin.json`, the artwork from `assets/icon.png`, and the page text from `README.md`. Edit `README.md.template` for OpenClaw-only text; the skills table, account and charges, and privacy links come from the Claude plugin README when `npm run sync` runs.
+- **What OpenClaw loads:** OpenClaw treats the folder as a Claude-format bundle. It reads the skills from `skills/` and the MCP server from `.mcp.json`, not from `openclaw.plugin.json`. So `.mcp.json` must keep `"auth": "oauth"`: without it OpenClaw offers no sign-in for the server. OpenClaw also publishes each skill on its own, as a link to that one skill's folder, and tells the agent to resolve a skill's relative paths inside it. A path that climbs out with `../` does not resolve there, so `scripts/sync.js` makes this mirror self-contained: each skill carries the reference guides it cites in its own `references/` folder, and the shared `skills/shippo/` folder is not shipped. Keep the server in the two files the same; `npm run test:openclaw-plugin` checks it.
+- **Check on OpenClaw** after a change to the manifests or `.mcp.json`: `openclaw plugins install ./providers/openclaw/plugin`, then `openclaw plugins inspect shippo` should show format `bundle`, bundle format `claude`, the skills and the `shippo-mcp` server, and with the Gateway running `openclaw mcp login shippo-mcp` should print a Shippo sign-in link. Do not add an `openclaw` block to the plugin's `package.json`: that marks a native code plugin, and the validator then warns that an entrypoint and a plugin API range are missing.
+- **Validate:** `npx -y clawhub@0.28.0 package validate providers/openclaw/plugin` should report no breakages and no warnings. It writes a `reports/` folder into the plugin: `.gitignore` keeps it out of commits, and `.clawhubignore` keeps `reports/` and `README.md.template` out of the published package.
+- **Publish** from a clean checkout of `main`, at the version in `package.json`, by a ClawHub account that can publish for `shippo`:
+
+  ```bash
+  npx -y clawhub@0.28.0 package publish providers/openclaw/plugin --family bundle-plugin --name @shippo/shippo --display-name Shippo --owner shippo --version <package.json version> --source-repo goshippo/ai --source-commit <main commit SHA> --source-path providers/openclaw/plugin --changelog "<one line>" --wait
+  ```
+
+  Run it with `--dry-run` first. The CLI does not read the version from the manifest, so pass `--version`.
 
 ## Submitting to the Antigravity Marketplace
 

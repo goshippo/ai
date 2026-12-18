@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "shippo",
+  "displayName": "Shippo",
+  "description": "Shippo connects your OpenClaw agent to USPS, UPS, FedEx, DHL, and 40+ carriers. Compare live rates, buy domestic and international labels with customs declarations, validate addresses, and track packages, through Shippo's hosted MCP server and 9 shipping skills. Sign in once with your Shippo account; there is no API key to copy.",
+  "version": "1.5.15",
+  "skills": [
+    "./skills"
+  ],
+  "author": {
+    "name": "Shippo",
+    "url": "https://goshippo.com"
+  },
+  "homepage": "https://docs.goshippo.com",
+  "repository": "https://github.com/goshippo/ai",
+  "license": "MIT",
+  "keywords": [
+    "shipping",
+    "labels",
+    "tracking",
+    "rates",
+    "shippo",
+    "logistics",
+    "customs",
+    "batch",
+    "address-validation"
+  ]
+}

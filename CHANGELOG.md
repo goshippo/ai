@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+`package.json:version` 1.5.14 -> 1.5.15, for the new OpenClaw plugin and the README fix below.
+
+### Added
+- `providers/openclaw/plugin/`, the OpenClaw plugin that ClawHub publishes as `@shippo/shippo`. The first ClawHub release of the plugin (1.5.8) was the Claude plugin folder, so its page showed no MCP server and gave Claude Code install and sign-in steps. This folder is written for OpenClaw:
+  - `openclaw.plugin.json` gives ClawHub the hosted MCP server (`shippo-mcp`, `https://mcp.shippo.com`, OAuth, Streamable HTTP) and the category, `other`. ClawHub keeps `integrations` for general-purpose connectors and says a plugin for one fixed service does not belong there; no other category covers shipping.
+  - `.claude-plugin/plugin.json` and `.mcp.json` are what OpenClaw loads: it treats the folder as a Claude-format bundle. The bundle manifest names the `skills` folder, which is also where ClawHub takes the page's skill list from.
+  - `package.json`, `assets/icon.png`, a `.clawhubignore` that keeps the README template and validator reports out of the package, and a README for OpenClaw. Sign-in is from the plugin page's **Accounts** section, or with `openclaw mcp login shippo-mcp` while the Gateway is running.
+  - `npm run sync` mirrors the skills into it and stamps its versions. `clawhub package validate` reports no breakages and no warnings.
+- `scripts/build-openclaw-readme.js` renders the OpenClaw README from `README.md.template`. The template holds the OpenClaw-only text. The skills table, account and charges, and privacy and support links are copied from the Claude plugin README, which stays their only source. The render fails, instead of writing a README with missing or stray text, when the Claude README loses a heading or part the template names, when a template line mentions a placeholder without being exactly one, or when the copied list has blank lines between its items.
+- `tests/openclaw-plugin.test.js` (`npm run test:openclaw-plugin`, part of `npm test`) checks that the manifests agree with each other and with the Claude plugin's MCP server, that `.mcp.json` sets OAuth, the category, where the skills are declared, that the committed README is the rendered template with OpenClaw's sign-in steps and no Claude Code steps, that the renderer copies and fails as designed, the icon, and the skills.
+
+### Fixed
+- OpenClaw reference guides: OpenClaw publishes each plugin skill on its own and tells the agent to resolve a skill's relative paths inside that skill's folder, so the `../shippo/references/<file>.md` citations did not resolve there (the shared `skills/shippo` folder is not a skill and is not published). In the OpenClaw mirror each skill now carries a copy of the guides it cites, and of the guides those name, in its own `references/` folder, cites them as `references/<file>.md`, and the shared folder is no longer shipped. `scripts/sync.js` builds that layout; the Claude Code, Codex and Antigravity mirrors are unchanged. `tests/skill-references.test.js` and `tests/openclaw-plugin.test.js` check it.
+- OpenClaw sign-in: `@shippo/shippo` 1.5.9 on ClawHub, published from an earlier state of the new folder, declared OAuth only in `openclaw.plugin.json`. OpenClaw reads a bundle's MCP server from `.mcp.json`, so it offered no sign-in for `shippo-mcp` (`openclaw mcp login shippo-mcp` answered that the server has no OAuth sign-in). `.mcp.json` now sets `"auth": "oauth"`. Checked on OpenClaw 2026.12.11.
+- ClawHub plugin page: it listed no skills, because no manifest named the `skills` folder.
+- README skills tables: `shippo-support-ticket` is for customers and Shippo support agents, as the skill's own description says, not for support agents only (repo README, and the Claude, Antigravity and OpenClaw plugin READMEs).
+
+## 1.5.14
+
 `package.json:version` 1.5.14 and ClawHub bundle 1.4.15 (1.5.13 and 1.4.14 carry the sign-in guidance; 1.5.14 and 1.4.15 add the skill guidance fixes listed first under Fixed). ClawHub 1.4.13 (the icon fix under Fixed) was published from main without a plugin version change.
 
 ### Fixed
