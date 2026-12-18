@@ -56,9 +56,16 @@ jobs:
         # The ClawHub publish workflow (publish-clawhub.yml) is version-gated: a
         # bundle content change without a version bump silently does NOT publish,
         # so the change strands behind the current published version. Make that
-        # case a loud error at PR time instead of a quiet no-op at merge.
-        if: github.event_name == 'pull_request'
-        run: scripts/check-clawhub-version-drift.sh ${{ github.event.pull_request.base.sha }}
+        # case a loud error at PR time instead of a quiet no-op at merge. The
+        # version must also be higher than the base's, so two PRs cannot ship
+        # different content under one version. On a push to main the same check
+        # runs against the previous main commit, so anything that got past it
+        # turns main red.
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          MODE: ${{ github.event_name == 'push' && '--push' || '' }}
+        run: scripts/check-clawhub-version-drift.sh "$BASE" $MODE
 
       - name: Reject app-plugin content change without a version bump
         # release.yml is version-gated the same way: a change to the app-plugin
@@ -66,10 +73,14 @@ jobs:
         # package.json:version bump does NOT cut a new release, so the published
         # shippo-plugin.zip strands behind main (this is how v1.5.0 went stale).
         # Sibling of the ClawHub guard above, for the GitHub Release channel.
-        if: github.event_name == 'pull_request'
+        # Also: the version must be higher than the base's, never lower, and
+        # CHANGELOG.md must name a new version. Runs on a push to main too.
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/check-app-plugin-version-drift.sh ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          MODE: ${{ github.event_name == 'push' && '--push' || '' }}
+        run: scripts/check-app-plugin-version-drift.sh "$BASE" $MODE
 
       - name: Validate JSON manifests (syntax)
         run: |

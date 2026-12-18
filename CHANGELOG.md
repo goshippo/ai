@@ -32,6 +32,9 @@
 - Knowledge pack: it does not include the sign-in reference, whose steps are specific to each MCP client. Pointers to that reference lead to the pack's own "Knowledge vs. actions" notes on adding the connector, and a reference guide cited by bare file name is now named by its section.
 - Client-specific sign-in steps: the ClawHub skill's Setup told OpenClaw users "in Claude Code, `/mcp`". It now gives OpenClaw's own steps: with the Shippo plugin, Sign in under Accounts on the plugin's page; with the skill alone, `openclaw mcp set` with `auth` set to `oauth` to add the server, then Settings > MCP > Sign in or `openclaw mcp login shippo`. The Codex README and the root README add the ChatGPT desktop app and Codex IDE extension steps (Settings > MCP servers > Authenticate), the Antigravity README and the root README add the newer CLI path (`/plugin`, then Sign in), and the root README adds the Connect step for the Claude apps (Customize > Connectors).
 
+### CI (no version change)
+- Version checks compare with `main`, not only with what is published. A PR that changes the Claude plugin must set `package.json:version` higher than `main`'s, and one that changes the ClawHub bundle must set its version higher than `main`'s, so two PRs that took the same next version cannot both merge under it. A version never goes down, and a new `package.json:version` must be named in CHANGELOG.md. Both checks also run on every push to `main`. `tests/version-drift.test.js` covers them.
+
 ## 1.5.11
 
 `package.json:version` 1.5.10 -> 1.5.11. Ships a new icon in the Claude app-plugin release.
