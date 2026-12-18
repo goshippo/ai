@@ -270,8 +270,9 @@ async function fetchState(server, { fetchImpl = fetch, retryDelayMs = 2000 } = {
   const npmPackuments = {};
   for (const pkg of server.packages || []) {
     if (!pkg || pkg.registryType !== 'npm') continue;
-    // Scoped names keep the @ and encode the slash: @scope%2fname.
-    const doc = await getJson(`${NPM_REGISTRY}/${pkg.identifier.replace('/', '%2f')}`, {
+    // npm's URL form for a scoped name keeps the leading @ and encodes the
+    // rest: @scope%2Fname.
+    const doc = await getJson(`${NPM_REGISTRY}/${encodeURIComponent(pkg.identifier).replace(/^%40/, '@')}`, {
       fetchImpl,
       retryDelayMs,
       allow404: true,

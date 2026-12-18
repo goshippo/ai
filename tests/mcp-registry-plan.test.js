@@ -238,7 +238,7 @@ function fakeFetch(routes) {
 }
 
 const REGISTRY_URL = 'https://registry.modelcontextprotocol.io/v0.1/servers/com.example%2Fexample-mcp/versions';
-const NPM_URL = 'https://registry.npmjs.org/@example%2fexample-mcp';
+const NPM_URL = 'https://registry.npmjs.org/@example%2Fexample-mcp';
 
 test('fetchState asks the registry for deleted versions too, and encodes the scoped npm name', async () => {
   const { impl, calls } = fakeFetch([
