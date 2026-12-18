@@ -68,9 +68,20 @@ The consolidated digest uses `## Address Validation` etc. as section headers, so
 
 Canonical content in `skills/` targets the production hosted MCP: `https://mcp.shippo.com`, per-user OAuth, reached through the 4-tool meta-API (`shippo_list_tools` / `shippo_describe_tool` / `shippo_read_execute_tool` / `shippo_write_execute_tool`). The Claude Code, Codex, and Antigravity plugins all use this. So canonical prose should describe the hosted OAuth path: no API key, no `SHIPPO_API_KEY` env-var, no self-host or npm-package instructions.
 
-Operation names in skills are the live server's names (PascalCase, e.g. `CreateShipment`, `ValidateAddress`; the Webhooks ops are camelCase). `scripts/check-tool-references.js` validates them against `tools/mcp-catalog.json`, which mirrors the live `shippo_list_tools` catalog. Regenerate the catalog from the live server, not from the OpenAPI spec, if operations change.
+Operation names in skills are the live server's names (PascalCase, e.g. `CreateShipment`, `ValidateAddress`; the Webhooks ops are camelCase). `scripts/check-tool-references.js` validates them against `tools/mcp-catalog.json`, which mirrors the live `shippo_list_tools` catalog. Regenerate the catalog from the live server, not from the OpenAPI spec, if operations change, and refresh the input schemas with it (see Operation input schemas below).
 
 All channels, including the ClawHub digest, target the hosted OAuth MCP. Keep the auth/setup language consistent across canonical skills and the ClawHub `SKILL.md.template`: hosted OAuth at `https://mcp.shippo.com`, no API key, no env-var, no self-host. Do not re-introduce key-auth or self-host language.
+
+### Operation input schemas
+
+A field name a skill gives for an operation must exist in that operation's input schema, with the exact spelling and case. `scripts/check-skill-params.js` (part of `npm test`) checks this, nested paths included (`address_from.street1`, `parcels[].length`, `extra.is_return`), against `tools/mcp-tool-schemas.json`, which holds the input schema of every operation in `tools/mcp-catalog.json`, keyed by the same names. It reads only text that ties a field to one operation: the Required and Optional lists in `tool-reference.md`, "`CreateShipment` with `address_from`" in prose, and JSON examples whose lead-in or heading names one operation. It never reads response fields. If it misreads text that is right, add an `ALLOWLIST` entry with a reason in the script; do not loosen the check.
+
+Refresh the schemas whenever the live server's operations or their inputs change:
+
+1. From any MCP client signed in to the production server (`https://mcp.shippo.com`), call `shippo_describe_tool` once for every name in `tools/mcp-catalog.json`. It describes an operation and reads no account data.
+2. Save the responses in one JSON file outside the repo: an object keyed by operation name, or an array of the responses as returned.
+3. Run `node scripts/vendor-mcp-tool-schemas.js <that file>`. It refuses a file that does not cover exactly the catalog's operations, keeps only `type`, `properties`, `items`, `required` and `additionalProperties` (descriptions, examples, enums and limits are dropped), and rewrites `tools/mcp-tool-schemas.json`.
+4. Run `npm test`. If a skill now names a field the server dropped or renamed, fix the skill (a skill edit needs a version bump, see below).
 
 ## Version discipline
 

@@ -1,0 +1,2434 @@
+{
+  "CreateAddress": {
+    "type": "object",
+    "properties": {
+      "address_line_1": {"type":"string"},
+      "address_line_2": {"type":"string"},
+      "address_type": {"type":"string"},
+      "city_locality": {"type":"string"},
+      "country_code": {"type":"string"},
+      "email": {"type":"string"},
+      "name": {"type":"string"},
+      "organization": {"type":"string"},
+      "phone": {"type":"string"},
+      "postal_code": {"type":"string"},
+      "state_province": {"type":"string"}
+    },
+    "required": ["address_line_1","country_code","name"]
+  },
+  "UpdateAddress": {
+    "type": "object",
+    "properties": {
+      "address_id": {"type":"string"},
+      "address_line_1": {"type":"string"},
+      "address_line_2": {"type":"string"},
+      "address_type": {"type":"string"},
+      "city_locality": {"type":"string"},
+      "country_code": {"type":"string"},
+      "email": {"type":"string"},
+      "name": {"type":"string"},
+      "organization": {"type":"string"},
+      "phone": {"type":"string"},
+      "postal_code": {"type":"string"},
+      "state_province": {"type":"string"}
+    },
+    "required": ["address_id","address_line_1","country_code","name"]
+  },
+  "DeleteAddress": {
+    "type": "object",
+    "properties": {
+      "address_id": {"type":"string"}
+    },
+    "required": ["address_id"]
+  },
+  "GetAddress": {
+    "type": "object",
+    "properties": {
+      "address_id": {"type":"string"}
+    },
+    "required": ["address_id"]
+  },
+  "ListAddresses": {
+    "type": "object",
+    "properties": {
+      "limit": {"type":"integer"},
+      "offset": {"type":"integer"},
+      "search": {"type":"string"}
+    }
+  },
+  "ParseAddress": {
+    "type": "object",
+    "properties": {
+      "address": {"type":"string"}
+    },
+    "required": ["address"]
+  },
+  "ValidateAddress": {
+    "type": "object",
+    "properties": {
+      "address_line_1": {"type":"string"},
+      "address_line_2": {"type":"string"},
+      "city_locality": {"type":"string"},
+      "country_code": {},
+      "name": {"type":"string"},
+      "organization": {"type":"string"},
+      "postal_code": {"type":"string"},
+      "state_province": {"type":"string"}
+    },
+    "required": ["address_line_1","country_code"]
+  },
+  "ValidateAddressByID": {
+    "type": "object",
+    "properties": {
+      "AddressId": {"type":"string"}
+    },
+    "required": ["AddressId"]
+  },
+  "CreateBatch": {
+    "type": "object",
+    "properties": {
+      "batch_shipments": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "carrier_account": {"type":"string"},
+            "metadata": {"type":"string"},
+            "servicelevel_token": {"type":"string"},
+            "shipment": {
+              "type": "object",
+              "properties": {
+                "address_from": {
+                  "type": "object",
+                  "properties": {
+                    "city": {"type":"string"},
+                    "company": {"type":"string"},
+                    "country": {"type":"string"},
+                    "email": {"type":"string"},
+                    "is_residential": {"type":"boolean"},
+                    "name": {"type":"string"},
+                    "phone": {"type":"string"},
+                    "state": {"type":"string"},
+                    "street1": {"type":"string"},
+                    "street2": {"type":"string"},
+                    "zip": {"type":"string"}
+                  },
+                  "required": ["city","country","name","state","street1","zip"]
+                },
+                "address_return": {
+                  "type": "object",
+                  "properties": {
+                    "city": {"type":"string"},
+                    "company": {"type":"string"},
+                    "country": {"type":"string"},
+                    "email": {"type":"string"},
+                    "is_residential": {"type":"boolean"},
+                    "name": {"type":"string"},
+                    "phone": {"type":"string"},
+                    "state": {"type":"string"},
+                    "street1": {"type":"string"},
+                    "street2": {"type":"string"},
+                    "zip": {"type":"string"}
+                  },
+                  "required": ["city","country","name","state","street1","zip"]
+                },
+                "address_to": {
+                  "type": "object",
+                  "properties": {
+                    "city": {"type":"string"},
+                    "company": {"type":"string"},
+                    "country": {"type":"string"},
+                    "email": {"type":"string"},
+                    "is_residential": {"type":"boolean"},
+                    "name": {"type":"string"},
+                    "phone": {"type":"string"},
+                    "state": {"type":"string"},
+                    "street1": {"type":"string"},
+                    "street2": {"type":"string"},
+                    "zip": {"type":"string"}
+                  },
+                  "required": ["city","country","name","state","street1","zip"]
+                },
+                "async": {"type":"boolean"},
+                "carrier_accounts": {"type":"array","items":{"type":"string"}},
+                "customs_declaration": {
+                  "type": "object",
+                  "properties": {
+                    "address_importer": {
+                      "type": "object",
+                      "properties": {
+                        "city": {"type":"string"},
+                        "company": {"type":"string"},
+                        "country": {"type":"string"},
+                        "email": {"type":"string"},
+                        "is_residential": {"type":"boolean"},
+                        "name": {"type":"string"},
+                        "phone": {"type":"string"},
+                        "state": {"type":"string"},
+                        "street1": {"type":"string"},
+                        "street2": {"type":"string"},
+                        "street3": {"type":"string"},
+                        "street_no": {"type":"string"},
+                        "zip": {"type":"string"}
+                      }
+                    },
+                    "aes_itn": {"type":"string"},
+                    "b13a_filing_option": {"type":"string"},
+                    "b13a_number": {"type":"string"},
+                    "certificate": {"type":"string"},
+                    "certify": {"type":"boolean"},
+                    "certify_signer": {"type":"string"},
+                    "commercial_invoice": {"type":"boolean"},
+                    "contents_explanation": {"type":"string"},
+                    "contents_type": {"type":"string"},
+                    "disclaimer": {"type":"string"},
+                    "duties_payor": {
+                      "type": "object",
+                      "properties": {
+                        "account": {"type":"string"},
+                        "address": {
+                          "type": "object",
+                          "properties": {
+                            "country": {"type":"string"},
+                            "name": {"type":"string"},
+                            "zip": {"type":"string"}
+                          }
+                        },
+                        "type": {"type":"string"}
+                      }
+                    },
+                    "eel_pfc": {"type":"string"},
+                    "exporter_identification": {
+                      "type": "object",
+                      "properties": {
+                        "eori_number": {"type":"string"},
+                        "tax_id": {
+                          "type": "object",
+                          "properties": {
+                            "number": {"type":"string"},
+                            "type": {"type":"string"}
+                          }
+                        }
+                      }
+                    },
+                    "exporter_reference": {"type":"string"},
+                    "importer_reference": {"type":"string"},
+                    "incoterm": {"type":"string"},
+                    "invoice": {"type":"string"},
+                    "is_vat_collected": {"type":"boolean"},
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "description": {"type":"string"},
+                          "eccn_ear99": {"type":"string"},
+                          "hs_code": {"type":"string"},
+                          "mass_unit": {"type":"string"},
+                          "metadata": {"type":"string"},
+                          "net_weight": {"type":"string"},
+                          "origin_country": {"type":"string"},
+                          "quantity": {"type":"integer"},
+                          "sku_code": {"type":"string"},
+                          "tariff_number": {"type":"string"},
+                          "value_amount": {"type":"string"},
+                          "value_currency": {"type":"string"}
+                        },
+                        "required": ["description","mass_unit","net_weight","origin_country","quantity","value_amount","value_currency"]
+                      }
+                    },
+                    "license": {"type":"string"},
+                    "metadata": {"type":"string"},
+                    "non_delivery_option": {"type":"string"},
+                    "notes": {"type":"string"},
+                    "test": {"type":"boolean"}
+                  },
+                  "required": ["certify","certify_signer","contents_type","items","non_delivery_option"]
+                },
+                "extra": {
+                  "type": "object",
+                  "properties": {
+                    "COD": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {"type":"string"},
+                        "currency": {"type":"string"},
+                        "payment_method": {"type":"string"}
+                      }
+                    },
+                    "accounts_receivable_customer_account": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "alcohol": {
+                      "type": "object",
+                      "properties": {
+                        "contains_alcohol": {"type":"boolean"},
+                        "recipient_type": {"type":"string"}
+                      }
+                    },
+                    "ancillary_endorsement": {"type":"string"},
+                    "appropriation_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "authority_to_leave": {"type":"boolean"},
+                    "bill_of_lading_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "billing": {
+                      "type": "object",
+                      "properties": {
+                        "account": {"type":"string"},
+                        "country": {"type":"string"},
+                        "participation_code": {"type":"string"},
+                        "type": {"type":"string"},
+                        "zip": {"type":"string"}
+                      }
+                    },
+                    "bypass_address_validation": {"type":"boolean"},
+                    "carbon_neutral": {"type":"boolean"},
+                    "carrier_hub_id": {"type":"string"},
+                    "carrier_hub_travel_time": {"type":"integer"},
+                    "cod_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "container_type": {"type":"string"},
+                    "critical_pull_time": {"type":"string"},
+                    "customer_branch": {"type":"string"},
+                    "customer_reference": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "dangerous_goods": {
+                      "type": "object",
+                      "properties": {
+                        "biological_material": {
+                          "type": "object",
+                          "properties": {
+                            "contains": {"type":"boolean"}
+                          }
+                        },
+                        "contains": {"type":"boolean"},
+                        "lithium_batteries": {
+                          "type": "object",
+                          "properties": {
+                            "contains": {"type":"boolean"}
+                          }
+                        }
+                      }
+                    },
+                    "dangerous_goods_code": {"type":"string"},
+                    "dealer_order_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "delivery_instructions": {"type":"string"},
+                    "dept_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "dry_ice": {
+                      "type": "object",
+                      "properties": {
+                        "contains_dry_ice": {"type":"boolean"},
+                        "weight": {"type":"string"}
+                      }
+                    },
+                    "fda_product_code": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "fulfillment_center": {"type":"string"},
+                    "insurance": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {"type":"string"},
+                        "content": {"type":"string"},
+                        "currency": {"type":"string"},
+                        "provider": {"type":"string"}
+                      }
+                    },
+                    "invoice_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "is_return": {"type":"boolean"},
+                    "lasership_attrs": {"type":"array","items":{"type":"string"}},
+                    "lasership_declared_value": {"type":"string"},
+                    "manifest_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "model_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "part_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "po_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "preferred_delivery_timeframe": {"type":"string"},
+                    "premium": {"type":"boolean"},
+                    "production_code": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "purchase_request_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "qr_code_requested": {"type":"boolean"},
+                    "reference_1": {"type":"string"},
+                    "reference_2": {"type":"string"},
+                    "request_retail_rates": {"type":"boolean"},
+                    "return_service_type": {"type":"string"},
+                    "rma_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "salesperson_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "saturday_delivery": {"type":"boolean"},
+                    "serial_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "signature_confirmation": {"type":"string"},
+                    "store_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "transaction_reference_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "usmca_eligible": {"type":"boolean"}
+                  }
+                },
+                "metadata": {"type":"string"},
+                "parcels": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "distance_unit": {"type":"string"},
+                      "extra": {
+                        "type": "object",
+                        "properties": {
+                          "COD": {
+                            "type": "object",
+                            "properties": {
+                              "amount": {"type":"string"},
+                              "currency": {"type":"string"},
+                              "payment_method": {"type":"string"}
+                            }
+                          },
+                          "insurance": {
+                            "type": "object",
+                            "properties": {
+                              "amount": {"type":"string"},
+                              "content": {"type":"string"},
+                              "currency": {"type":"string"},
+                              "provider": {"type":"string"}
+                            }
+                          },
+                          "reference_1": {"type":"string"},
+                          "reference_2": {"type":"string"}
+                        }
+                      },
+                      "height": {"type":"string"},
+                      "length": {"type":"string"},
+                      "mass_unit": {"type":"string"},
+                      "metadata": {"type":"string"},
+                      "template": {"type":"string"},
+                      "weight": {"type":"string"},
+                      "width": {"type":"string"}
+                    },
+                    "required": ["mass_unit","weight"]
+                  }
+                },
+                "shipment_date": {"type":"string"}
+              },
+              "required": ["address_from","address_to","parcels"]
+            }
+          },
+          "required": ["shipment"]
+        }
+      },
+      "default_carrier_account": {"type":"string"},
+      "default_servicelevel_token": {"type":"string"},
+      "label_filetype": {"type":"string"},
+      "metadata": {"type":"string"}
+    },
+    "required": ["batch_shipments","default_carrier_account","default_servicelevel_token"]
+  },
+  "PurchaseBatch": {
+    "type": "object",
+    "properties": {
+      "BatchId": {"type":"string"}
+    },
+    "required": ["BatchId"]
+  },
+  "GetBatch": {
+    "type": "object",
+    "properties": {
+      "BatchId": {"type":"string"},
+      "object_results": {"type":"string"},
+      "page": {"type":"integer"},
+      "results": {"type":"integer"}
+    },
+    "required": ["BatchId"]
+  },
+  "CreateCarrierAccount": {
+    "type": "object",
+    "properties": {
+      "account_id": {"type":"string"},
+      "active": {"type":"boolean"},
+      "carrier": {"type":"string"},
+      "metadata": {"type":"string"},
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_number": {"type":"string"},
+          "aia_country_iso2": {"type":"string"},
+          "billing_address_city": {"type":"string"},
+          "billing_address_country_iso2": {"type":"string"},
+          "billing_address_state": {"type":"string"},
+          "billing_address_street1": {"type":"string"},
+          "billing_address_street2": {"type":"string"},
+          "billing_address_zip": {"type":"string"},
+          "collec_country_iso2": {"type":"string"},
+          "collec_zip": {"type":"string"},
+          "company": {"type":"string"},
+          "currency_code": {"type":"string"},
+          "email": {"type":"string"},
+          "first_name": {"type":"string"},
+          "from_address_city": {"type":"string"},
+          "from_address_country_iso2": {"type":"string"},
+          "from_address_st": {"type":"string"},
+          "from_address_state": {"type":"string"},
+          "from_address_zip": {"type":"string"},
+          "full_name": {"type":"string"},
+          "has_invoice": {"type":"boolean"},
+          "invoice_controlid": {"type":"string"},
+          "invoice_date": {"type":"string"},
+          "invoice_number": {"type":"string"},
+          "invoice_value": {"type":"string"},
+          "last_name": {"type":"string"},
+          "phone": {"type":"string"},
+          "phone_number": {"type":"string"},
+          "title": {"type":"string"},
+          "ups_agreements": {"type":"boolean"},
+          "use_multi_factor_registration": {"type":"boolean"},
+          "verification_invoice_amount": {"type":"string"},
+          "verification_invoice_currency": {"type":"string"},
+          "verification_invoice_date": {"type":"string"},
+          "verification_invoice_number": {"type":"string"},
+          "verification_option": {"type":"string"},
+          "verification_pin": {"type":"string"}
+        },
+        "additionalProperties": {}
+      },
+      "test": {"type":"boolean"}
+    },
+    "required": ["account_id","carrier","parameters"]
+  },
+  "UpdateCarrierAccount": {
+    "type": "object",
+    "properties": {
+      "CarrierAccountId": {"type":"string"},
+      "account_id": {"type":"string"},
+      "active": {"type":"boolean"},
+      "carrier": {"type":"string"},
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_number": {"type":"string"},
+          "aia_country_iso2": {"type":"string"},
+          "billing_address_city": {"type":"string"},
+          "billing_address_country_iso2": {"type":"string"},
+          "billing_address_state": {"type":"string"},
+          "billing_address_street1": {"type":"string"},
+          "billing_address_street2": {"type":"string"},
+          "billing_address_zip": {"type":"string"},
+          "collec_country_iso2": {"type":"string"},
+          "collec_zip": {"type":"string"},
+          "company": {"type":"string"},
+          "currency_code": {"type":"string"},
+          "email": {"type":"string"},
+          "first_name": {"type":"string"},
+          "from_address_city": {"type":"string"},
+          "from_address_country_iso2": {"type":"string"},
+          "from_address_st": {"type":"string"},
+          "from_address_state": {"type":"string"},
+          "from_address_zip": {"type":"string"},
+          "full_name": {"type":"string"},
+          "has_invoice": {"type":"boolean"},
+          "invoice_controlid": {"type":"string"},
+          "invoice_date": {"type":"string"},
+          "invoice_number": {"type":"string"},
+          "invoice_value": {"type":"string"},
+          "last_name": {"type":"string"},
+          "phone": {"type":"string"},
+          "phone_number": {"type":"string"},
+          "title": {"type":"string"},
+          "ups_agreements": {"type":"boolean"},
+          "use_multi_factor_registration": {"type":"boolean"},
+          "verification_invoice_amount": {"type":"string"},
+          "verification_invoice_currency": {"type":"string"},
+          "verification_invoice_date": {"type":"string"},
+          "verification_invoice_number": {"type":"string"},
+          "verification_option": {"type":"string"},
+          "verification_pin": {"type":"string"}
+        },
+        "additionalProperties": {}
+      }
+    },
+    "required": ["CarrierAccountId","account_id","carrier"]
+  },
+  "GetCarrierAccount": {
+    "type": "object",
+    "properties": {
+      "CarrierAccountId": {"type":"string"}
+    },
+    "required": ["CarrierAccountId"]
+  },
+  "ListCarrierAccounts": {
+    "type": "object",
+    "properties": {
+      "account_id": {"type":"string"},
+      "carrier": {"type":"string"},
+      "page": {"type":"integer"},
+      "results": {"type":"integer"},
+      "service_levels": {"type":"boolean"}
+    }
+  },
+  "GetCarrierRegistrationStatus": {
+    "type": "object",
+    "properties": {
+      "carrier": {"type":"string"}
+    },
+    "required": ["carrier"]
+  },
+  "GetCarrierParcelTemplate": {
+    "type": "object",
+    "properties": {
+      "CarrierParcelTemplateToken": {"type":"string"}
+    },
+    "required": ["CarrierParcelTemplateToken"]
+  },
+  "ListCarrierParcelTemplates": {
+    "type": "object",
+    "properties": {
+      "carrier": {"type":"string"},
+      "include": {"type":"string"}
+    }
+  },
+  "CreateCustomsDeclaration": {
+    "type": "object",
+    "properties": {
+      "address_importer": {
+        "type": "object",
+        "properties": {
+          "city": {"type":"string"},
+          "company": {"type":"string"},
+          "country": {"type":"string"},
+          "email": {"type":"string"},
+          "is_residential": {"type":"boolean"},
+          "name": {"type":"string"},
+          "phone": {"type":"string"},
+          "state": {"type":"string"},
+          "street1": {"type":"string"},
+          "street2": {"type":"string"},
+          "street3": {"type":"string"},
+          "street_no": {"type":"string"},
+          "zip": {"type":"string"}
+        }
+      },
+      "aes_itn": {"type":"string"},
+      "b13a_filing_option": {"type":"string"},
+      "b13a_number": {"type":"string"},
+      "certificate": {"type":"string"},
+      "certify": {"type":"boolean"},
+      "certify_signer": {"type":"string"},
+      "commercial_invoice": {"type":"boolean"},
+      "contents_explanation": {"type":"string"},
+      "contents_type": {"type":"string"},
+      "disclaimer": {"type":"string"},
+      "duties_payor": {
+        "type": "object",
+        "properties": {
+          "account": {"type":"string"},
+          "address": {
+            "type": "object",
+            "properties": {
+              "country": {"type":"string"},
+              "name": {"type":"string"},
+              "zip": {"type":"string"}
+            }
+          },
+          "type": {"type":"string"}
+        }
+      },
+      "eel_pfc": {"type":"string"},
+      "exporter_identification": {
+        "type": "object",
+        "properties": {
+          "eori_number": {"type":"string"},
+          "tax_id": {
+            "type": "object",
+            "properties": {
+              "number": {"type":"string"},
+              "type": {"type":"string"}
+            }
+          }
+        }
+      },
+      "exporter_reference": {"type":"string"},
+      "importer_reference": {"type":"string"},
+      "incoterm": {"type":"string"},
+      "invoice": {"type":"string"},
+      "is_vat_collected": {"type":"boolean"},
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "description": {"type":"string"},
+            "eccn_ear99": {"type":"string"},
+            "hs_code": {"type":"string"},
+            "mass_unit": {"type":"string"},
+            "metadata": {"type":"string"},
+            "net_weight": {"type":"string"},
+            "origin_country": {"type":"string"},
+            "quantity": {"type":"integer"},
+            "sku_code": {"type":"string"},
+            "tariff_number": {"type":"string"},
+            "value_amount": {"type":"string"},
+            "value_currency": {"type":"string"}
+          },
+          "required": ["description","mass_unit","net_weight","origin_country","quantity","value_amount","value_currency"]
+        }
+      },
+      "license": {"type":"string"},
+      "metadata": {"type":"string"},
+      "non_delivery_option": {"type":"string"},
+      "notes": {"type":"string"},
+      "test": {"type":"boolean"}
+    },
+    "required": ["certify","certify_signer","contents_type","items","non_delivery_option"]
+  },
+  "CreateCustomsItem": {
+    "type": "object",
+    "properties": {
+      "description": {"type":"string"},
+      "eccn_ear99": {"type":"string"},
+      "hs_code": {"type":"string"},
+      "mass_unit": {"type":"string"},
+      "metadata": {"type":"string"},
+      "net_weight": {"type":"string"},
+      "origin_country": {"type":"string"},
+      "quantity": {"type":"integer"},
+      "sku_code": {"type":"string"},
+      "tariff_number": {"type":"string"},
+      "value_amount": {"type":"string"},
+      "value_currency": {"type":"string"}
+    },
+    "required": ["description","mass_unit","net_weight","origin_country","quantity","value_amount","value_currency"]
+  },
+  "GetCustomsDeclaration": {
+    "type": "object",
+    "properties": {
+      "CustomsDeclarationId": {"type":"string"},
+      "page": {"type":"integer"}
+    },
+    "required": ["CustomsDeclarationId"]
+  },
+  "GetCustomsItem": {
+    "type": "object",
+    "properties": {
+      "CustomsItemId": {"type":"string"},
+      "page": {"type":"integer"}
+    },
+    "required": ["CustomsItemId"]
+  },
+  "ListCustomsDeclarations": {
+    "type": "object",
+    "properties": {
+      "page": {"type":"integer"},
+      "results": {"type":"integer"}
+    }
+  },
+  "ListCustomsItems": {
+    "type": "object",
+    "properties": {
+      "page": {"type":"integer"},
+      "results": {"type":"integer"}
+    }
+  },
+  "CreateManifest": {
+    "type": "object",
+    "properties": {
+      "address_from": {
+        "type": "object",
+        "properties": {
+          "city": {"type":"string"},
+          "company": {"type":"string"},
+          "country": {"type":"string"},
+          "email": {"type":"string"},
+          "is_residential": {"type":"boolean"},
+          "name": {"type":"string"},
+          "phone": {"type":"string"},
+          "state": {"type":"string"},
+          "street1": {"type":"string"},
+          "street2": {"type":"string"},
+          "zip": {"type":"string"}
+        },
+        "required": ["city","country","name","state","street1","zip"]
+      },
+      "async": {"type":"boolean"},
+      "carrier_account": {"type":"string"},
+      "shipment_date": {"type":"string"},
+      "transactions": {"type":"array","items":{"type":"string"}}
+    },
+    "required": ["address_from","carrier_account","shipment_date"]
+  },
+  "GetManifest": {
+    "type": "object",
+    "properties": {
+      "ManifestId": {"type":"string"}
+    },
+    "required": ["ManifestId"]
+  },
+  "ListManifests": {
+    "type": "object",
+    "properties": {
+      "page": {"type":"integer"},
+      "results": {"type":"integer"}
+    }
+  },
+  "CreateOrder": {
+    "type": "object",
+    "properties": {
+      "currency": {"type":"string"},
+      "from_address": {
+        "type": "object",
+        "properties": {
+          "city": {"type":"string"},
+          "company": {"type":"string"},
+          "country": {"type":"string"},
+          "email": {"type":"string"},
+          "is_residential": {"type":"boolean"},
+          "metadata": {"type":"string"},
+          "name": {"type":"string"},
+          "phone": {"type":"string"},
+          "state": {"type":"string"},
+          "street1": {"type":"string"},
+          "street2": {"type":"string"},
+          "street3": {"type":"string"},
+          "street_no": {"type":"string"},
+          "validate": {"type":"boolean"},
+          "zip": {"type":"string"}
+        },
+        "required": ["country"]
+      },
+      "line_items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "currency": {"type":"string"},
+            "manufacture_country": {"type":"string"},
+            "max_delivery_time": {"type":"string"},
+            "max_ship_time": {"type":"string"},
+            "quantity": {"type":"integer"},
+            "sku": {"type":"string"},
+            "title": {"type":"string"},
+            "total_price": {"type":"string"},
+            "variant_title": {"type":"string"},
+            "weight": {"type":"string"},
+            "weight_unit": {"type":"string"}
+          }
+        }
+      },
+      "notes": {"type":"string"},
+      "order_number": {"type":"string"},
+      "order_status": {"type":"string"},
+      "placed_at": {"type":"string"},
+      "shipping_cost": {"type":"string"},
+      "shipping_cost_currency": {"type":"string"},
+      "shipping_method": {"type":"string"},
+      "subtotal_price": {"type":"string"},
+      "to_address": {
+        "type": "object",
+        "properties": {
+          "city": {"type":"string"},
+          "company": {"type":"string"},
+          "country": {"type":"string"},
+          "email": {"type":"string"},
+          "is_residential": {"type":"boolean"},
+          "metadata": {"type":"string"},
+          "name": {"type":"string"},
+          "phone": {"type":"string"},
+          "state": {"type":"string"},
+          "street1": {"type":"string"},
+          "street2": {"type":"string"},
+          "street3": {"type":"string"},
+          "street_no": {"type":"string"},
+          "validate": {"type":"boolean"},
+          "zip": {"type":"string"}
+        },
+        "required": ["country"]
+      },
+      "total_price": {"type":"string"},
+      "total_tax": {"type":"string"},
+      "weight": {"type":"string"},
+      "weight_unit": {"type":"string"}
+    },
+    "required": ["placed_at","to_address"]
+  },
+  "GetOrder": {
+    "type": "object",
+    "properties": {
+      "OrderId": {"type":"string"}
+    },
+    "required": ["OrderId"]
+  },
+  "ListOrders": {
+    "type": "object",
+    "properties": {
+      "end_date": {"type":"string"},
+      "order_status": {"type":"array","items":{"type":"string"}},
+      "page": {"type":"integer"},
+      "results": {"type":"integer"},
+      "shop_app": {"type":"string"},
+      "start_date": {"type":"string"}
+    }
+  },
+  "CreateParcel": {
+    "type": "object",
+    "properties": {
+      "distance_unit": {"type":"string"},
+      "extra": {
+        "type": "object",
+        "properties": {
+          "COD": {
+            "type": "object",
+            "properties": {
+              "amount": {"type":"string"},
+              "currency": {"type":"string"},
+              "payment_method": {"type":"string"}
+            }
+          },
+          "insurance": {
+            "type": "object",
+            "properties": {
+              "amount": {"type":"string"},
+              "content": {"type":"string"},
+              "currency": {"type":"string"},
+              "provider": {"type":"string"}
+            }
+          },
+          "reference_1": {"type":"string"},
+          "reference_2": {"type":"string"}
+        }
+      },
+      "height": {"type":"string"},
+      "length": {"type":"string"},
+      "mass_unit": {"type":"string"},
+      "metadata": {"type":"string"},
+      "template": {"type":"string"},
+      "weight": {"type":"string"},
+      "width": {"type":"string"}
+    },
+    "required": ["mass_unit","weight"]
+  },
+  "CreateUserParcelTemplate": {
+    "type": "object",
+    "properties": {
+      "distance_unit": {"type":"string"},
+      "height": {"type":"string"},
+      "length": {"type":"string"},
+      "name": {"type":"string"},
+      "template": {"type":"string"},
+      "weight": {"type":"string"},
+      "weight_unit": {"type":"string"},
+      "width": {"type":"string"}
+    }
+  },
+  "UpdateUserParcelTemplate": {
+    "type": "object",
+    "properties": {
+      "UserParcelTemplateObjectId": {"type":"string"},
+      "distance_unit": {"type":"string"},
+      "height": {"type":"string"},
+      "length": {"type":"string"},
+      "name": {"type":"string"},
+      "weight": {"type":"string"},
+      "weight_unit": {"type":"string"},
+      "width": {"type":"string"}
+    },
+    "required": ["UserParcelTemplateObjectId","distance_unit","height","length","name","width"]
+  },
+  "DeleteUserParcelTemplate": {
+    "type": "object",
+    "properties": {
+      "UserParcelTemplateObjectId": {"type":"string"}
+    },
+    "required": ["UserParcelTemplateObjectId"]
+  },
+  "UpdateDefaultParcelTemplate": {
+    "type": "object",
+    "properties": {
+      "object_id": {"type":"string"}
+    }
+  },
+  "DeleteDefaultParcelTemplate": {
+    "type": "object",
+    "properties": {}
+  },
+  "GetParcel": {
+    "type": "object",
+    "properties": {
+      "ParcelId": {"type":"string"}
+    },
+    "required": ["ParcelId"]
+  },
+  "ListParcels": {
+    "type": "object",
+    "properties": {
+      "page": {"type":"integer"},
+      "results": {"type":"integer"}
+    }
+  },
+  "GetUserParcelTemplate": {
+    "type": "object",
+    "properties": {
+      "UserParcelTemplateObjectId": {"type":"string"}
+    },
+    "required": ["UserParcelTemplateObjectId"]
+  },
+  "ListUserParcelTemplates": {
+    "type": "object",
+    "properties": {}
+  },
+  "GetDefaultParcelTemplate": {
+    "type": "object",
+    "properties": {}
+  },
+  "CreatePickup": {
+    "type": "object",
+    "properties": {
+      "carrier_account": {"type":"string"},
+      "location": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "object",
+            "properties": {
+              "city": {"type":"string"},
+              "company": {"type":"string"},
+              "country": {"type":"string"},
+              "email": {"type":"string"},
+              "is_residential": {"type":"boolean"},
+              "metadata": {"type":"string"},
+              "name": {"type":"string"},
+              "phone": {"type":"string"},
+              "state": {"type":"string"},
+              "street1": {"type":"string"},
+              "street2": {"type":"string"},
+              "street3": {"type":"string"},
+              "street_no": {"type":"string"},
+              "validate": {"type":"boolean"},
+              "zip": {"type":"string"}
+            },
+            "required": ["city","country","name","state","street1","zip"]
+          },
+          "building_location_type": {"type":"string"},
+          "building_type": {"type":"string"},
+          "instructions": {"type":"string"}
+        },
+        "required": ["address","building_location_type"]
+      },
+      "metadata": {"type":"string"},
+      "requested_end_time": {"type":"string"},
+      "requested_start_time": {"type":"string"},
+      "transactions": {"type":"array","items":{"type":"string"}}
+    },
+    "required": ["carrier_account","location","requested_end_time","requested_start_time","transactions"]
+  },
+  "CreateLiveRate": {
+    "type": "object",
+    "properties": {
+      "address_from": {
+        "type": "object",
+        "properties": {
+          "city": {"type":"string"},
+          "company": {"type":"string"},
+          "country": {"type":"string"},
+          "email": {"type":"string"},
+          "is_residential": {"type":"boolean"},
+          "name": {"type":"string"},
+          "phone": {"type":"string"},
+          "state": {"type":"string"},
+          "street1": {"type":"string"},
+          "street2": {"type":"string"},
+          "zip": {"type":"string"}
+        },
+        "required": ["city","country","name","state","street1","zip"]
+      },
+      "address_to": {
+        "type": "object",
+        "properties": {
+          "city": {"type":"string"},
+          "company": {"type":"string"},
+          "country": {"type":"string"},
+          "email": {"type":"string"},
+          "is_residential": {"type":"boolean"},
+          "name": {"type":"string"},
+          "phone": {"type":"string"},
+          "state": {"type":"string"},
+          "street1": {"type":"string"},
+          "street2": {"type":"string"},
+          "zip": {"type":"string"}
+        },
+        "required": ["city","country","name","state","street1","zip"]
+      },
+      "line_items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "currency": {"type":"string"},
+            "manufacture_country": {"type":"string"},
+            "max_delivery_time": {"type":"string"},
+            "max_ship_time": {"type":"string"},
+            "object_id": {"type":"string"},
+            "quantity": {"type":"integer"},
+            "sku": {"type":"string"},
+            "title": {"type":"string"},
+            "total_price": {"type":"string"},
+            "variant_title": {"type":"string"},
+            "weight": {"type":"string"},
+            "weight_unit": {"type":"string"}
+          }
+        }
+      },
+      "parcel": {
+        "type": "object",
+        "properties": {
+          "distance_unit": {"type":"string"},
+          "extra": {
+            "type": "object",
+            "properties": {
+              "COD": {
+                "type": "object",
+                "properties": {
+                  "amount": {"type":"string"},
+                  "currency": {"type":"string"},
+                  "payment_method": {"type":"string"}
+                }
+              },
+              "insurance": {
+                "type": "object",
+                "properties": {
+                  "amount": {"type":"string"},
+                  "content": {"type":"string"},
+                  "currency": {"type":"string"},
+                  "provider": {"type":"string"}
+                }
+              },
+              "reference_1": {"type":"string"},
+              "reference_2": {"type":"string"}
+            }
+          },
+          "height": {"type":"string"},
+          "length": {"type":"string"},
+          "mass_unit": {"type":"string"},
+          "metadata": {"type":"string"},
+          "template": {"type":"string"},
+          "weight": {"type":"string"},
+          "width": {"type":"string"}
+        },
+        "required": ["distance_unit","height","length","mass_unit","weight","width"]
+      }
+    },
+    "required": ["address_to","line_items"]
+  },
+  "GetRate": {
+    "type": "object",
+    "properties": {
+      "RateId": {"type":"string"}
+    },
+    "required": ["RateId"]
+  },
+  "CreateRefund": {
+    "type": "object",
+    "properties": {
+      "async": {"type":"boolean"},
+      "transaction": {"type":"string"}
+    },
+    "required": ["transaction"]
+  },
+  "GetRefund": {
+    "type": "object",
+    "properties": {
+      "RefundId": {"type":"string"}
+    },
+    "required": ["RefundId"]
+  },
+  "ListRefunds": {
+    "type": "object",
+    "properties": {}
+  },
+  "CreateServiceGroup": {
+    "type": "object",
+    "properties": {
+      "description": {"type":"string"},
+      "flat_rate": {"type":"string"},
+      "flat_rate_currency": {"type":"string"},
+      "free_shipping_threshold_currency": {"type":"string"},
+      "free_shipping_threshold_min": {"type":"string"},
+      "name": {"type":"string"},
+      "rate_adjustment": {"type":"integer"},
+      "service_levels": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "account_object_id": {"type":"string"},
+            "service_level_token": {"type":"string"}
+          }
+        }
+      },
+      "type": {"type":"string"}
+    },
+    "required": ["description","name","service_levels","type"]
+  },
+  "UpdateServiceGroup": {
+    "type": "object",
+    "properties": {
+      "description": {"type":"string"},
+      "flat_rate": {"type":"string"},
+      "flat_rate_currency": {"type":"string"},
+      "free_shipping_threshold_currency": {"type":"string"},
+      "free_shipping_threshold_min": {"type":"string"},
+      "is_active": {"type":"boolean"},
+      "name": {"type":"string"},
+      "object_id": {"type":"string"},
+      "rate_adjustment": {"type":"integer"},
+      "service_levels": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "account_object_id": {"type":"string"},
+            "service_level_token": {"type":"string"}
+          }
+        }
+      },
+      "type": {"type":"string"}
+    },
+    "required": ["description","is_active","name","object_id","service_levels","type"]
+  },
+  "DeleteServiceGroup": {
+    "type": "object",
+    "properties": {
+      "ServiceGroupId": {"type":"string"}
+    },
+    "required": ["ServiceGroupId"]
+  },
+  "ListServiceGroups": {
+    "type": "object",
+    "properties": {}
+  },
+  "CreateShipment": {
+    "type": "object",
+    "properties": {
+      "address_from": {
+        "type": "object",
+        "properties": {
+          "city": {"type":"string"},
+          "company": {"type":"string"},
+          "country": {"type":"string"},
+          "email": {"type":"string"},
+          "is_residential": {"type":"boolean"},
+          "name": {"type":"string"},
+          "phone": {"type":"string"},
+          "state": {"type":"string"},
+          "street1": {"type":"string"},
+          "street2": {"type":"string"},
+          "zip": {"type":"string"}
+        },
+        "required": ["city","country","name","state","street1","zip"]
+      },
+      "address_return": {
+        "type": "object",
+        "properties": {
+          "city": {"type":"string"},
+          "company": {"type":"string"},
+          "country": {"type":"string"},
+          "email": {"type":"string"},
+          "is_residential": {"type":"boolean"},
+          "name": {"type":"string"},
+          "phone": {"type":"string"},
+          "state": {"type":"string"},
+          "street1": {"type":"string"},
+          "street2": {"type":"string"},
+          "zip": {"type":"string"}
+        },
+        "required": ["city","country","name","state","street1","zip"]
+      },
+      "address_to": {
+        "type": "object",
+        "properties": {
+          "city": {"type":"string"},
+          "company": {"type":"string"},
+          "country": {"type":"string"},
+          "email": {"type":"string"},
+          "is_residential": {"type":"boolean"},
+          "name": {"type":"string"},
+          "phone": {"type":"string"},
+          "state": {"type":"string"},
+          "street1": {"type":"string"},
+          "street2": {"type":"string"},
+          "zip": {"type":"string"}
+        },
+        "required": ["city","country","name","state","street1","zip"]
+      },
+      "async": {"type":"boolean"},
+      "carrier_accounts": {"type":"array","items":{"type":"string"}},
+      "customs_declaration": {
+        "type": "object",
+        "properties": {
+          "address_importer": {
+            "type": "object",
+            "properties": {
+              "city": {"type":"string"},
+              "company": {"type":"string"},
+              "country": {"type":"string"},
+              "email": {"type":"string"},
+              "is_residential": {"type":"boolean"},
+              "name": {"type":"string"},
+              "phone": {"type":"string"},
+              "state": {"type":"string"},
+              "street1": {"type":"string"},
+              "street2": {"type":"string"},
+              "street3": {"type":"string"},
+              "street_no": {"type":"string"},
+              "zip": {"type":"string"}
+            }
+          },
+          "aes_itn": {"type":"string"},
+          "b13a_filing_option": {"type":"string"},
+          "b13a_number": {"type":"string"},
+          "certificate": {"type":"string"},
+          "certify": {"type":"boolean"},
+          "certify_signer": {"type":"string"},
+          "commercial_invoice": {"type":"boolean"},
+          "contents_explanation": {"type":"string"},
+          "contents_type": {"type":"string"},
+          "disclaimer": {"type":"string"},
+          "duties_payor": {
+            "type": "object",
+            "properties": {
+              "account": {"type":"string"},
+              "address": {
+                "type": "object",
+                "properties": {
+                  "country": {"type":"string"},
+                  "name": {"type":"string"},
+                  "zip": {"type":"string"}
+                }
+              },
+              "type": {"type":"string"}
+            }
+          },
+          "eel_pfc": {"type":"string"},
+          "exporter_identification": {
+            "type": "object",
+            "properties": {
+              "eori_number": {"type":"string"},
+              "tax_id": {
+                "type": "object",
+                "properties": {
+                  "number": {"type":"string"},
+                  "type": {"type":"string"}
+                }
+              }
+            }
+          },
+          "exporter_reference": {"type":"string"},
+          "importer_reference": {"type":"string"},
+          "incoterm": {"type":"string"},
+          "invoice": {"type":"string"},
+          "is_vat_collected": {"type":"boolean"},
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {"type":"string"},
+                "eccn_ear99": {"type":"string"},
+                "hs_code": {"type":"string"},
+                "mass_unit": {"type":"string"},
+                "metadata": {"type":"string"},
+                "net_weight": {"type":"string"},
+                "origin_country": {"type":"string"},
+                "quantity": {"type":"integer"},
+                "sku_code": {"type":"string"},
+                "tariff_number": {"type":"string"},
+                "value_amount": {"type":"string"},
+                "value_currency": {"type":"string"}
+              },
+              "required": ["description","mass_unit","net_weight","origin_country","quantity","value_amount","value_currency"]
+            }
+          },
+          "license": {"type":"string"},
+          "metadata": {"type":"string"},
+          "non_delivery_option": {"type":"string"},
+          "notes": {"type":"string"},
+          "test": {"type":"boolean"}
+        },
+        "required": ["certify","certify_signer","contents_type","items","non_delivery_option"]
+      },
+      "extra": {
+        "type": "object",
+        "properties": {
+          "COD": {
+            "type": "object",
+            "properties": {
+              "amount": {"type":"string"},
+              "currency": {"type":"string"},
+              "payment_method": {"type":"string"}
+            }
+          },
+          "accounts_receivable_customer_account": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "alcohol": {
+            "type": "object",
+            "properties": {
+              "contains_alcohol": {"type":"boolean"},
+              "recipient_type": {"type":"string"}
+            }
+          },
+          "ancillary_endorsement": {"type":"string"},
+          "appropriation_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "authority_to_leave": {"type":"boolean"},
+          "bill_of_lading_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "billing": {
+            "type": "object",
+            "properties": {
+              "account": {"type":"string"},
+              "country": {"type":"string"},
+              "participation_code": {"type":"string"},
+              "type": {"type":"string"},
+              "zip": {"type":"string"}
+            }
+          },
+          "bypass_address_validation": {"type":"boolean"},
+          "carbon_neutral": {"type":"boolean"},
+          "carrier_hub_id": {"type":"string"},
+          "carrier_hub_travel_time": {"type":"integer"},
+          "cod_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "container_type": {"type":"string"},
+          "critical_pull_time": {"type":"string"},
+          "customer_branch": {"type":"string"},
+          "customer_reference": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "dangerous_goods": {
+            "type": "object",
+            "properties": {
+              "biological_material": {
+                "type": "object",
+                "properties": {
+                  "contains": {"type":"boolean"}
+                }
+              },
+              "contains": {"type":"boolean"},
+              "lithium_batteries": {
+                "type": "object",
+                "properties": {
+                  "contains": {"type":"boolean"}
+                }
+              }
+            }
+          },
+          "dangerous_goods_code": {"type":"string"},
+          "dealer_order_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "delivery_instructions": {"type":"string"},
+          "dept_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "dry_ice": {
+            "type": "object",
+            "properties": {
+              "contains_dry_ice": {"type":"boolean"},
+              "weight": {"type":"string"}
+            }
+          },
+          "fda_product_code": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "fulfillment_center": {"type":"string"},
+          "insurance": {
+            "type": "object",
+            "properties": {
+              "amount": {"type":"string"},
+              "content": {"type":"string"},
+              "currency": {"type":"string"},
+              "provider": {"type":"string"}
+            }
+          },
+          "invoice_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "is_return": {"type":"boolean"},
+          "lasership_attrs": {"type":"array","items":{"type":"string"}},
+          "lasership_declared_value": {"type":"string"},
+          "manifest_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "model_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "part_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "po_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "preferred_delivery_timeframe": {"type":"string"},
+          "premium": {"type":"boolean"},
+          "production_code": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "purchase_request_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "qr_code_requested": {"type":"boolean"},
+          "reference_1": {"type":"string"},
+          "reference_2": {"type":"string"},
+          "request_retail_rates": {"type":"boolean"},
+          "return_service_type": {"type":"string"},
+          "rma_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "salesperson_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "saturday_delivery": {"type":"boolean"},
+          "serial_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "signature_confirmation": {"type":"string"},
+          "store_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "transaction_reference_number": {
+            "type": "object",
+            "properties": {
+              "prefix": {"type":"string"},
+              "ref_sort": {"type":"integer"},
+              "value": {"type":"string"}
+            }
+          },
+          "usmca_eligible": {"type":"boolean"}
+        }
+      },
+      "metadata": {"type":"string"},
+      "parcels": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "distance_unit": {"type":"string"},
+            "extra": {
+              "type": "object",
+              "properties": {
+                "COD": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {"type":"string"},
+                    "currency": {"type":"string"},
+                    "payment_method": {"type":"string"}
+                  }
+                },
+                "insurance": {
+                  "type": "object",
+                  "properties": {
+                    "amount": {"type":"string"},
+                    "content": {"type":"string"},
+                    "currency": {"type":"string"},
+                    "provider": {"type":"string"}
+                  }
+                },
+                "reference_1": {"type":"string"},
+                "reference_2": {"type":"string"}
+              }
+            },
+            "height": {"type":"string"},
+            "length": {"type":"string"},
+            "mass_unit": {"type":"string"},
+            "metadata": {"type":"string"},
+            "template": {"type":"string"},
+            "weight": {"type":"string"},
+            "width": {"type":"string"}
+          },
+          "required": ["mass_unit","weight"]
+        }
+      },
+      "shipment_date": {"type":"string"}
+    },
+    "required": ["address_from","address_to","parcels"]
+  },
+  "AddShipmentsToBatch": {
+    "type": "object",
+    "properties": {
+      "items": {
+        "type": "array",
+        "properties": {
+          "BatchId": {"type":"string"},
+          "body": {}
+        },
+        "items": {
+          "type": "object",
+          "properties": {
+            "carrier_account": {"type":"string"},
+            "metadata": {"type":"string"},
+            "servicelevel_token": {"type":"string"},
+            "shipment": {
+              "type": "object",
+              "properties": {
+                "address_from": {
+                  "type": "object",
+                  "properties": {
+                    "city": {"type":"string"},
+                    "company": {"type":"string"},
+                    "country": {"type":"string"},
+                    "email": {"type":"string"},
+                    "is_residential": {"type":"boolean"},
+                    "name": {"type":"string"},
+                    "phone": {"type":"string"},
+                    "state": {"type":"string"},
+                    "street1": {"type":"string"},
+                    "street2": {"type":"string"},
+                    "zip": {"type":"string"}
+                  },
+                  "required": ["city","country","name","state","street1","zip"]
+                },
+                "address_return": {
+                  "type": "object",
+                  "properties": {
+                    "city": {"type":"string"},
+                    "company": {"type":"string"},
+                    "country": {"type":"string"},
+                    "email": {"type":"string"},
+                    "is_residential": {"type":"boolean"},
+                    "name": {"type":"string"},
+                    "phone": {"type":"string"},
+                    "state": {"type":"string"},
+                    "street1": {"type":"string"},
+                    "street2": {"type":"string"},
+                    "zip": {"type":"string"}
+                  },
+                  "required": ["city","country","name","state","street1","zip"]
+                },
+                "address_to": {
+                  "type": "object",
+                  "properties": {
+                    "city": {"type":"string"},
+                    "company": {"type":"string"},
+                    "country": {"type":"string"},
+                    "email": {"type":"string"},
+                    "is_residential": {"type":"boolean"},
+                    "name": {"type":"string"},
+                    "phone": {"type":"string"},
+                    "state": {"type":"string"},
+                    "street1": {"type":"string"},
+                    "street2": {"type":"string"},
+                    "zip": {"type":"string"}
+                  },
+                  "required": ["city","country","name","state","street1","zip"]
+                },
+                "async": {"type":"boolean"},
+                "carrier_accounts": {"type":"array","items":{"type":"string"}},
+                "customs_declaration": {
+                  "type": "object",
+                  "properties": {
+                    "address_importer": {
+                      "type": "object",
+                      "properties": {
+                        "city": {"type":"string"},
+                        "company": {"type":"string"},
+                        "country": {"type":"string"},
+                        "email": {"type":"string"},
+                        "is_residential": {"type":"boolean"},
+                        "name": {"type":"string"},
+                        "phone": {"type":"string"},
+                        "state": {"type":"string"},
+                        "street1": {"type":"string"},
+                        "street2": {"type":"string"},
+                        "street3": {"type":"string"},
+                        "street_no": {"type":"string"},
+                        "zip": {"type":"string"}
+                      }
+                    },
+                    "aes_itn": {"type":"string"},
+                    "b13a_filing_option": {"type":"string"},
+                    "b13a_number": {"type":"string"},
+                    "certificate": {"type":"string"},
+                    "certify": {"type":"boolean"},
+                    "certify_signer": {"type":"string"},
+                    "commercial_invoice": {"type":"boolean"},
+                    "contents_explanation": {"type":"string"},
+                    "contents_type": {"type":"string"},
+                    "disclaimer": {"type":"string"},
+                    "duties_payor": {
+                      "type": "object",
+                      "properties": {
+                        "account": {"type":"string"},
+                        "address": {
+                          "type": "object",
+                          "properties": {
+                            "country": {"type":"string"},
+                            "name": {"type":"string"},
+                            "zip": {"type":"string"}
+                          }
+                        },
+                        "type": {"type":"string"}
+                      }
+                    },
+                    "eel_pfc": {"type":"string"},
+                    "exporter_identification": {
+                      "type": "object",
+                      "properties": {
+                        "eori_number": {"type":"string"},
+                        "tax_id": {
+                          "type": "object",
+                          "properties": {
+                            "number": {"type":"string"},
+                            "type": {"type":"string"}
+                          }
+                        }
+                      }
+                    },
+                    "exporter_reference": {"type":"string"},
+                    "importer_reference": {"type":"string"},
+                    "incoterm": {"type":"string"},
+                    "invoice": {"type":"string"},
+                    "is_vat_collected": {"type":"boolean"},
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "description": {"type":"string"},
+                          "eccn_ear99": {"type":"string"},
+                          "hs_code": {"type":"string"},
+                          "mass_unit": {"type":"string"},
+                          "metadata": {"type":"string"},
+                          "net_weight": {"type":"string"},
+                          "origin_country": {"type":"string"},
+                          "quantity": {"type":"integer"},
+                          "sku_code": {"type":"string"},
+                          "tariff_number": {"type":"string"},
+                          "value_amount": {"type":"string"},
+                          "value_currency": {"type":"string"}
+                        },
+                        "required": ["description","mass_unit","net_weight","origin_country","quantity","value_amount","value_currency"]
+                      }
+                    },
+                    "license": {"type":"string"},
+                    "metadata": {"type":"string"},
+                    "non_delivery_option": {"type":"string"},
+                    "notes": {"type":"string"},
+                    "test": {"type":"boolean"}
+                  },
+                  "required": ["certify","certify_signer","contents_type","items","non_delivery_option"]
+                },
+                "extra": {
+                  "type": "object",
+                  "properties": {
+                    "COD": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {"type":"string"},
+                        "currency": {"type":"string"},
+                        "payment_method": {"type":"string"}
+                      }
+                    },
+                    "accounts_receivable_customer_account": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "alcohol": {
+                      "type": "object",
+                      "properties": {
+                        "contains_alcohol": {"type":"boolean"},
+                        "recipient_type": {"type":"string"}
+                      }
+                    },
+                    "ancillary_endorsement": {"type":"string"},
+                    "appropriation_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "authority_to_leave": {"type":"boolean"},
+                    "bill_of_lading_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "billing": {
+                      "type": "object",
+                      "properties": {
+                        "account": {"type":"string"},
+                        "country": {"type":"string"},
+                        "participation_code": {"type":"string"},
+                        "type": {"type":"string"},
+                        "zip": {"type":"string"}
+                      }
+                    },
+                    "bypass_address_validation": {"type":"boolean"},
+                    "carbon_neutral": {"type":"boolean"},
+                    "carrier_hub_id": {"type":"string"},
+                    "carrier_hub_travel_time": {"type":"integer"},
+                    "cod_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "container_type": {"type":"string"},
+                    "critical_pull_time": {"type":"string"},
+                    "customer_branch": {"type":"string"},
+                    "customer_reference": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "dangerous_goods": {
+                      "type": "object",
+                      "properties": {
+                        "biological_material": {
+                          "type": "object",
+                          "properties": {
+                            "contains": {"type":"boolean"}
+                          }
+                        },
+                        "contains": {"type":"boolean"},
+                        "lithium_batteries": {
+                          "type": "object",
+                          "properties": {
+                            "contains": {"type":"boolean"}
+                          }
+                        }
+                      }
+                    },
+                    "dangerous_goods_code": {"type":"string"},
+                    "dealer_order_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "delivery_instructions": {"type":"string"},
+                    "dept_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "dry_ice": {
+                      "type": "object",
+                      "properties": {
+                        "contains_dry_ice": {"type":"boolean"},
+                        "weight": {"type":"string"}
+                      }
+                    },
+                    "fda_product_code": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "fulfillment_center": {"type":"string"},
+                    "insurance": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {"type":"string"},
+                        "content": {"type":"string"},
+                        "currency": {"type":"string"},
+                        "provider": {"type":"string"}
+                      }
+                    },
+                    "invoice_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "is_return": {"type":"boolean"},
+                    "lasership_attrs": {"type":"array","items":{"type":"string"}},
+                    "lasership_declared_value": {"type":"string"},
+                    "manifest_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "model_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "part_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "po_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "preferred_delivery_timeframe": {"type":"string"},
+                    "premium": {"type":"boolean"},
+                    "production_code": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "purchase_request_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "qr_code_requested": {"type":"boolean"},
+                    "reference_1": {"type":"string"},
+                    "reference_2": {"type":"string"},
+                    "request_retail_rates": {"type":"boolean"},
+                    "return_service_type": {"type":"string"},
+                    "rma_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "salesperson_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "saturday_delivery": {"type":"boolean"},
+                    "serial_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "signature_confirmation": {"type":"string"},
+                    "store_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "transaction_reference_number": {
+                      "type": "object",
+                      "properties": {
+                        "prefix": {"type":"string"},
+                        "ref_sort": {"type":"integer"},
+                        "value": {"type":"string"}
+                      }
+                    },
+                    "usmca_eligible": {"type":"boolean"}
+                  }
+                },
+                "metadata": {"type":"string"},
+                "parcels": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "distance_unit": {"type":"string"},
+                      "extra": {
+                        "type": "object",
+                        "properties": {
+                          "COD": {
+                            "type": "object",
+                            "properties": {
+                              "amount": {"type":"string"},
+                              "currency": {"type":"string"},
+                              "payment_method": {"type":"string"}
+                            }
+                          },
+                          "insurance": {
+                            "type": "object",
+                            "properties": {
+                              "amount": {"type":"string"},
+                              "content": {"type":"string"},
+                              "currency": {"type":"string"},
+                              "provider": {"type":"string"}
+                            }
+                          },
+                          "reference_1": {"type":"string"},
+                          "reference_2": {"type":"string"}
+                        }
+                      },
+                      "height": {"type":"string"},
+                      "length": {"type":"string"},
+                      "mass_unit": {"type":"string"},
+                      "metadata": {"type":"string"},
+                      "template": {"type":"string"},
+                      "weight": {"type":"string"},
+                      "width": {"type":"string"}
+                    },
+                    "required": ["mass_unit","weight"]
+                  }
+                },
+                "shipment_date": {"type":"string"}
+              },
+              "required": ["address_from","address_to","parcels"]
+            }
+          },
+          "required": ["shipment"]
+        }
+      }
+    }
+  },
+  "RemoveShipmentsFromBatch": {
+    "type": "object",
+    "properties": {
+      "items": {
+        "type": "array",
+        "properties": {
+          "BatchId": {"type":"string"},
+          "body": {}
+        },
+        "items": {"type":"string"}
+      }
+    }
+  },
+  "GetShipment": {
+    "type": "object",
+    "properties": {
+      "ShipmentId": {"type":"string"}
+    },
+    "required": ["ShipmentId"]
+  },
+  "ListShipments": {
+    "type": "object",
+    "properties": {
+      "object_created_gt": {"type":"string"},
+      "object_created_gte": {"type":"string"},
+      "object_created_lt": {"type":"string"},
+      "object_created_lte": {"type":"string"},
+      "page": {"type":"integer"},
+      "page_token": {"type":"string"},
+      "results": {"type":"integer"}
+    }
+  },
+  "ListShipmentRates": {
+    "type": "object",
+    "properties": {
+      "ShipmentId": {"type":"string"},
+      "page": {"type":"integer"},
+      "results": {"type":"integer"}
+    },
+    "required": ["ShipmentId"]
+  },
+  "ListShipmentRatesByCurrencyCode": {
+    "type": "object",
+    "properties": {
+      "CurrencyCode": {"type":"string"},
+      "ShipmentId": {"type":"string"},
+      "page": {"type":"integer"},
+      "results": {"type":"integer"}
+    },
+    "required": ["CurrencyCode","ShipmentId"]
+  },
+  "CreateShippoAccount": {
+    "type": "object",
+    "properties": {
+      "company_name": {"type":"string"},
+      "email": {"type":"string"},
+      "first_name": {"type":"string"},
+      "last_name": {"type":"string"}
+    },
+    "required": ["company_name","email","first_name","last_name"]
+  },
+  "UpdateShippoAccount": {
+    "type": "object",
+    "properties": {
+      "ShippoAccountId": {"type":"string"},
+      "company_name": {"type":"string"},
+      "email": {"type":"string"},
+      "first_name": {"type":"string"},
+      "last_name": {"type":"string"}
+    },
+    "required": ["ShippoAccountId","company_name","email","first_name","last_name"]
+  },
+  "GetShippoAccount": {
+    "type": "object",
+    "properties": {
+      "ShippoAccountId": {"type":"string"}
+    },
+    "required": ["ShippoAccountId"]
+  },
+  "ListShippoAccounts": {
+    "type": "object",
+    "properties": {
+      "page": {"type":"integer"},
+      "results": {"type":"integer"}
+    }
+  },
+  "CreateTrack": {
+    "type": "object",
+    "properties": {
+      "carrier": {"type":"string"},
+      "metadata": {"type":"string"},
+      "tracking_number": {"type":"string"}
+    },
+    "required": ["carrier","tracking_number"]
+  },
+  "GetTrack": {
+    "type": "object",
+    "properties": {
+      "Carrier": {"type":"string"},
+      "TrackingNumber": {"type":"string"}
+    },
+    "required": ["Carrier","TrackingNumber"]
+  },
+  "CreateTransaction": {
+    "type": "object",
+    "properties": {
+      "async": {"type":"boolean"},
+      "label_file_type": {"type":"string"},
+      "metadata": {"type":"string"},
+      "order": {"type":"string"},
+      "rate": {"type":"string"}
+    },
+    "required": ["rate"]
+  },
+  "GetTransaction": {
+    "type": "object",
+    "properties": {
+      "TransactionId": {"type":"string"}
+    },
+    "required": ["TransactionId"]
+  },
+  "ListTransactions": {
+    "type": "object",
+    "properties": {
+      "object_created_gt": {"type":"string"},
+      "object_created_gte": {"type":"string"},
+      "object_created_lt": {"type":"string"},
+      "object_created_lte": {"type":"string"},
+      "object_status": {"type":"string"},
+      "page": {"type":"integer"},
+      "rate": {"type":"string"},
+      "results": {"type":"integer"},
+      "tracking_status": {"type":"string"}
+    }
+  },
+  "createWebhook": {
+    "type": "object",
+    "properties": {
+      "active": {"type":"boolean"},
+      "event": {"type":"string"},
+      "is_test": {"type":"boolean"},
+      "url": {"type":"string"}
+    },
+    "required": ["event","url"]
+  },
+  "updateWebhook": {
+    "type": "object",
+    "properties": {
+      "active": {"type":"boolean"},
+      "event": {"type":"string"},
+      "is_test": {"type":"boolean"},
+      "url": {"type":"string"},
+      "webhookId": {"type":"string"}
+    },
+    "required": ["event","url","webhookId"]
+  },
+  "deleteWebhook": {
+    "type": "object",
+    "properties": {
+      "webhookId": {"type":"string"}
+    },
+    "required": ["webhookId"]
+  },
+  "getWebhook": {
+    "type": "object",
+    "properties": {
+      "webhookId": {"type":"string"}
+    },
+    "required": ["webhookId"]
+  },
+  "listWebhooks": {
+    "type": "object",
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      }
+    }
+  },
+  "InitiateOauth2Signin": {
+    "type": "object",
+    "properties": {
+      "CarrierAccountObjectId": {"type":"string"},
+      "redirect_uri": {"type":"string"},
+      "state": {"type":"string"}
+    },
+    "required": ["CarrierAccountObjectId","redirect_uri"]
+  }
+}
