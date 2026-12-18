@@ -1,0 +1,50 @@
+name: MCP Registry listing check
+
+# Runs the MCP Registry publish plan (scripts/mcp-registry-plan.js) on pull
+# requests that change the listing or the bridge version, so a server.json
+# that could never publish fails here and not after merge (for example a
+# listing change that reuses a version the registry already has).
+#
+# Read-only and secret-free: it only reads the public MCP Registry and npm.
+# Publishing happens in publish-mcp-registry.yml, which never runs for pull
+# requests. "wait" (the bridge version is not on npm yet) passes.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'server.json'
+      - 'tools/modelcontextprotocol/package.json'
+      - 'scripts/mcp-registry-plan.js'
+      - 'scripts/install-mcp-publisher.sh'
+      - '.github/workflows/check-mcp-registry.yml'
+      - '.github/workflows/publish-mcp-registry.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Install mcp-publisher (pinned, checksum-checked)
+        # The same installer the publish job uses, so a bad pin fails here.
+        run: bash scripts/install-mcp-publisher.sh "$RUNNER_TEMP/mcp-publisher"
+
+      - name: Validate server.json with the registry
+        run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" validate server.json'
+
+      - name: Decide what merging would do
+        run: node scripts/mcp-registry-plan.js

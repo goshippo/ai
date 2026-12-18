@@ -31,6 +31,7 @@
     "test:antigravity-plugin": "node --test tests/antigravity-plugin.test.js",
     "check:server-json": "node scripts/check-server-json.js",
     "test:server-json": "node --test tests/server-json.test.js",
+    "test:mcp-registry-plan": "node --test tests/mcp-registry-plan.test.js",
     "check:codex-plugin": "node scripts/check-codex-plugin.js",
     "test:codex-plugin": "node --test tests/codex-plugin.test.js",
     "test:clawhub-bundle": "node --test tests/clawhub-bundle.test.js",
@@ -39,6 +40,6 @@
     "test:claude-plugin-listing": "node --test tests/claude-plugin-listing.test.js",
     "test:sign-in": "node --test tests/sign-in.test.js",
     "test:skill-guidance": "node --test tests/skill-guidance.test.js",
-    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json && npm run check:codex-plugin && npm run test:codex-plugin && npm run test:clawhub-bundle && npm run test:skill-references && npm run test:brand-icons && npm run test:claude-plugin-listing && npm run test:sign-in && npm run test:skill-guidance"
+    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json && npm run test:mcp-registry-plan && npm run check:codex-plugin && npm run test:codex-plugin && npm run test:clawhub-bundle && npm run test:skill-references && npm run test:brand-icons && npm run test:claude-plugin-listing && npm run test:sign-in && npm run test:skill-guidance"
   }
 }

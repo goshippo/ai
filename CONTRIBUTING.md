@@ -99,9 +99,22 @@ Bump it manually when the ClawHub-published content changes (whether the change 
 
 ### MCP Registry server.json version (decoupled)
 
-The root `server.json` `version` is the **registry listing's** version on the official MCP Registry (registry.modelcontextprotocol.io), independent of `package.json:version` (same decoupling as the ClawHub bundle). Bump it only when the listing content itself changes (server name, description, icon, websiteUrl, remotes, or the `packages` entry for the local bridge), then re-publish with `mcp-publisher publish`. The registry rejects a re-publish under a version it already has, so every listing change needs a bump. Skill and plugin releases do not require a registry republish, and bumping `package.json:version` must not touch `server.json`.
+The root `server.json` `version` is the **registry listing's** version on the official MCP Registry (registry.modelcontextprotocol.io), independent of `package.json:version` (same decoupling as the ClawHub bundle). Bump it only when the listing content itself changes (server name, description, icon, websiteUrl, remotes, or the `packages` entry for the local bridge). The registry rejects a re-publish under a version it already has, so every listing change needs a bump. Skill and plugin releases do not require a registry republish, and bumping `package.json:version` must not touch `server.json`.
 
-The `packages` entry must name the bridge version that is on npm. `scripts/check-server-json.js` (part of `npm test`) fails when that version differs from `tools/modelcontextprotocol/package.json:version`, or when the listed remotes and the URL in the Claude plugin's `.mcp.json` are not the same set. The Validate workflow also checks `server.json` against the registry's published JSON-Schema. So a bridge release also means: set the `packages` version in `server.json`, bump the listing `version`, and re-publish once the npm release is live.
+The `packages` entry must name the bridge version that is on npm. `scripts/check-server-json.js` (part of `npm test`) fails when that version differs from `tools/modelcontextprotocol/package.json:version`, or when the listed remotes and the URL in the Claude plugin's `.mcp.json` are not the same set. The Validate workflow also checks `server.json` against the registry's published JSON-Schema. So a bridge release also means: set the `packages` version in `server.json` and bump the listing `version` in the same PR.
+
+**Publishing is automatic.** `.github/workflows/publish-mcp-registry.yml` publishes `server.json` after it changes on main, and again once a day, as soon as `scripts/mcp-registry-plan.js` says so:
+
+| Plan | When | What happens |
+|---|---|---|
+| `skip` | The registry already has this version with this content | Nothing; the run is green |
+| `wait` | A bridge version `server.json` lists is not npm's `latest` yet | A warning on the run; the daily run checks again after the npm release. Seven days after `server.json` changed on main, a wait becomes an `error` |
+| `publish` | A new listing version and every npm package it lists is live | The publish job logs in with the shippo.com key and publishes, but only if the run's commit is still the tip of main |
+| `error` | The version is on the registry with other content or was deleted there, a newer listing version is there, `server.json` has a top-level field the registry schema does not define (mcp-publisher would drop it), npm `latest` is past the listed bridge, the bridge is deprecated or names another server, or a wait passed seven days | The run fails; fix `server.json` or release the bridge |
+
+`check-mcp-registry.yml` runs the same plan on pull requests that touch `server.json` or the bridge version, so an `error` shows up before merge. To run the plan yourself: `node scripts/mcp-registry-plan.js` (it reads only the public registry and npm).
+
+The shippo.com DNS signing key is the `MCP_REGISTRY_PRIVATE_KEY` secret of the `mcp-registry-publish` GitHub environment, which only main can deploy to. That branch rule is what keeps the key from other branches (a manual run uses the workflow file of the branch it is run on), so never add the key as a repository or organization secret. Only the publish job uses it, and no workflow runs it for pull requests. `mcp-publisher` is pinned by version and SHA-256 in `scripts/install-mcp-publisher.sh`; to move to a newer release, update both from the release's checksums file.
 
 ## Adding a new skill
 

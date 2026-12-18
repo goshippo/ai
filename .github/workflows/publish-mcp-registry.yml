@@ -1,0 +1,171 @@
+name: Publish MCP Registry listing
+
+# Publishes the root server.json to the official MCP Registry
+# (registry.modelcontextprotocol.io) as com.shippo/shippo-mcp.
+#
+# Triggers:
+#   - push to main that changes server.json, the plan script, the installer
+#     or this workflow.
+#   - daily: the bridge (@shippo/shippo-mcp) reaches npm by hand after its
+#     release, so a server.json change that merged first waits here until
+#     npm's `latest` is the bridge version it lists.
+#   - workflow_dispatch.
+# There is no pull_request trigger; check-mcp-registry.yml runs the same plan
+# on pull requests, without the key. workflow_dispatch runs this file as it is
+# on the branch picked, so the job conditions below are not what keeps the key
+# safe: the mcp-registry-publish environment is. Its deployment branch rule
+# admits main only, and main takes changes only through reviewed pull
+# requests.
+#
+# Jobs:
+#   plan     no secrets, read-only. Checks server.json against the repo,
+#            validates it with the registry, then decides skip / wait /
+#            publish / error (scripts/mcp-registry-plan.js). "error" fails
+#            the run; "skip" ends it green; "wait" ends it green with a
+#            warning, and turns into "error" a week after server.json
+#            changed on main.
+#   publish  only when the plan says publish, only for main, and only while
+#            this run's commit is still the tip of main (a re-run of an old
+#            run never publishes old content). The shippo.com DNS signing key
+#            is the MCP_REGISTRY_PRIVATE_KEY secret of the mcp-registry-publish
+#            environment. It is written to a 0600 file for the login and
+#            deleted right after.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server.json'
+      - 'scripts/mcp-registry-plan.js'
+      - 'scripts/install-mcp-publisher.sh'
+      - '.github/workflows/publish-mcp-registry.yml'
+  schedule:
+    - cron: '23 14 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # One registry publish at a time; never cancel one that has started.
+  group: publish-mcp-registry
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan
+    if: github.repository == 'goshippo/ai'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history, so the plan can tell how long a wait has lasted
+          # (when server.json last changed on main).
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Check server.json against what the repo ships
+        run: node scripts/check-server-json.js
+
+      - name: Install mcp-publisher (pinned, checksum-checked)
+        run: bash scripts/install-mcp-publisher.sh "$RUNNER_TEMP/mcp-publisher"
+
+      - name: Validate server.json with the registry
+        run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" validate server.json'
+
+      - name: Decide
+        id: plan
+        run: node scripts/mcp-registry-plan.js
+
+  publish:
+    name: Publish
+    needs: plan
+    if: needs.plan.outputs.action == 'publish' && github.repository == 'goshippo/ai' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: mcp-registry-publish
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Install mcp-publisher (pinned, checksum-checked)
+        run: bash scripts/install-mcp-publisher.sh "$RUNNER_TEMP/mcp-publisher"
+
+      - name: Check this commit is still the tip of main
+        # A re-run keeps its original commit; never publish content that main
+        # has moved past. The next push or daily run handles the newer commit.
+        id: head
+        run: |
+          tip="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)"
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=MCP Registry::main is at ${tip:-unknown}, this run is for ${GITHUB_SHA}; not publishing"
+          fi
+
+      - name: Decide again
+        # Another run may have published since the plan job ran.
+        if: steps.head.outputs.current == 'true'
+        id: plan
+        run: node scripts/mcp-registry-plan.js
+
+      - name: Log in with the shippo.com DNS key
+        if: steps.plan.outputs.action == 'publish'
+        env:
+          MCP_REGISTRY_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
+        run: |
+          if [ -z "$MCP_REGISTRY_PRIVATE_KEY" ]; then
+            echo "MCP_REGISTRY_PRIVATE_KEY is not set in the mcp-registry-publish environment" >&2
+            exit 1
+          fi
+          umask 077
+          key_file="$RUNNER_TEMP/mcp-registry-key"
+          printf '%s' "$MCP_REGISTRY_PRIVATE_KEY" > "$key_file"
+          status=0
+          "$RUNNER_TEMP/mcp-publisher/mcp-publisher" login dns \
+            --domain shippo.com --algorithm ecdsap384 --private-key-file "$key_file" || status=$?
+          rm -f "$key_file"
+          exit "$status"
+
+      - name: Publish server.json
+        if: steps.plan.outputs.action == 'publish'
+        # --skip-existing: if the same content went out in the meantime, end
+        # green; the next step still checks what the registry holds.
+        run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" publish --skip-existing server.json'
+
+      - name: Confirm the registry lists it as latest
+        if: steps.plan.outputs.action == 'publish'
+        run: |
+          for _ in 1 2 3; do
+            if node scripts/mcp-registry-plan.js --expect-published; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+
+      - name: Log out
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/mcp-registry-key"
+          if [ -x "$RUNNER_TEMP/mcp-publisher/mcp-publisher" ]; then
+            "$RUNNER_TEMP/mcp-publisher/mcp-publisher" logout || true
+          fi
