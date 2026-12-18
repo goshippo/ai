@@ -8,7 +8,7 @@
 
 *Editing this skill? Edit [`SKILL.md`](SKILL.md): that's the contract the assistant loads. This README is human-facing orientation only; don't duplicate canonical facts here.*
 
-Purchase domestic and international shipping labels via the Shippo API. **Every call to `CreateTransaction` requires explicit user confirmation**: the skill summarizes carrier, service, cost, ETA, and origin/destination, then waits for an explicit go-ahead before charging. Domestic labels follow `CreateShipment` -> rate selection -> `CreateTransaction` -> status check (`SUCCESS`/`QUEUED`/`ERROR`). International labels add a customs leg up front: the customs items go inline in a customs declaration, which goes inline in the shipment's `customs_declaration` (the hosted MCP does not accept customs object_ids there). Labels default to `PDF_4x6`; other formats (`PDF_A4`, `ZPLII` for Zebra printers, `PNG`, etc.) are selectable per purchase. Return labels reuse the same flow with `address_from` and `address_to` swapped, and labels are voided through `CreateRefund` (eligibility varies by carrier). **Every refund is confirmed with the user first** (see the Refund Confirmation Gate in SKILL.md).
+Purchase domestic and international shipping labels via the Shippo API. **Every call to `CreateTransaction` requires explicit user confirmation**: the skill summarizes carrier, service, cost, ETA, and origin/destination, then waits for an explicit go-ahead before charging. Domestic labels follow `CreateShipment` -> rate selection -> `CreateTransaction` -> status check (`SUCCESS`/`QUEUED`/`ERROR`). International labels add a customs leg up front: the customs items go inline in a customs declaration, which goes inline in the shipment's `customs_declaration` (the hosted MCP does not accept customs object_ids there). A label format is sent only when the user asks for one, otherwise Shippo uses the default saved in the account's label settings; formats (`PDF_4x6`, `PDF_A4`, `ZPLII` for Zebra printers, `PNG`, etc.) are selectable per purchase. Return labels reuse the same flow with `address_from` and `address_to` swapped, and labels are voided through `CreateRefund` (eligibility varies by carrier). **Every refund is confirmed with the user first** (see the Refund Confirmation Gate in SKILL.md).
 
 ## When to use
 
@@ -28,7 +28,7 @@ Purchase domestic and international shipping labels via the Shippo API. **Every 
 
 - "Buy a USPS Priority Mail label from 350 5th Ave NYC to 1 Hacker Way Menlo Park, 2lb package"
 - "Ship 2 books worth $30 internationally from California to London"
-- "Create a return label for tracking 9400111899223100001234"
+- "Create a return label for tracking 9400111899223100001236"
 - "Void this label: txn_abc123"
 - "Create an order for 3 line items, buy its label, and tell me where to download the packing slip"
 

@@ -115,6 +115,8 @@ codex plugin add shippo@shippo   # install the "shippo" plugin
 codex mcp login shippo           # authorize the remote MCP over OAuth
 ```
 
+In the ChatGPT desktop app, sign in from **Settings > MCP servers** (select **Authenticate** next to the Shippo server); in the Codex IDE extension, from the gear menu > **MCP servers** > **Authenticate**.
+
 See [`providers/codex/plugin/`](/providers/codex/plugin) for details. (To pull just the skill content without the plugin, Codex's `skill-installer` can also install a single `providers/codex/plugin/skills/<name>` directory.)
 
 ### Google Antigravity
@@ -127,7 +129,7 @@ agy plugin install ./ai/providers/antigravity/plugin   # install the "shippo" pl
 agy plugin list                                         # confirm it is installed and enabled
 ```
 
-The Shippo server then waits for a one-time sign-in, which you start: in the App, click Authenticate next to the Shippo server under Customizations > Installed > MCP Servers; in the CLI, run `/mcp`, select the Shippo server marked `[Auth Needed]`, and choose Authenticate. Complete the sign-in in your browser, then paste the authorization code back into Antigravity. No API key to copy.
+The Shippo server then waits for a one-time sign-in, which you start: in the App, click Authenticate next to the Shippo server under Customizations > Installed > MCP Servers; in the CLI, run `/mcp`, select the Shippo server marked `[Auth Needed]`, and choose Authenticate (or open `/plugin`, expand shippo under Installed, and choose Sign in). Complete the sign-in in your browser, then paste the authorization code back into Antigravity. No API key to copy.
 
 To add only the MCP server without the skills, run `agy mcp add --type http shippo https://mcp.shippo.com`, or add it to `~/.gemini/config/mcp_config.json` (or a workspace's `.agents/mcp_config.json`):
 
@@ -154,6 +156,8 @@ openclaw skills install @shippo/shippo
 ### Claude apps (claude.ai / Desktop / Cowork)
 
 The Claude apps load the plugin as a single ZIP. `shippo-plugin.zip` (the whole plugin: manifest, OAuth MCP config, and all skills) is attached to every plugin release (`v<version>`) on [GitHub Releases](https://github.com/goshippo/ai/releases). Download it and add it via the app's Plugins UI. A Team/Enterprise admin can provision it org-wide in one step: Organization settings → Plugins → upload `shippo-plugin.zip` → set "Installed by default" (or assign to a group), and all skills become available to members. (Code execution must be enabled in Organization settings.)
+
+After adding the plugin, connect Shippo once: open **Customize > Connectors**, find the Shippo connector and select **Connect**, then sign in with your Shippo account. On Team and Enterprise plans an Owner adds the connector first; each member then connects their own account.
 
 To build the ZIP locally: `npm run build:app-plugin` (output in `dist/app-plugin/`).
 
