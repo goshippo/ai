@@ -10,20 +10,26 @@ name: Publish MCP Registry listing
 #     release, so a server.json change that merged first waits here until
 #     npm's `latest` is the bridge version it lists.
 #   - workflow_dispatch.
-# There is no pull_request trigger, so code from a pull request never runs in
-# this workflow. check-mcp-registry.yml runs the same plan on pull requests,
-# without the key.
+# There is no pull_request trigger; check-mcp-registry.yml runs the same plan
+# on pull requests, without the key. workflow_dispatch runs this file as it is
+# on the branch picked, so the job conditions below are not what keeps the key
+# safe: the mcp-registry-publish environment is. Its deployment branch rule
+# admits main only, and main takes changes only through reviewed pull
+# requests.
 #
 # Jobs:
 #   plan     no secrets, read-only. Checks server.json against the repo,
 #            validates it with the registry, then decides skip / wait /
 #            publish / error (scripts/mcp-registry-plan.js). "error" fails
-#            the run; "wait" and "skip" end it green.
-#   publish  only when the plan says publish, only for main. The shippo.com
-#            DNS signing key is the MCP_REGISTRY_PRIVATE_KEY secret of the
-#            mcp-registry-publish environment, whose deployment branch rule
-#            admits main only. The key is written to a 0600 file for the
-#            login and deleted right after.
+#            the run; "skip" ends it green; "wait" ends it green with a
+#            warning, and turns into "error" a week after server.json
+#            changed on main.
+#   publish  only when the plan says publish, only for main, and only while
+#            this run's commit is still the tip of main (a re-run of an old
+#            run never publishes old content). The shippo.com DNS signing key
+#            is the MCP_REGISTRY_PRIVATE_KEY secret of the mcp-registry-publish
+#            environment. It is written to a 0600 file for the login and
+#            deleted right after.
 
 on:
   push:
@@ -59,6 +65,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history, so the plan can tell how long a wait has lasted
+          # (when server.json last changed on main).
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -101,8 +110,22 @@ jobs:
       - name: Install mcp-publisher (pinned, checksum-checked)
         run: bash scripts/install-mcp-publisher.sh "$RUNNER_TEMP/mcp-publisher"
 
+      - name: Check this commit is still the tip of main
+        # A re-run keeps its original commit; never publish content that main
+        # has moved past. The next push or daily run handles the newer commit.
+        id: head
+        run: |
+          tip="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/main | cut -f1)"
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=MCP Registry::main is at ${tip:-unknown}, this run is for ${GITHUB_SHA}; not publishing"
+          fi
+
       - name: Decide again
         # Another run may have published since the plan job ran.
+        if: steps.head.outputs.current == 'true'
         id: plan
         run: node scripts/mcp-registry-plan.js
 
@@ -126,7 +149,9 @@ jobs:
 
       - name: Publish server.json
         if: steps.plan.outputs.action == 'publish'
-        run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" publish server.json'
+        # --skip-existing: if the same content went out in the meantime, end
+        # green; the next step still checks what the registry holds.
+        run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" publish --skip-existing server.json'
 
       - name: Confirm the registry lists it as latest
         if: steps.plan.outputs.action == 'publish'

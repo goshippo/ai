@@ -12,7 +12,11 @@ const {
   compareVersions,
   sameContent,
   writeOutputs,
+  fetchState,
+  WAIT_LIMIT_DAYS,
 } = require('../scripts/mcp-registry-plan.js');
+
+const DAY = 86400000;
 
 const NAME = 'com.example/example-mcp';
 const PKG = '@example/example-mcp';
@@ -88,6 +92,44 @@ test('a version already on the registry with different content is an error that 
   assert.equal(p.action, 'error');
   assert.match(p.reason, /already on the registry with different content/);
   assert.match(p.reason, /Bump "version"/);
+});
+
+test('a version that was deleted on the registry is an error, not a skip', () => {
+  const s = published101();
+  const p = plan({ srv: s, registry: [entry(s, { status: 'deleted', isLatest: false })] });
+  assert.equal(p.action, 'error');
+  assert.match(p.reason, /deleted/);
+});
+
+test('a top-level field the registry schema does not define is an error', () => {
+  const p = plan({ srv: server({ homepage: 'https://example.com' }) });
+  assert.equal(p.action, 'error');
+  assert.match(p.reason, /homepage/);
+});
+
+test('a wait within the limit stays a wait', () => {
+  const now = Date.UTC(2026, 11, 18);
+  const p = planRegistryPublish({
+    server: server(),
+    registryVersions: [entry(published101())],
+    npmPackuments: { [PKG]: packument({ latest: '3.0.4', versions: ['3.0.4'] }) },
+    waitingSinceMs: now - (WAIT_LIMIT_DAYS - 1) * DAY,
+    nowMs: now,
+  });
+  assert.equal(p.action, 'wait');
+});
+
+test('a wait past the limit becomes an error that names the days', () => {
+  const now = Date.UTC(2026, 11, 18);
+  const p = planRegistryPublish({
+    server: server(),
+    registryVersions: [entry(published101())],
+    npmPackuments: { [PKG]: packument({ latest: '3.0.4' }) },
+    waitingSinceMs: now - (WAIT_LIMIT_DAYS + 3) * DAY,
+    nowMs: now,
+  });
+  assert.equal(p.action, 'error');
+  assert.match(p.reason, new RegExp(`${WAIT_LIMIT_DAYS + 3} days after`));
 });
 
 test('a listing version older than one the registry has is an error', () => {
@@ -170,6 +212,9 @@ test('compareVersions orders releases, prereleases and multi-digit parts', () =>
   assert.ok(compareVersions('3.0.5-rc.1', '3.0.5') < 0);
   assert.ok(compareVersions('3.0.5', '3.0.5-rc.1') > 0);
   assert.ok(compareVersions('3.0.5-rc.1', '3.0.5-rc.2') < 0);
+  assert.ok(compareVersions('1.0.0-rc.10', '1.0.0-rc.9') > 0);
+  assert.ok(compareVersions('1.0.0-alpha', '1.0.0-alpha.1') < 0);
+  assert.ok(compareVersions('1.0.0-1', '1.0.0-alpha') < 0);
   assert.equal(compareVersions('1.0.1', '1.0.1'), 0);
   assert.throws(() => compareVersions('1.0', '1.0.0'));
 });
@@ -177,6 +222,62 @@ test('compareVersions orders releases, prereleases and multi-digit parts', () =>
 test('sameContent ignores key order but not values', () => {
   assert.ok(sameContent({ a: 1, b: [{ x: 1, y: 2 }] }, { b: [{ y: 2, x: 1 }], a: 1 }));
   assert.ok(!sameContent({ a: [1, 2] }, { a: [2, 1] }));
+});
+
+function fakeFetch(routes) {
+  const calls = [];
+  const impl = async url => {
+    calls.push(url);
+    const route = routes.find(([prefix]) => url.startsWith(prefix));
+    if (!route) throw new Error(`unexpected URL ${url}`);
+    const next = route[1].length > 1 ? route[1].shift() : route[1][0];
+    if (next instanceof Error) throw next;
+    return { status: next.status, ok: next.status >= 200 && next.status < 300, json: async () => next.body };
+  };
+  return { impl, calls };
+}
+
+const REGISTRY_URL = 'https://registry.modelcontextprotocol.io/v0.1/servers/com.example%2Fexample-mcp/versions';
+const NPM_URL = 'https://registry.npmjs.org/@example%2fexample-mcp';
+
+test('fetchState asks the registry for deleted versions too, and encodes the scoped npm name', async () => {
+  const { impl, calls } = fakeFetch([
+    [REGISTRY_URL, [{ status: 200, body: { servers: [entry(published101())] } }]],
+    [NPM_URL, [{ status: 200, body: packument() }]],
+  ]);
+  const state = await fetchState(server(), { fetchImpl: impl, retryDelayMs: 0 });
+  assert.equal(calls[0], `${REGISTRY_URL}?include_deleted=true`);
+  assert.equal(calls[1], NPM_URL);
+  assert.equal(state.registryVersions.length, 1);
+  assert.ok(state.npmPackuments[PKG]);
+});
+
+test('a 404 from the registry is an error, never an empty listing', async () => {
+  const { impl } = fakeFetch([[REGISTRY_URL, [{ status: 404, body: {} }]]]);
+  await assert.rejects(fetchState(server(), { fetchImpl: impl, retryDelayMs: 0 }), /HTTP 404/);
+});
+
+test('a 404 from npm means the package is not published, so the plan waits', async () => {
+  const { impl } = fakeFetch([
+    [REGISTRY_URL, [{ status: 200, body: { servers: [entry(published101())] } }]],
+    [NPM_URL, [{ status: 404, body: {} }]],
+  ]);
+  const state = await fetchState(server(), { fetchImpl: impl, retryDelayMs: 0 });
+  assert.deepEqual(state.npmPackuments, {});
+  assert.equal(planRegistryPublish({ server: server(), ...state }).action, 'wait');
+});
+
+test('a server error or a dropped connection is retried, then reported', async () => {
+  const flaky = fakeFetch([
+    [REGISTRY_URL, [new Error('socket hang up'), { status: 503, body: {} }, { status: 200, body: { servers: [] } }]],
+    [NPM_URL, [{ status: 200, body: packument() }]],
+  ]);
+  const state = await fetchState(server(), { fetchImpl: flaky.impl, retryDelayMs: 0 });
+  assert.deepEqual(state.registryVersions, []);
+  assert.equal(flaky.calls.filter(u => u.startsWith(REGISTRY_URL)).length, 3);
+
+  const down = fakeFetch([[REGISTRY_URL, [{ status: 503, body: {} }]]]);
+  await assert.rejects(fetchState(server(), { fetchImpl: down.impl, retryDelayMs: 0 }), /HTTP 503/);
 });
 
 test('isPublishedAsLatest needs the same content, active, and marked latest', () => {

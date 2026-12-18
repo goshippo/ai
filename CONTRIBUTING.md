@@ -108,13 +108,13 @@ The `packages` entry must name the bridge version that is on npm. `scripts/check
 | Plan | When | What happens |
 |---|---|---|
 | `skip` | The registry already has this version with this content | Nothing; the run is green |
-| `wait` | A bridge version `server.json` lists is not npm's `latest` yet | Nothing; the daily run checks again after the npm release |
-| `publish` | A new listing version and every npm package it lists is live | The publish job logs in with the shippo.com key and publishes |
-| `error` | The version is on the registry with other content, a newer listing version is there, npm `latest` is past the listed bridge, or the bridge is deprecated or names another server | The run fails; fix `server.json` |
+| `wait` | A bridge version `server.json` lists is not npm's `latest` yet | A warning on the run; the daily run checks again after the npm release. Seven days after `server.json` changed on main, a wait becomes an `error` |
+| `publish` | A new listing version and every npm package it lists is live | The publish job logs in with the shippo.com key and publishes, but only if the run's commit is still the tip of main |
+| `error` | The version is on the registry with other content or was deleted there, a newer listing version is there, `server.json` has a top-level field the registry schema does not define (mcp-publisher would drop it), npm `latest` is past the listed bridge, the bridge is deprecated or names another server, or a wait passed seven days | The run fails; fix `server.json` or release the bridge |
 
 `check-mcp-registry.yml` runs the same plan on pull requests that touch `server.json` or the bridge version, so an `error` shows up before merge. To run the plan yourself: `node scripts/mcp-registry-plan.js` (it reads only the public registry and npm).
 
-The shippo.com DNS signing key is the `MCP_REGISTRY_PRIVATE_KEY` secret of the `mcp-registry-publish` GitHub environment, which only main can deploy to. Only the publish job uses it, and that job never runs for pull requests. `mcp-publisher` is pinned by version and SHA-256 in `scripts/install-mcp-publisher.sh`; to move to a newer release, update both from the release's checksums file.
+The shippo.com DNS signing key is the `MCP_REGISTRY_PRIVATE_KEY` secret of the `mcp-registry-publish` GitHub environment, which only main can deploy to. That branch rule is what keeps the key from other branches (a manual run uses the workflow file of the branch it is run on), so never add the key as a repository or organization secret. Only the publish job uses it, and no workflow runs it for pull requests. `mcp-publisher` is pinned by version and SHA-256 in `scripts/install-mcp-publisher.sh`; to move to a newer release, update both from the release's checksums file.
 
 ## Adding a new skill
 
