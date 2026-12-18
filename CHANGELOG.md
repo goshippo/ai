@@ -25,6 +25,7 @@
 
 ### Added
 - `tests/skill-guidance.test.js` (`npm run test:skill-guidance`, part of `npm test`): one test per mistake above, plus one that fails when any generated provider copy still carries the old wording.
+- `tools/modelcontextprotocol/test/dist.e2e.test.ts` (part of the bridge's `npm test`, so it runs on every bridge PR): builds the bridge with its own tsup config and runs the built `dist/index.js` over stdio against a stub MCP server on 127.0.0.1. It fails when the four meta-tools or a tool call do not pass through unchanged, when an upstream request lacks the Bearer credential, the User-Agent marker or the account header, when an upstream 401 or 503 does not reach the client as an error, when the process does not exit with code 0 once stdin closes, or when the default OAuth mode does not send a stored token. No secrets and no network beyond loopback; HOME is a temp directory, so `~/.shippo-mcp` is never touched.
 
 ### Fixed (sign-in and listing)
 - ClawHub listing icon: 1.4.12 was published by the `Publish ClawHub bundle` workflow with `clawhub@0.19.0`, whose `skill publish` uploads text files only, so `assets/icon.png` was left out and the skill lost its icon on clawhub.ai (1.4.9 to 1.4.11, published by hand with 0.28.0, have it). The workflow now uses `clawhub@0.28.0`, passes the bundle folder as an absolute path (0.28.0 rejects a relative one), and after publishing checks that the new version lists `assets/icon.png` and `agents/openai.yaml`. 1.4.13 republishes the same content with the icon.
