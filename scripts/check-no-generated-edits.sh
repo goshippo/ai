@@ -103,6 +103,13 @@ knowledge_pack_generator_changed() {
   echo "$CHANGED_ALL" | grep -q '^scripts/build-knowledge-pack\.js$' && return 0 || return 1
 }
 
+# sync_script_changed: returns 0 if scripts/sync.js changed (per-mirror omits
+# and rewrites change the Claude mirror with no canonical edit; check-drift
+# enforces the content)
+sync_script_changed() {
+  echo "$CHANGED_ALL" | grep -q '^scripts/sync\.js$' && return 0 || return 1
+}
+
 canonical_reference_changed() {
   echo "$CHANGED_ALL" | grep -q '^skills/shippo/references/' && return 0 || return 1
 }
@@ -150,6 +157,13 @@ for file in $CHANGED_PROVIDERS; do
   # (c) Claude Code plugin shared references, explained by canonical references
   if echo "$file" | grep -qE '^providers/claude/plugin/skills/shippo/references/'; then
     if canonical_reference_changed; then
+      continue
+    fi
+  fi
+
+  # (c-sync) Claude Code plugin mirror, explained by a sync.js change
+  if echo "$file" | grep -qE '^providers/claude/plugin/skills/'; then
+    if sync_script_changed; then
       continue
     fi
   fi

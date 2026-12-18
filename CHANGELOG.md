@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed (1.5.15)
+- Claude plugin: `skills/shippo/references/sign-in.md` is no longer copied into the Claude plugin. A Claude user needs only the Claude steps, so the Claude copy's pointers to that file now give them (Claude Code: `/mcp`; Claude apps: Customize > Connectors). The Codex, Antigravity and ClawHub copies keep the full file. `scripts/sync.js` takes per-mirror omits and rewrites, and fails if a mirror still names a file it leaves out; `tests/sign-in.test.js` covers the Claude copy.
+
 `package.json:version` 1.5.14 and ClawHub bundle 1.4.15 (1.5.13 and 1.4.14 carry the sign-in guidance; 1.5.14 and 1.4.15 add the skill guidance fixes listed first under Fixed). ClawHub 1.4.13 (the icon fix under Fixed) was published from main without a plugin version change.
 
 ### Fixed
