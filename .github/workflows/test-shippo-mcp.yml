@@ -1,23 +1,53 @@
 name: Test @shippo/shippo-mcp
+# Runs on every pull request, so the check always reports and can be made a
+# required check. A pull request that does not touch the bridge passes without
+# running the suite. Node 22 matches tools/modelcontextprotocol/.node-version;
+# Node 24 is what publish-shippo-mcp.yml's npm-stage job packs the package with.
 on:
   pull_request:
-    paths:
-      - 'tools/modelcontextprotocol/**'
-      - '.github/workflows/test-shippo-mcp.yml'
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash   # bash --noprofile --norc -eo pipefail {0}
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
     defaults:
       run:
+        shell: bash
         working-directory: tools/modelcontextprotocol
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '22'
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+          fetch-depth: 0   # to diff against the base branch
+          persist-credentials: false
+      - name: Did this pull request change the bridge?
+        id: changes
+        working-directory: ${{ github.workspace }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if git diff --quiet "origin/$BASE_REF...HEAD" -- tools/modelcontextprotocol .github/workflows/test-shippo-mcp.yml; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "No changes under tools/modelcontextprotocol; passing without running the bridge tests."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - if: steps.changes.outputs.run == 'true'
+        run: npm ci
+      - if: steps.changes.outputs.run == 'true'
+        run: npm run typecheck
+      - if: steps.changes.outputs.run == 'true'
+        run: npm test
+      - if: steps.changes.outputs.run == 'true'
+        run: npm run build

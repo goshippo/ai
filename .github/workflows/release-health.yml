@@ -1,0 +1,66 @@
+name: Release health
+
+# Read only. Compares every distribution channel with main and fails on drift:
+# a channel that never published, a latest GitHub release missing a download,
+# a Claude Desktop .dxt that is not the newest bridge build, or npm / ClawHub
+# serving a version other than main's. The MCP Registry listing is published by
+# hand and its next publish is an owner decision, so a registry mismatch is a
+# warning. The comparison lives in scripts/release-health.js.
+on:
+  schedule:
+    - cron: '23 13 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-health
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash   # bash --noprofile --norc -eo pipefail {0}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Collect each channel's published state (read only)
+        # Every fetch is retried. One that still fails leaves its file out, and
+        # the compare step reports the missing file as a mismatch.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          D="$RUNNER_TEMP/health"
+          mkdir -p "$D"
+          bash scripts/retry.sh 3 sh -c 'gh release view --json tagName,isDraft,assets > "$1"' _ "$D/latest-release.json" \
+            || rm -f "$D/latest-release.json"
+          bash scripts/retry.sh 3 sh -c 'gh release list --limit 100 --exclude-drafts --exclude-pre-releases --json tagName,isDraft,isPrerelease > "$1"' _ "$D/releases.json" \
+            || rm -f "$D/releases.json"
+          if BRIDGE="$(node scripts/release-versions.js newest-tag --prefix shippo-mcp-v < "$D/releases.json")"; then
+            bash scripts/retry.sh 3 sh -c 'gh release view "$2" --json tagName,isDraft,assets > "$1"' _ "$D/bridge-release.json" "$BRIDGE" \
+              || rm -f "$D/bridge-release.json"
+          fi
+          bash scripts/retry.sh 3 sh -c 'npm view @shippo/shippo-mcp version > "$1"' _ "$D/npm-version.txt" \
+            || rm -f "$D/npm-version.txt"
+          bash scripts/retry.sh 3 sh -c 'npx -y clawhub@0.19.0 inspect shippo --json > "$1"' _ "$D/clawhub.json" \
+            || rm -f "$D/clawhub.json"
+          SEARCH="$(jq -rn --arg n "$(jq -r .name server.json)" '$n | @uri')"
+          bash scripts/retry.sh 3 sh -c 'curl -fsS --max-time 30 "$2" > "$1"' _ "$D/registry.json" \
+            "https://registry.modelcontextprotocol.io/v0/servers?search=$SEARCH" \
+            || rm -f "$D/registry.json"
+
+      - name: Compare with main
+        run: node scripts/release-health.js --dir "$RUNNER_TEMP/health"

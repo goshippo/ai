@@ -1,9 +1,15 @@
 # Dependabot: keep GitHub Actions and npm dependencies current + flag known
-# vulnerabilities. The repo has no runtime third-party npm deps today (npm test
-# runs zero-dependency scripts), but the npm ecosystem is included to catch any
-# future additions and to surface advisories. github-actions keeps the pinned
-# action versions (actions/checkout, setup-node, attest-build-provenance, etc.)
-# patched against supply-chain advisories.
+# vulnerabilities.
+# - github-actions keeps the SHA-pinned actions (actions/checkout, setup-node,
+#   attest-build-provenance, upload/download-artifact, etc.) current: it moves
+#   each pin and its version comment together, in one grouped weekly PR.
+# - npm covers the root (zero dependencies today; npm test runs zero-dependency
+#   scripts) and tools/modelcontextprotocol, the @shippo/shippo-mcp bridge that
+#   ships to npm and, bundled from its lockfile, inside shippo.dxt.
+# - cooldown skips releases younger than a week; security updates ignore it.
+# - security updates, once enabled in the repo settings, are grouped (npm-security).
+# Labels are left off: the labels this file used to ask for do not exist in the
+# repo, so Dependabot could not apply them (it said so on PR #27).
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -13,17 +19,30 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
-    labels:
-      - "dependencies"
-      - "github-actions"
+    groups:
+      actions:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7
 
   - package-ecosystem: "npm"
-    directory: "/"
+    directories:
+      - "/"
+      - "/tools/modelcontextprotocol"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore"
-    labels:
-      - "dependencies"
-      - "npm"
+    groups:
+      npm-runtime:
+        dependency-type: "production"
+      npm-dev:
+        dependency-type: "development"
+      # Security fixes (once security updates are on in the repo settings)
+      # arrive as one grouped PR instead of one PR per vulnerable package.
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    cooldown:
+      default-days: 7

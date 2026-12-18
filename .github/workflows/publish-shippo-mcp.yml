@@ -11,6 +11,15 @@ on:
 # Tag push = release ONLY: verify the tagged code, attach the .dxt to the
 # GitHub release (the README's "Add to Claude Desktop" button), and refresh
 # the .dxt on the "latest" release for the docs download URL.
+#   verify          read-only: the tag must equal package.json and manifest.json
+#                   (scripts/check-bridge-tag.js) and point at a commit on main;
+#                   then typecheck, test, build and, on a tag push, build the
+#                   .dxt and hand it to the next job as an artifact.
+#   github-release  tag push only: the one job with contents: write. It runs no
+#                   npm code; it attests the .dxt, attaches it to the tag's
+#                   release, and puts it on "latest" only when this tag is the
+#                   newest bridge version.
+#   npm-stage       dispatch only (below).
 # CI NEVER releases to npm. The npm-stage job runs only when a maintainer
 # manually dispatches this workflow with the npm_tag input set, then pauses
 # at the npm-stage-publish environment for required-reviewer approval, and the
@@ -18,62 +27,125 @@ on:
 # npm-stage-publish) is restricted to the STAGE action: the upload lands as a
 # staged version that a maintainer must release on npmjs.com. Triple gate,
 # no long-lived npm token anywhere. Staging must be dispatched ON the tag ref
-# itself (guard-enforced), so the ref the release job verified, the packed
+# itself (guard-enforced), so the ref the verify job checked, the packed
 # content, and the provenance attestation all describe the same commit.
-# contents: write so the tagged run can create that release.
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  # One run per tag at a time; never cancel a run mid-release.
+  group: shippo-mcp-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash   # bash --noprofile --norc -eo pipefail {0}
+
 jobs:
-  release:
+  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
+        shell: bash
         working-directory: tools/modelcontextprotocol
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '22'
+          persist-credentials: false
+          fetch-depth: 0   # the tag guard needs origin/main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/modelcontextprotocol/.node-version
+      - name: Tag, package.json and manifest.json agree; the tag is on main
+        if: startsWith(github.ref, 'refs/tags/shippo-mcp-v')
+        run: |
+          node ../../scripts/check-bridge-tag.js "$GITHUB_REF_NAME"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main. Tag a merged commit."
+            exit 1
+          fi
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      # Build the Desktop Extension and publish it as the tag's release asset, so
-      # the README download button (releases/download/<tag>/shippo.dxt) resolves.
-      # --latest=false: the repo's "latest" release must stay the shippo-plugin
-      # release (docs.goshippo.com deep-links releases/latest/download/ for the
-      # plugin zip, knowledge pack, and shippo.dxt); a bridge release taking
-      # "latest" 404s those links (happened 2026-07-17, fixed 2026-07-22).
-      # Only on the tag-push EVENT: a workflow_dispatch never touches release
-      # assets, even when dispatched on a tag ref (npm staging requires that).
+      # Build the Desktop Extension for the tag's release, so the README download
+      # button (releases/download/<tag>/shippo.dxt) resolves. Only on the
+      # tag-push EVENT: a workflow_dispatch never touches release assets, even
+      # when dispatched on a tag ref (npm staging requires that).
       - if: github.event_name == 'push'
         run: npm run build-dxt
       # Refuse to distribute a broken extension: the packer must have included
       # the bundled entry point (3.0.3's .dxtignore excluded dxt-dist/, so its
       # shippo.dxt could not launch in Claude Desktop).
       - if: github.event_name == 'push'
-        run: unzip -l shippo.dxt | grep -q 'dxt-dist/index.js'
+        run: grep -q 'dxt-dist/index.js' <<<"$(unzip -l shippo.dxt)"
       - if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shippo-dxt
+          path: tools/modelcontextprotocol/shippo.dxt
+          if-no-files-found: error
+          retention-days: 7
+
+  github-release:
+    # Tag push only. Holds contents: write, so it runs no npm code: it attests
+    # and uploads the .dxt the verify job built.
+    needs: verify
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write       # build-provenance attestation (OIDC signing)
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: shippo-dxt
+      - name: Attest build provenance
+        # Verifiable with `gh attestation verify shippo.dxt --repo goshippo/ai`,
+        # including the copy release.yml carries onto each plugin release.
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: shippo.dxt
+      - name: Attach shippo.dxt to the tag's release
+        # --latest=false: the repo's "latest" release must stay the shippo-plugin
+        # release (docs.goshippo.com deep-links releases/latest/download/ for the
+        # plugin zip, knowledge pack, and shippo.dxt); a bridge release taking
+        # "latest" 404s those links (happened 2026-07-17, fixed 2026-07-22).
         run: |
-          gh release create "$GITHUB_REF_NAME" shippo.dxt --latest=false \
-            --title "@shippo/shippo-mcp $GITHUB_REF_NAME" \
-            --notes "Local bridge to the hosted Shippo MCP server. To install in Claude Desktop, download shippo.dxt and open it." \
-          || gh release upload "$GITHUB_REF_NAME" shippo.dxt --clobber
-      # Keep the docs' stable URL fresh: docs.goshippo.com's download button
-      # links releases/latest/download/shippo.dxt, and "latest" is pinned to
-      # the shippo-plugin release (see --latest=false above). Clobber this
-      # build's .dxt onto whatever release is currently "latest" so the docs
-      # always serve the newest bridge, with no manual refresh step.
-      - if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          LATEST=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
-          if [ -n "$LATEST" ] && [ "$LATEST" != "$GITHUB_REF_NAME" ]; then
-            gh release upload "$LATEST" shippo.dxt --clobber
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" shippo.dxt --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" shippo.dxt --verify-tag --latest=false \
+              --title "@shippo/shippo-mcp $GITHUB_REF_NAME" \
+              --notes "Local bridge to the hosted Shippo MCP server. To install in Claude Desktop, download shippo.dxt and open it."
           fi
+      - name: Put shippo.dxt on the latest release (newest bridge version only)
+        # docs.goshippo.com's download button links releases/latest/download/
+        # shippo.dxt. Only the newest bridge version may replace it: a re-run or a
+        # maintenance tag on an older line must not put an older build there.
+        run: |
+          gh release list --limit 100 --exclude-drafts --exclude-pre-releases \
+            --json tagName,isDraft,isPrerelease > "$RUNNER_TEMP/releases.json"
+          NEWEST="$(node scripts/release-versions.js newest-tag --prefix shippo-mcp-v < "$RUNNER_TEMP/releases.json")"
+          if [ "$NEWEST" != "$GITHUB_REF_NAME" ]; then
+            echo "::notice::$GITHUB_REF_NAME is older than $NEWEST, so the latest release keeps $NEWEST's shippo.dxt."
+            exit 0
+          fi
+          LATEST="$(gh release view --json tagName --jq .tagName)"
+          if [ "$LATEST" != "$GITHUB_REF_NAME" ]; then
+            gh release upload "$LATEST" shippo.dxt --clobber
+            echo "Put $GITHUB_REF_NAME's shippo.dxt on $LATEST."
+          fi
+
   npm-stage:
     # Dispatch-only, triple-gated: (1) a maintainer must manually run this
     # workflow with npm_tag set; (2) the npm-stage-publish environment's required
@@ -82,35 +154,47 @@ jobs:
     # and a maintainer releases it on npmjs.com. Guards: the input tag must
     # match the checked-out package.json version, and an already-released
     # version is skipped cleanly (e.g. one that was published manually).
-    needs: release
+    needs: verify
     if: github.event_name == 'workflow_dispatch' && inputs.npm_tag != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: npm-stage-publish
     permissions:
       contents: read
       id-token: write
     defaults:
       run:
+        shell: bash
         working-directory: tools/modelcontextprotocol
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.npm_tag }}
+          persist-credentials: false
       # Node 24 bundles npm 11.16+: OIDC trusted publishing needs npm >= 11.5.1
       # and the npm stage command needs >= 11.15.0. Node 22 bundles npm 10.x,
       # which supports neither (the job would fail auth with no token to fall
-      # back on). The release job stays on 22 to match .node-version.
-      - uses: actions/setup-node@v4
+      # back on). The verify job stays on 22 to match .node-version.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false   # no dependency cache in a publishing job
+      - name: npm must support trusted publishing and npm stage
+        run: |
+          v="$(npm --version)"
+          echo "npm $v"
+          if ! node ../../scripts/release-versions.js at-least "$v" 11.15.0; then
+            echo "::error::npm $v cannot run 'npm stage publish' (needs 11.15.0 or later)."
+            exit 1
+          fi
       - run: npm ci
       - id: guard
         env:
           NPM_TAG: ${{ inputs.npm_tag }}
         run: |
           # The dispatch must be run ON the tag itself ("Use workflow from" ->
-          # the tag). Then the release job (needs) typechecked/tested/built this
+          # the tag). Then the verify job (needs) typechecked/tested/built this
           # exact content, and the provenance attestation records the same ref
           # that was packed. Release-asset steps stay untouched either way
           # (they are gated on the push event).

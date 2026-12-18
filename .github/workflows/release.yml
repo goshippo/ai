@@ -1,16 +1,19 @@
 name: Release app-plugin + knowledge pack
 
 # Cuts a GitHub Release whenever package.json:version is bumped on main,
-# attaching the Claude app plugin ZIP (claude.ai / Claude Desktop / Cowork)
-# and the knowledge pack markdown (ChatGPT / Gemini / other assistants).
+# attaching the Claude app plugin ZIP (claude.ai / Claude Desktop / Cowork),
+# the knowledge pack markdown (ChatGPT / Gemini / other assistants) and the
+# Claude Desktop extension (shippo.dxt) from the newest bridge release.
 #
 # This reuses the repo's existing version pipeline rather than a parallel
 # trigger: per CONTRIBUTING "Version discipline", any change to a skill
 # (skills/<name>/SKILL.md or skills/shippo/references/) requires bumping
-# package.json:version. That bump is the release signal. The job is gated on
-# whether a release for the current version already exists, so it fires exactly
-# once per version, a skill change without a version bump produces no release
-# (enforcing the discipline), and re-pushes at the same version are no-ops.
+# package.json:version. That bump is the release signal. The gate
+# (scripts/release-gates.js release-decision) counts a version as released only
+# when its release is published and carries all three assets, so it fires once
+# per version, a skill change without a version bump produces no release, and a
+# release that an earlier run left half-uploaded is completed instead of
+# skipped. It refuses a version lower than the newest release.
 on:
   push:
     branches: [main]
@@ -21,6 +24,8 @@ on:
       - 'providers/knowledge-pack/**'
       - 'scripts/build-app-plugin.js'
       - 'scripts/build-knowledge-pack.js'
+      - 'scripts/release-gates.js'
+      - 'scripts/release-versions.js'
       - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
@@ -42,15 +47,26 @@ concurrency:
   group: release-app-plugin
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash   # bash --noprofile --norc -eo pipefail {0}
+
 jobs:
   release:
+    # workflow_dispatch can run from any branch; only main may cut or refresh a release.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NOTES: "Shippo plugin (shippo-plugin.zip, for the Claude apps: claude.ai / Claude Desktop / Cowork) and knowledge pack (shippo-knowledge-pack.md, a skills-as-context document for ChatGPT / Gemini / other assistants), both built from the canonical skills. Add the plugin via the app's Plugins UI (admins can provision it org-wide via Organization settings → Plugins); add the knowledge pack as a Project file, Custom GPT knowledge, or an attachment."
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # gh authenticates with GH_TOKEN; nothing pushes
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -61,20 +77,18 @@ jobs:
           FORCE: ${{ github.event.inputs.force }}
         run: |
           VERSION="$(jq -r .version package.json)"
-          TAG="v${VERSION}"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            if [ "$FORCE" = "true" ]; then
-              echo "Release $TAG exists; --force set, will refresh its assets."
-              echo "release=true" >> "$GITHUB_OUTPUT"
+          # A missing release is a normal state; any other gh failure stops the run.
+          if ! gh release view "v$VERSION" --json tagName,isDraft,assets > "$RUNNER_TEMP/release.json" 2> "$RUNNER_TEMP/release.err"; then
+            if grep -q 'release not found' "$RUNNER_TEMP/release.err"; then
+              echo null > "$RUNNER_TEMP/release.json"
             else
-              echo "Release $TAG already exists; nothing to do. Bump package.json:version to cut a new release."
-              echo "release=false" >> "$GITHUB_OUTPUT"
+              cat "$RUNNER_TEMP/release.err" >&2
+              exit 1
             fi
-          else
-            echo "No release for $TAG yet; will create it."
-            echo "release=true" >> "$GITHUB_OUTPUT"
           fi
+          gh release list --limit 100 --json tagName,isDraft,isPrerelease > "$RUNNER_TEMP/releases.json"
+          node scripts/release-gates.js release-decision --version "$VERSION" --force "${FORCE:-false}" \
+            --release "$RUNNER_TEMP/release.json" --releases "$RUNNER_TEMP/releases.json" >> "$GITHUB_OUTPUT"
 
       - name: Build app-plugin ZIP
         if: steps.gate.outputs.release == 'true'
@@ -99,31 +113,48 @@ jobs:
         # <asset> --repo goshippo/ai`). Generated before the assets are uploaded so
         # the published artifacts are the attested ones.
         if: steps.gate.outputs.release == 'true'
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             dist/app-plugin/shippo-plugin.zip
             dist/shippo-knowledge-pack.md
 
-      - name: Carry forward shippo.dxt from the current latest release
-        # This new plugin release becomes the repo's "latest" when published,
-        # and docs.goshippo.com deep-links releases/latest/download/shippo.dxt
-        # (the Claude Desktop button). Fetch the bridge .dxt from the CURRENT
-        # latest (still the previous plugin release at this point) so the new
-        # latest carries all three assets; skip cleanly on bootstrap (no dxt
-        # anywhere yet). gh release download fails on a missing asset, so a
-        # 404 HTML page can never be uploaded as shippo.dxt.
+      - name: Carry shippo.dxt from the newest bridge release
+        # docs.goshippo.com links releases/latest/download/shippo.dxt (the Claude
+        # Desktop button), and this release becomes "latest". The source of truth
+        # is the newest shippo-mcp-v* release by version, not whatever is latest
+        # right now. No .dxt to carry fails the run instead of publishing a latest
+        # release without the Claude Desktop download.
         if: steps.gate.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh release list --limit 100 --exclude-drafts --exclude-pre-releases \
+            --json tagName,isDraft,isPrerelease > "$RUNNER_TEMP/releases.json"
+          BRIDGE="$(node scripts/release-versions.js newest-tag --prefix shippo-mcp-v < "$RUNNER_TEMP/releases.json")"
           mkdir -p dist
-          if gh release download --pattern shippo.dxt --output dist/shippo.dxt 2>/dev/null; then
-            unzip -l dist/shippo.dxt | grep -q 'manifest.json' || { echo "carried shippo.dxt is not a valid archive"; exit 1; }
-            echo "will carry shippo.dxt onto the new release"
-          else
-            echo "no shippo.dxt on the current latest release; skipping carry"
+          gh release download "$BRIDGE" --pattern shippo.dxt --output dist/shippo.dxt
+          LISTING="$(unzip -l dist/shippo.dxt)"
+          if ! grep -q 'manifest.json' <<<"$LISTING" || ! grep -q 'dxt-dist/index.js' <<<"$LISTING"; then
+            echo "::error::$BRIDGE's shippo.dxt is not a launchable extension (needs manifest.json and dxt-dist/index.js)."
+            exit 1
           fi
+          echo "Carrying shippo.dxt from $BRIDGE."
+
+      - name: Release notes from CHANGELOG.md
+        if: steps.gate.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.gate.outputs.version }}
+        run: |
+          mkdir -p dist
+          node scripts/release-gates.js changelog-section --version "$VERSION" --file CHANGELOG.md > dist/changes.md
+          if [ ! -s dist/changes.md ]; then
+            echo "::warning::CHANGELOG.md has no '## $VERSION' section, so the release notes carry only the generic text."
+          fi
+          {
+            if [ -s dist/changes.md ]; then cat dist/changes.md; echo; fi
+            echo "$NOTES"
+          } > dist/release-notes.md
 
       - name: Publish GitHub Release
         if: steps.gate.outputs.release == 'true'
@@ -131,15 +162,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.gate.outputs.tag }}
         run: |
-          set -e
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" \
-              --notes "Shippo plugin (shippo-plugin.zip, for the Claude apps: claude.ai / Claude Desktop / Cowork) and knowledge pack (shippo-knowledge-pack.md, a skills-as-context document for ChatGPT / Gemini / other assistants), both built from the canonical skills. Add the plugin via the app's Plugins UI (admins can provision it org-wide via Organization settings → Plugins); add the knowledge pack as a Project file, Custom GPT knowledge, or an attachment."
+          FILES=(dist/app-plugin/shippo-plugin.zip dist/shippo-knowledge-pack.md dist/shippo.dxt)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # A force refresh, or a release an earlier run left partial: replace the assets.
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+            if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "true" ]; then
+              gh release edit "$TAG" --draft=false
+            fi
+          else
+            # With assets attached, gh creates a draft, uploads every asset, then
+            # publishes, so "latest" never points at a release missing a download.
+            gh release create "$TAG" "${FILES[@]}" --target "$GITHUB_SHA" --title "$TAG" \
+              --latest --notes-file dist/release-notes.md
           fi
-          # --clobber so re-runs replace the same-named asset idempotently.
-          gh release upload "$TAG" dist/app-plugin/shippo-plugin.zip dist/shippo-knowledge-pack.md --clobber
-          if [ -f dist/shippo.dxt ]; then
-            gh release upload "$TAG" dist/shippo.dxt --clobber
-            echo "Carried shippo.dxt onto release $TAG."
-          fi
-          echo "Published shippo-plugin.zip and shippo-knowledge-pack.md to release $TAG."
+          gh release view "$TAG" --json tagName,isDraft,assets > "$RUNNER_TEMP/published.json"
+          node scripts/release-gates.js release-complete --release "$RUNNER_TEMP/published.json"
