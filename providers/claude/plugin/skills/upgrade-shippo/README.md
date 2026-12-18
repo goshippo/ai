@@ -21,7 +21,7 @@ Guide for Shippo API version changes, webhook payload versioning, and how the ho
 
 - "You're building a NEW integration", use `shippo-best-practices` to choose APIs first.
 - "You need workflow help for a specific API call", use the corresponding workflow skill (`rate-shopping`, `label-purchase`, `tracking`, etc.).
-- "You're debugging a non-version-related error", see `shippo/references/error-reference.md`.
+- "You're debugging a non-version-related error", see `../shippo/references/error-reference.md`.
 
 ## Example prompts
 
@@ -34,4 +34,4 @@ Guide for Shippo API version changes, webhook payload versioning, and how the ho
 
 - `shippo-best-practices`: new-integration discipline before you pick APIs
 - `tracking`: tracking webhook setup
-- `shippo/references/error-reference.md`: "not found" and other API error patterns
+- `../shippo/references/error-reference.md`: "not found" and other API error patterns

@@ -1,6 +1,6 @@
 {
   "name": "@goshippo/ai",
-  "version": "1.5.9",
+  "version": "1.5.14",
   "description": "Shippo's AI distribution surfaces: Claude Code plugin, ClawHub skill, and future provider channels.",
   "private": true,
   "homepage": "https://github.com/goshippo/ai",
@@ -33,6 +33,12 @@
     "test:server-json": "node --test tests/server-json.test.js",
     "check:codex-plugin": "node scripts/check-codex-plugin.js",
     "test:codex-plugin": "node --test tests/codex-plugin.test.js",
-    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json && npm run check:codex-plugin && npm run test:codex-plugin"
+    "test:clawhub-bundle": "node --test tests/clawhub-bundle.test.js",
+    "test:skill-references": "node --test tests/skill-references.test.js",
+    "test:brand-icons": "node --test tests/brand-icons.test.js",
+    "test:claude-plugin-listing": "node --test tests/claude-plugin-listing.test.js",
+    "test:sign-in": "node --test tests/sign-in.test.js",
+    "test:skill-guidance": "node --test tests/skill-guidance.test.js",
+    "test": "npm run check-no-generated-edits && npm run sync && npm run validate-frontmatter && npm run check-drift && npm run check-tool-references && npm run check:antigravity-plugin && npm run test:antigravity-plugin && npm run check:server-json && npm run test:server-json && npm run check:codex-plugin && npm run test:codex-plugin && npm run test:clawhub-bundle && npm run test:skill-references && npm run test:brand-icons && npm run test:claude-plugin-listing && npm run test:sign-in && npm run test:skill-guidance"
   }
 }

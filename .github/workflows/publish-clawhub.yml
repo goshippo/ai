@@ -64,7 +64,7 @@ jobs:
           VER="$(grep -m1 -E '^version:' providers/clawhub/skills/shippo/SKILL.md | sed -E 's/^version:[[:space:]]*//')"
           # Fail closed: without a registry answer there is no publish decision.
           # Each attempt rewrites the file, so a failed attempt leaves no partial JSON.
-          bash scripts/retry.sh 3 sh -c 'npx -y clawhub@0.19.0 inspect shippo --json > "$1"' _ "$RUNNER_TEMP/inspect.json"
+          bash scripts/retry.sh 3 sh -c 'npx -y clawhub@0.28.0 inspect shippo --json > "$1"' _ "$RUNNER_TEMP/inspect.json"
           node scripts/release-gates.js clawhub-decision --version "$VER" --inspect "$RUNNER_TEMP/inspect.json" >> "$GITHUB_OUTPUT"
 
   # The "anthropic validate" gate: reuse the exact Validate workflow. Runs only
@@ -108,9 +108,10 @@ jobs:
           for d in "$HOME/.config/clawhub" "$HOME/Library/Application Support/clawhub"; do
             printf '{"registry":"https://clawhub.ai","token":"%s"}\n' "$CLAWHUB_TOKEN" > "$d/config.json"
           done
-          bash scripts/retry.sh 3 npx -y clawhub@0.19.0 whoami
+          bash scripts/retry.sh 3 npx -y clawhub@0.28.0 whoami
 
       - name: Publish to ClawHub (shippo/shippo)
+        id: publish
         env:
           VERSION: ${{ needs.gate.outputs.version }}
         run: |
@@ -118,7 +119,16 @@ jobs:
           # Slug is set explicitly to `shippo` (the canonical registry slug).
           # The skill was previously published as `goshippo`, which now redirects
           # to shippo/shippo, so --slug shippo targets the existing canonical skill.
-          npx -y clawhub@0.19.0 skill publish providers/clawhub/skills/shippo \
+          # clawhub 0.28.0 or later: 0.19.0's skill publish uploaded text files only, so
+          # 1.4.12 shipped without assets/icon.png and lost its listing icon. 0.28.0
+          # rejects a relative folder path ("Path must be a folder"), so pass it absolute.
+          # Record how many files ClawHub itself would publish (its own ignore rules), so
+          # the check after publishing can tell if any file was dropped.
+          npx -y clawhub@0.28.0 skill publish "$PWD/providers/clawhub/skills/shippo" \
+            --owner shippo --slug shippo --name "Shippo" --version "$VERSION" --dry-run --json \
+            > "$RUNNER_TEMP/dry-run.json"
+          node -e 'const d=require(process.argv[1]); if(!Number.isInteger(d.fileCount)||d.fileCount<1){console.error("dry run gave no fileCount");process.exit(1)} require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "file_count=" + d.fileCount + "\n")' "$RUNNER_TEMP/dry-run.json"
+          npx -y clawhub@0.28.0 skill publish "$PWD/providers/clawhub/skills/shippo" \
             --owner shippo \
             --slug shippo \
             --name "Shippo" \
@@ -140,7 +150,7 @@ jobs:
           i=0
           while [ "$SECONDS" -lt "$deadline" ]; do
             i=$((i + 1))
-            if npx -y clawhub@0.19.0 inspect shippo --json > "$RUNNER_TEMP/inspect.json" 2>/dev/null \
+            if npx -y clawhub@0.28.0 inspect shippo --json > "$RUNNER_TEMP/inspect.json" 2>/dev/null \
               && node scripts/release-gates.js clawhub-is-latest --version "$VERSION" --inspect "$RUNNER_TEMP/inspect.json"; then
               exit 0
             fi
@@ -148,4 +158,35 @@ jobs:
             sleep 30
           done
           echo "::error::Published $VERSION, but clawhub.ai still does not serve it as latest after 15 minutes (moderation hold or failed publish). Check clawhub.ai/shippo/shippo."
+          exit 1
+
+      - name: Verify the published files include the listing icon
+        # The registry lists a new version's files once it leaves its checks, which
+        # took about 8 minutes for 1.4.12. Poll on a wall-clock deadline and fail
+        # loudly if assets/icon.png or agents/openai.yaml is missing, the way 1.4.12
+        # shipped without its icon, or if any other file the dry run counted is missing.
+        timeout-minutes: 20
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+          EXPECTED: ${{ steps.publish.outputs.file_count }}
+        run: |
+          deadline=$((SECONDS + 900))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            if npx -y clawhub@0.28.0 inspect shippo --version "$VERSION" --files > "$RUNNER_TEMP/files.txt" 2>/dev/null \
+              && grep -q '^assets/icon.png ' "$RUNNER_TEMP/files.txt" \
+              && grep -q '^agents/openai.yaml ' "$RUNNER_TEMP/files.txt"; then
+              listed=$(grep -cE ' [0-9a-f]{64} ' "$RUNNER_TEMP/files.txt")
+              if [ "$listed" = "$EXPECTED" ]; then
+                echo "shippo@$VERSION lists all $listed files, including assets/icon.png and agents/openai.yaml."
+                exit 0
+              fi
+              echo "::error::shippo@$VERSION lists $listed files, but the dry run before publishing counted $EXPECTED."
+              cat "$RUNNER_TEMP/files.txt"
+              exit 1
+            fi
+            echo "Waiting for shippo@$VERSION to list its icon ($((deadline - SECONDS))s left)."
+            sleep 30
+          done
+          echo "::error::shippo@$VERSION does not list assets/icon.png and agents/openai.yaml after 15 minutes. Check clawhub.ai/shippo/shippo and the publish step's CLI version."
+          cat "$RUNNER_TEMP/files.txt" 2>/dev/null || true
           exit 1

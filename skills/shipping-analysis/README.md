@@ -30,5 +30,5 @@ Performs multi-call rate analysis and historical spend review against the Shippo
 
 - `rate-shopping`: underlying rate-quote calls (this skill calls `CreateShipment` many times)
 - `tracking`: actual-vs-estimated delivery time analysis
-- `shippo/references/carrier-guide.md`: carrier-specific size limits and surcharges
-- `shippo/references/rate-shopping-guide.md`: dimensional weight reference
+- `../shippo/references/carrier-guide.md`: carrier-specific size limits and surcharges
+- `../shippo/references/rate-shopping-guide.md`: dimensional weight reference
