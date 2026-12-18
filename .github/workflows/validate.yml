@@ -472,6 +472,47 @@ jobs:
         # name+version, at least one skill) before a release is built.
         run: npm run check:app-plugin
 
+      - name: Validate the built app-plugin ZIP (extract, validate, install)
+        # The steps above check providers/claude/plugin; users download the
+        # shippo-plugin.zip that release.yml builds from it. This builds the ZIP
+        # the same way, extracts it, runs claude plugin validate --strict on the
+        # extracted copy (failing on any plugin directory warning), installs it
+        # through a temp marketplace that points at that copy, and requires it
+        # to match the source byte for byte. Uses the claude CLI that the loader
+        # step above installs. Runs locally too. The test then proves the check
+        # fails on broken ZIPs (bad manifest, missing icon, missing files, ...).
+        run: |
+          bash scripts/check-built-app-plugin.sh
+          node --test tests/check-built-app-plugin.test.js
+
+      - name: Dry-run the ClawHub publish with no token (clawhub 0.28.0)
+        # publish-clawhub.yml runs this same command, at the same pin, before it
+        # publishes. In 0.28.0, skill publish --dry-run reads a token only when
+        # one is configured; CLAWHUB_CONFIG_PATH points at an empty temp path,
+        # so no token is read even on a same-repo PR, and fork PRs run it too.
+        # It fails on a missing SKILL.md, a folder ClawHub reads as a plugin, a
+        # file over ClawHub's size limits, or a version that is not semver. It
+        # asks the public registry for the latest version (no auth).
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -E '^version:' providers/clawhub/skills/shippo/SKILL.md | head -1 | sed -E 's/^version:[[:space:]]*//')
+          if [ -z "$VERSION" ]; then
+            echo "::error::providers/clawhub/skills/shippo/SKILL.md has no version: in its frontmatter"
+            exit 1
+          fi
+          export CLAWHUB_CONFIG_PATH="$RUNNER_TEMP/clawhub-no-token/config.json"
+          bash scripts/retry.sh 3 npx -y clawhub@0.28.0 skill publish "$PWD/providers/clawhub/skills/shippo" \
+            --owner shippo --slug shippo --name "Shippo" --version "$VERSION" --dry-run --json \
+            > "$RUNNER_TEMP/clawhub-dry-run.json"
+          node -e '
+            const d = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            if (d.ok !== true || !["would-publish", "unchanged"].includes(d.status) || !(Number.isInteger(d.fileCount) && d.fileCount > 0)) {
+              console.error("::error::unexpected ClawHub dry-run result: " + JSON.stringify(d));
+              process.exit(1);
+            }
+            console.log("ClawHub dry run, no token: " + d.status + " " + d.slug + "@" + d.version + ", " + d.fileCount + " files");
+          ' "$RUNNER_TEMP/clawhub-dry-run.json"
+
       - name: Validate Antigravity plugin (documented Marketplace rules)
         # Zero-dependency stand-in for Google's `agy plugin validate`: manifest
         # fields, logo, mcp_config.json (hosted OAuth endpoint, no static auth),

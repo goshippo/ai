@@ -195,6 +195,8 @@ npm run check:app-plugin    # validate the plugin source only
 
 `dist/` is gitignored, the ZIP is build output, never committed. The `check:app-plugin` validation also runs in the `Validate` workflow, so a malformed plugin source fails CI.
 
+`bash scripts/check-built-app-plugin.sh` checks the ZIP itself, the way `Validate` does: it builds it, extracts it, runs `claude plugin validate --strict` on the extracted copy, installs it through a temp marketplace, and compares it with `providers/claude/plugin`. It needs the `claude` CLI and runs every `claude` command with a throwaway `HOME` and `CLAUDE_CONFIG_DIR`, so your own Claude config is not touched. Pass a ZIP path to check that file instead of a fresh build.
+
 **Releases are automatic and tied to the version bump.** The `release.yml` workflow runs on every push to `main` that touches `skills/**`, `package.json`, `providers/claude/plugin/**`, `providers/knowledge-pack/**`, either build script (`scripts/build-app-plugin.js`, `scripts/build-knowledge-pack.js`), or the workflow itself. It reads `package.json:version`, and if no release exists for that version yet, it builds `shippo-plugin.zip` and `shippo-knowledge-pack.md` and publishes them as a GitHub Release `v<version>`, carrying `shippo.dxt` forward from the previous latest release. Because Version discipline already requires bumping `package.json:version` for any skill change, that bump is the release signal:
 
 - Change a skill, bump `package.json:version`, merge to `main` → a new release `v<version>` is cut automatically with the updated plugin ZIP.
