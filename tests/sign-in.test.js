@@ -6,6 +6,8 @@
 // each client. Client-specific commands (such as Claude Code's `/mcp`) belong
 // only in that reference, never as the generic instruction elsewhere, and never
 // in the knowledge pack, which is for assistants that may have no Shippo tools.
+// The Claude plugin mirror leaves the reference out (AI-801): its pointers give
+// the Claude steps instead, and the other 1:1 mirrors keep the full file.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -139,5 +141,39 @@ test('in the knowledge pack, pointers to the sign-in reference lead to its own c
   assert.equal(pointers.length, WORKFLOW_SKILLS.length);
   for (const line of pointers) {
     assert.ok(line.includes('(see the "Knowledge vs. actions" section at the top of this document)'), line);
+  }
+});
+
+const CLAUDE_SKILLS = 'providers/claude/plugin/skills';
+
+test('the Claude plugin leaves out sign-in.md and names it nowhere', () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, CLAUDE_SKILLS, 'shippo/references/sign-in.md')));
+  const offenders = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      const rel = path.join(dir, e.name);
+      if (e.isDirectory()) walk(rel);
+      else if (read(rel).includes('sign-in.md')) offenders.push(rel);
+    }
+  };
+  walk(CLAUDE_SKILLS);
+  assert.deepEqual(offenders, []);
+});
+
+test('every Claude workflow skill gives the Claude sign-in steps in its pointer', () => {
+  for (const name of WORKFLOW_SKILLS) {
+    const line = read(`${CLAUDE_SKILLS}/${name}/SKILL.md`).split('\n').find((l) => l.startsWith('If you need a Shippo tool and cannot find one'));
+    assert.ok(line, `${name} has no pointer line`);
+    assert.ok(line.includes('in Claude Code, run `/mcp`'), name);
+    assert.ok(line.includes('Customize > Connectors'), name);
+    assert.ok(!/codex|antigravity|openclaw|chatgpt/i.test(line), `${name} names another client`);
+  }
+});
+
+test('the Codex and Antigravity plugins keep the full sign-in reference', () => {
+  for (const mirror of ['providers/codex/plugin/skills', 'providers/antigravity/plugin/skills']) {
+    const copy = read(`${mirror}/shippo/references/sign-in.md`);
+    assert.ok(copy.includes('- **Google Antigravity:**'), mirror);
+    assert.ok(read(`${mirror}/tracking/SKILL.md`).includes('../shippo/references/sign-in.md'), mirror);
   }
 });

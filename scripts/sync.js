@@ -24,12 +24,33 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const SOURCE = path.join(ROOT, 'skills');
+const CLAUDE_TARGET = path.join(ROOT, 'providers/claude/plugin/skills');
 const TARGETS = [
-  path.join(ROOT, 'providers/claude/plugin/skills'),
+  CLAUDE_TARGET,
   path.join(ROOT, 'providers/codex/plugin/skills'),
   path.join(ROOT, 'providers/antigravity/plugin/skills'),
   // Future providers: add new targets here.
 ];
+
+// Per-mirror exceptions to the 1:1 copy (AI-801). The Claude plugin leaves out
+// the multi-client sign-in reference: a Claude user needs only the Claude
+// steps, so the mirror's pointers to that file carry those steps instead.
+// Paths in OMIT are relative to skills/. After a mirror is written, sync fails
+// if any of its files still names an omitted file, so a new pointer in a
+// canonical skill cannot dangle silently: add a rewrite for it here.
+const CLAUDE_STEPS = 'in Claude Code, run `/mcp`; in the Claude apps, open Customize > Connectors';
+const OMIT = {
+  [CLAUDE_TARGET]: ['shippo/references/sign-in.md'],
+};
+const REWRITES = {
+  [CLAUDE_TARGET]: [
+    ['(see `../shippo/references/sign-in.md`)', '(in Claude Code, run `/mcp`, select the Shippo server and sign in in the browser; in the Claude apps, open Customize > Connectors and connect Shippo)'],
+    ['the steps for each client are in `../shippo/references/sign-in.md`.', 'in Claude Code, run `/mcp` and sign in; in the Claude apps, open Customize > Connectors and connect Shippo.'],
+    ['(steps for each client in `../shippo/references/sign-in.md`)', `(${CLAUDE_STEPS})`],
+    ['(steps for each client in `sign-in.md`)', `(${CLAUDE_STEPS})`],
+    ['(re-authorize as in `../shippo/references/sign-in.md` if needed)', '(re-authorize with `/mcp` in Claude Code, or under Customize > Connectors in the Claude apps, if needed)'],
+  ],
+};
 
 const SCRIPT_NAME = 'sync.js';
 
@@ -43,8 +64,9 @@ function buildHtmlBanner(canonicalRelPath) {
   );
 }
 
-async function copyWithBanner(src, dest) {
-  const content = await fs.readFile(src, 'utf8');
+async function copyWithBanner(src, dest, rewrites = []) {
+  let content = await fs.readFile(src, 'utf8');
+  for (const [from, to] of rewrites) content = content.split(from).join(to);
   const canonicalRelPath = path.relative(ROOT, src).split(path.sep).join('/');
   const banner = buildHtmlBanner(canonicalRelPath);
 
@@ -63,17 +85,38 @@ async function copyWithBanner(src, dest) {
   await fs.writeFile(dest, output);
 }
 
-async function copyRecursive(src, dest) {
+async function copyRecursive(src, dest, target) {
+  const rel = path.relative(SOURCE, src).split(path.sep).join('/');
+  if ((OMIT[target] || []).includes(rel)) return;
   const stat = await fs.stat(src);
   if (stat.isDirectory()) {
     await fs.mkdir(dest, { recursive: true });
     const entries = await fs.readdir(src);
     for (const entry of entries) {
-      await copyRecursive(path.join(src, entry), path.join(dest, entry));
+      await copyRecursive(path.join(src, entry), path.join(dest, entry), target);
     }
   } else {
-    await copyWithBanner(src, dest);
+    await copyWithBanner(src, dest, REWRITES[target]);
   }
+}
+
+// Fail if a mirror still names a file it leaves out.
+async function assertNoOmittedPointers(target) {
+  const names = (OMIT[target] || []).map(rel => path.posix.basename(rel));
+  if (names.length === 0) return;
+  const walk = async (dir) => {
+    for (const e of await fs.readdir(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { await walk(p); continue; }
+      const text = await fs.readFile(p, 'utf8');
+      for (const name of names) {
+        if (text.includes(name)) {
+          throw new Error(`${path.relative(ROOT, p)} names ${name}, which this mirror leaves out. Add a rewrite for it to REWRITES in scripts/sync.js.`);
+        }
+      }
+    }
+  };
+  await walk(target);
 }
 
 async function main() {
@@ -94,10 +137,12 @@ async function main() {
     for (const item of items) {
       await copyRecursive(
         path.join(SOURCE, item),
-        path.join(target, item)
+        path.join(target, item),
+        target
       );
       console.log(`  ✓ ${item}`);
     }
+    await assertNoOmittedPointers(target);
   }
 
   console.log('\nSync complete.');
