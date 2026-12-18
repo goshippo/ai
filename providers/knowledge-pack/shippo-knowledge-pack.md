@@ -52,7 +52,7 @@ The hosted Shippo MCP at `https://mcp.shippo.com` exposes exactly **4 tools** (a
 - `shippo_read_execute_tool`: run a read (lists, gets, lookups).
 - `shippo_write_execute_tool`: run a write or mutation (creates, purchases, voids).
 
-Every operation name in this skill (`ValidateAddress`, `CreateShipment`, `CreateTransaction`, `GetTrack`, etc.) is invoked **through** these wrappers, never called as a tool on its own. Standard discovery pattern: `shippo_list_tools` to find the operation, then `shippo_describe_tool` for its schema, then `shippo_read_execute_tool` or `shippo_write_execute_tool` to run it. The read/write split lets approval policies gate mutations separately. Some clients defer these 4 tools (load them on demand), so an initial "tool has not been loaded yet" is normal: discover via the wrappers rather than guessing operation names.
+Every operation name in this skill (`ValidateAddress`, `CreateShipment`, `CreateTransaction`, `GetTrack`, etc.) is invoked **through** these wrappers, never called as a tool on its own. Standard discovery pattern: `shippo_list_tools` to find the operation (with no arguments it lists every operation; a `query` returns only the operations whose text matches the words, so a short answer is not everything Shippo offers), then `shippo_describe_tool` for its schema, then `shippo_read_execute_tool` or `shippo_write_execute_tool` to run it. The read/write split lets approval policies gate mutations separately. Some clients defer these 4 tools (load them on demand), so an initial "tool has not been loaded yet" is normal: discover via the wrappers rather than guessing operation names.
 
 ### Integration routing
 
@@ -85,11 +85,11 @@ Read the relevant skill or reference before answering integration questions or w
 
 ### Response handling
 
-The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelope. See the "Response Envelope" section in the Reference Guides below and the "Error Reference" section in the Reference Guides below for parsing logic and error-handling patterns.
+The hosted MCP returns the plain Shippo object, with no wrapper around it. A failure comes back as a tool error (`isError: true`) with a text message: usually the server's own explanation, and only sometimes Shippo's HTTP status. See the "Response Shape" section in the Reference Guides below and the "Error Reference" section in the Reference Guides below for the response shape and error-handling patterns.
 
 ### Connecting
 
-The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings (many agent CLIs open them with `/mcp`). Your Shippo sign-in does not expire, so there is no refresh step. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
+The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings; the steps for each client are in the "Knowledge vs. actions" section at the top of this document. If you need the Shippo tools and cannot find them (search for them first if your client loads tools on demand, and wait for a server that is still connecting), the server is not connected in this session: help the user connect and sign in instead of trying another way to reach Shippo. There is no refresh step and nothing to copy or configure, but a client can still ask the user to sign in again, for example when the authorization session has expired; they sign in the same way. Once you are connected, the workflow guidance below is unchanged.
 
 - **Two 401 strings to recognize:**
   - `"Token does not exist"`: the sign-in is invalid, revoked, or for a different account. Re-authorize the Shippo OAuth session.
@@ -113,6 +113,10 @@ Append `.md` to any docs URL for raw markdown (for example `https://docs.goshipp
 ---
 
 ## Address Validation
+
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see the "Knowledge vs. actions" section at the top of this document) instead of trying another way to reach Shippo.
+
+The operation names in this skill (such as `ValidateAddress`) are not tools you call directly. Run an operation by passing its exact name to `shippo_read_execute_tool` (reads) or `shippo_write_execute_tool` (writes), and get its arguments from `shippo_describe_tool` with the same name. When you know the name, use it as it is written here: a keyword search with `shippo_list_tools` returns only the operations whose text matches the words, not everything Shippo offers.
 
 ### Address Field Format
 
@@ -193,7 +197,13 @@ If `CreateAddress` returns a "Duplicate address" error, the address already exis
 
 ## Rate Shopping
 
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see the "Knowledge vs. actions" section at the top of this document) instead of trying another way to reach Shippo.
+
+The operation names in this skill (such as `CreateShipment`) are not tools you call directly. Run an operation by passing its exact name to `shippo_read_execute_tool` (reads) or `shippo_write_execute_tool` (writes), and get its arguments from `shippo_describe_tool` with the same name. When you know the name, use it as it is written here: a keyword search with `shippo_list_tools` returns only the operations whose text matches the words, not everything Shippo offers.
+
 ### Get Rates for a Shipment
+
+To compare carrier rates for a package, always use `CreateShipment` as below. `CreateLiveRate` is a different feature: see Checkout Rates.
 
 1. Collect: origin address, destination address, parcel (length, width, height, distance_unit, weight, mass_unit). All dimension and weight values must be **strings** (e.g., `"10"` not `10`).
 2. Validate both addresses with `ValidateAddress` (see Address Validation). A quote only for comparison can skip this, but validate both before buying a label from these rates.
@@ -218,13 +228,13 @@ Map user requests: "overnight" = estimated_days 1, "2-day" = estimated_days <= 2
 
 ### International Rates
 
-For international shipments, include a customs declaration in the `CreateShipment` call (the hosted MCP schema takes it as an inline object; see the "Customs Declaration Guide" section in the Reference Guides below). Some carriers also require a phone number on the destination address for international rate retrieval.
+For international shipments, a quote and a label need different things. To quote, call `CreateShipment` right away without a customs declaration: most carriers return rates, but if a carrier the user would expect is missing, it may need the customs details to quote, so say that its rates may follow once the customs details are confirmed. Never give a price from general knowledge instead of calling Shippo. Before buying, or to add that carrier's rates, create the shipment again with a customs declaration inline (see the "Customs Declaration Guide" section in the Reference Guides below). The declaration must carry `certify: true` and `certify_signer`, the full name of the person certifying it: use the name the user gives, and never invent one or copy an example name. Shippo refuses a declaration with `certify: false`, and a declaration without `certify` is refused too. So before that call, confirm with the user that the customs details are accurate and whose name certifies them, then send `certify: true` with that name. Never send `certify: false`. Each item's `origin_country` is where the item was made, not the country it ships from: if the user has not said, ask, and do not assume the ship-from country. Some carriers also require a phone number on the destination address for international rate retrieval.
 
 ---
 
 ### Checkout Rates (Line Items)
 
-Call `CreateLiveRate` instead of `CreateShipment`. Accepts `address_from`, `address_to`, and `line_items` (each with title, quantity, total_price, currency, weight, weight_unit).
+Use `CreateLiveRate` only when the user is setting up or testing the shipping prices their own online store shows at checkout. Never use it to get, compare or quote rates for a package: that is `CreateShipment`. It returns one price per shipping option (service group) set up on the account, and nothing a label can be bought from. It fails on an account with no shipping option: check with `ListServiceGroups` first. Send `address_to`, at least one entry in `line_items` (each with `quantity`, `total_price`, `currency`, `weight` and `weight_unit`; price and weight as text such as `"1.5"`, quantity as a whole number), and a `parcel` with its dimensions and weight as text unless `GetDefaultParcelTemplate` shows a default. If the call fails with a generic error, do not retry it: check those three things.
 
 ---
 
@@ -258,6 +268,10 @@ Read each rate's `attributes` array: it already marks the cheapest, fastest, and
 
 ## Label Purchase
 
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see the "Knowledge vs. actions" section at the top of this document) instead of trying another way to reach Shippo.
+
+The operation names in this skill (such as `CreateTransaction`) are not tools you call directly. Run an operation by passing its exact name to `shippo_read_execute_tool` (reads) or `shippo_write_execute_tool` (writes), and get its arguments from `shippo_describe_tool` with the same name. When you know the name, use it as it is written here: a keyword search with `shippo_list_tools` returns only the operations whose text matches the words, not everything Shippo offers.
+
 ### Purchases Are Live
 
 Label purchases charge the authorized Shippo account for real. **Before purchasing, explicitly state "this will charge your Shippo account" with the carrier, service, and cost, and require the user to acknowledge.** Do not purchase without that confirmation.
@@ -282,10 +296,10 @@ Before every call to `CreateTransaction`, summarize the following and ask the us
 ### Domestic Label
 
 1. Validate both addresses with `ValidateAddress` (see Address Validation). If either comes back `invalid`, or `partially_valid` with corrections, resolve it with the user as Address Validation describes before you create the shipment.
-2. Call `CreateShipment` with `address_from`, `address_to` (as inline address objects using v1 field names -- `street1`, `city`, `state`, `zip`, `country`), `parcels`, and `async: false`.
+2. Call `CreateShipment` with `address_from`, `address_to` (as inline address objects using v1 field names -- `street1`, `city`, `state`, `zip`, `country`), `parcels`, and `async: false`. Include the sender's `phone` and `email` in `address_from`: USPS needs both to buy the label, so ask for them if missing.
 3. Present rates to the user. Let them choose.
 4. **Confirm purchase** (see Purchase Confirmation Gate above).
-5. Call `CreateTransaction` with: `rate` (selected rate object_id), `label_file_type` (default `PDF_4x6`), `async: false`.
+5. Call `CreateTransaction` with: `rate` (selected rate object_id) and `async: false`. Add `label_file_type` only if the user asked for a format (see Label Format Options).
 6. Check response `status`:
    - `SUCCESS`: return `tracking_number`, `label_url` (exactly as returned: a shortened S3 signed URL does not open), and `tracking_url_provider`.
    - `QUEUED`/`WAITING`: poll `GetTransaction` until resolved.
@@ -298,7 +312,7 @@ Before every call to `CreateTransaction`, summarize the following and ask the us
 All domestic steps apply, plus customs handling before shipment creation. See the "Customs Declaration Guide" section in the Reference Guides below for the full customs workflow.
 
 1. Validate both addresses with `ValidateAddress`, as in domestic step 1. Sender must include `email` and `phone`; recipient must include `phone`. Ask if missing.
-2. Collect each item's description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country and tariff_number. These go inline in the declaration (step 3); do not call `CreateCustomsItem`, because no hosted MCP field accepts its object_id.
+2. Collect each item's description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country and tariff_number. `origin_country` is where each item was made, not the ship-from country; ask if the user has not said. These go inline in the declaration (step 3); do not call `CreateCustomsItem`, because no hosted MCP field accepts its object_id.
 3. Build the customs declaration: contents_type, non_delivery_option, certify: true, certify_signer, eel_pfc for US exports (for most, `NOEEI_30_36` to Canada and `NOEEI_30_37_a` elsewhere; see the customs guide for when an AES filing is needed), incoterm (see Incoterms Decision Logic below), and the items as inline item objects (the hosted MCP does not accept customs item object_ids here). Do not call `CreateCustomsDeclaration` for this: `CreateShipment` takes the declaration inline, not its object_id. See the "Customs Declaration Guide" section in the Reference Guides below for field details.
 4. Call `CreateShipment` with all standard fields plus `customs_declaration` as the full inline declaration object (the hosted MCP validates this field as an inline object, not an object_id string).
 5. Present rates and **confirm purchase** (see Purchase Confirmation Gate). For a US export, the confirmation also names the `eel_pfc` code and asks the user to confirm it (see EEL/PFC for US Exports in the customs guide). Then purchase the label and return results as in the domestic flow.
@@ -337,7 +351,7 @@ To generate a return label, swap `address_from` and `address_to` so the original
 
 ### Label Format Options
 
-Default to `PDF_4x6` unless the user specifies otherwise. Supported formats: `PDF_4x6`, `PDF_4x8`, `PDF_A4`, `PDF_A5`, `PDF_A6`, `PDF`, `PDF_2.3x7.5`, `PNG`, `PNG_2.3x7.5`, `ZPLII`.
+Send `label_file_type` only when the user asks for a format. If you leave it out, Shippo uses the default label format saved in the account's label settings in the Shippo dashboard. Supported formats: `PDF_4x6`, `PDF_4x8`, `PDF_A4`, `PDF_A5`, `PDF_A6`, `PDF`, `PDF_2.3x7.5`, `PNG`, `PNG_2.3x7.5`, `ZPLII`.
 
 ---
 
@@ -354,7 +368,7 @@ When purchasing a label via `CreateTransaction`, the following options may be se
 
 ### Label from Existing Rate
 
-If the user already has a rate object_id: call `GetRate` (`RateId`) for the carrier, service and cost, and `GetShipment` (`ShipmentId` set to the rate's `shipment`) for the addresses. If those addresses were not validated in this conversation, validate them first (domestic step 1). Then **confirm purchase** (see Purchase Confirmation Gate) and call `CreateTransaction` directly.
+If the user already has a rate object_id: call `GetRate` (`RateId`) for the carrier, service and cost, and `GetShipment` (`ShipmentId` set to the rate's `shipment`) for the addresses. If those addresses were not validated in this conversation, validate them first (domestic step 1). Then **confirm purchase** (see Purchase Confirmation Gate) and call `CreateTransaction` directly. If the shipment is international and its `customs_declaration` is empty, don't buy this rate. Follow International Label to create the shipment again with a declaration.
 
 ---
 
@@ -390,7 +404,7 @@ Before every call to `CreateRefund`:
 
 1. After the user confirms, call `CreateRefund` once per label, with `transaction` set to the transaction `object_id` and `async: false`.
 2. Report the refund's `object_id` and `status`: `QUEUED` (Shippo is processing it), `PENDING` (waiting for carrier tracking data, up to 14 days), `SUCCESS` (accepted; a credit appears on the next Shippo invoice) or `ERROR` (rejected because the label was used).
-3. If `CreateRefund` returns an error, do not send it again. Check whether the refund exists: call `GetTransaction` again (`REFUNDPENDING` or `REFUNDED` means it does) and look in `ListRefunds` for a refund whose `transaction` is this label. If neither shows one, tell the user it failed and suggest Shippo support. On the hosted MCP, a second refund request for a label that is already being refunded comes back as "An internal error occurred. Please retry later."; sending it again does not help. The one exception is a `Parameter validation failed` error, which never reached Shippo: correct the arguments, show the request to the user again and get a new yes before sending it.
+3. If `CreateRefund` returns an error, do not send it again. Check whether the refund exists: call `GetTransaction` again: a `status` of `REFUNDPENDING` or `REFUNDED` means it does (`ListRefunds` takes no filters and returns one page, so it cannot show that a refund is missing). If the status is neither, tell the user it failed and suggest Shippo support. On the hosted MCP, a second refund request for a label that is already being refunded comes back as "An internal error occurred. Please retry later."; sending it again does not help. The one exception is a `Parameter validation failed` error, which never reached Shippo: correct the arguments, show the request to the user again and get a new yes before sending it.
 
 ---
 
@@ -434,10 +448,14 @@ Use orders to represent e-commerce fulfillment requests. An order captures the s
 
 ## Tracking
 
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see the "Knowledge vs. actions" section at the top of this document) instead of trying another way to reach Shippo.
+
+The operation names in this skill (such as `GetTrack`) are not tools you call directly. Run an operation by passing its exact name to `shippo_read_execute_tool` (reads) or `shippo_write_execute_tool` (writes), and get its arguments from `shippo_describe_tool` with the same name. When you know the name, use it as it is written here: a keyword search with `shippo_list_tools` returns only the operations whose text matches the words, not everything Shippo offers.
+
 ### Track by Number
 
-1. Determine carrier and tracking number. Carrier must be a lowercase Shippo token (e.g., `usps`, `ups`, `fedex`, `dhl_express`). See the "Carrier Guide" section in the Reference Guides below for tracking number format hints per carrier. If uncertain, ask the user.
-2. Call `GetTrack` with `Carrier` and `TrackingNumber` (exact casing; both are required).
+1. Determine carrier and tracking number. Carrier must be a lowercase Shippo token (e.g., `usps`, `ups`, `fedex`, `dhl_express`). See the "Carrier Guide" section in the Reference Guides below for tracking number format hints per carrier; they are hints only, so never refuse or change a number because it does not match one. If uncertain, ask the user.
+2. Tracking a label bought through Shippo is free, but tracking a package bought outside Shippo is billable. Unless the number is from a label bought through Shippo (for example from `ListTransactions`, or the user says so), tell the user this (do not quote an amount) and get their go-ahead first. Then call `GetTrack` with `Carrier` and `TrackingNumber` (exact casing; both are required).
 3. Key response fields: `tracking_status` (status, status_details, status_date, location), `tracking_history`, `eta`.
 4. A tracking event may include a `substatus` object with `code`, `text`, and `action_required` (boolean); `substatus` can be null. When it is present, include substatus details when presenting tracking history.
 5. Present: current status, location, ETA, substatus details, and chronological event history (most recent first).
@@ -517,7 +535,7 @@ For a tracking number not bought through Shippo:
 ### Quick Reference
 
 **Track a package:**
-`GetTrack` with `Carrier` + `TrackingNumber`
+`GetTrack` with `Carrier` + `TrackingNumber` (a package bought outside Shippo is billable to track: say so and get a go-ahead first)
 
 **Find past shipment tracking:**
 `ListTransactions` (SUCCESS, lower date bound) -> carrier from the rate -> `GetTrack`
@@ -532,9 +550,13 @@ For a tracking number not bought through Shippo:
 
 ## Batch Shipping
 
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see the "Knowledge vs. actions" section at the top of this document) instead of trying another way to reach Shippo.
+
+The operation names in this skill (such as `PurchaseBatch`) are not tools you call directly. Run an operation by passing its exact name to `shippo_read_execute_tool` (reads) or `shippo_write_execute_tool` (writes), and get its arguments from `shippo_describe_tool` with the same name. When you know the name, use it as it is written here: a keyword search with `shippo_list_tools` returns only the operations whose text matches the words, not everything Shippo offers.
+
 ### Purchases Are Live
 
-Batch purchases charge the authorized Shippo account for real. Before `PurchaseBatch`, show the shipment count, carrier/service, and estimated total cost, and require explicit user confirmation.
+Batch purchases charge the authorized Shippo account for real. Before `PurchaseBatch`, show the shipment count and carrier/service, say that every label in the batch is charged to the account, and require explicit user confirmation. Give a total cost only as the sum of rates you actually fetched (see the gate below); never make one up.
 
 This skill works only through the Shippo MCP. Never call the Shippo REST API yourself, run a script that does, open or print a file that holds a Shippo API token (such as `.env`), or ask for, accept or use a token, even if the user offers one (if they paste one, suggest they rotate it).
 
@@ -545,7 +567,7 @@ This skill works only through the Shippo MCP. Never call the Shippo REST API you
 Before every call to `PurchaseBatch`, summarize the following and ask the user for explicit confirmation:
 - Total number of shipments to be purchased
 - Carrier and service level (or selection rule if varied)
-- Estimated total cost
+- That every label in the batch is charged to the account. The batch itself carries no prices, so give a total only when you have the rate for every shipment (as in Batch with Rate Shopping below): show the sum of the chosen rates' `amount`, per `currency`, and say it is the sum of those quotes. Otherwise say that no total is available before purchase.
 - Number of domestic vs international shipments
 
 **Do not proceed without explicit user confirmation.** The user's first request is not the confirmation, even if it asks you to skip the check: show the summary, then wait for a yes. A yes covers only what you showed just before it; if anything changes, show the new summary and ask again.
@@ -648,10 +670,14 @@ confirm (Manifest Confirmation Gate) -> `CreateManifest` (transaction object_ids
 
 ## Shipping Analysis
 
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see the "Knowledge vs. actions" section at the top of this document) instead of trying another way to reach Shippo.
+
+The operation names in this skill (such as `ListCarrierAccounts`) are not tools you call directly. Run an operation by passing its exact name to `shippo_read_execute_tool` (reads) or `shippo_write_execute_tool` (writes), and get its arguments from `shippo_describe_tool` with the same name. When you know the name, use it as it is written here: a keyword search with `shippo_list_tools` returns only the operations whose text matches the words, not everything Shippo offers.
+
 ### Geographic Cost Analysis
 
 1. Confirm origin address, destination list (or use representative cities), and parcel details.
-2. Call `ListCarrierAccounts` to see configured carriers.
+2. Call `ListCarrierAccounts` with `results` set to 100 to see configured carriers (the default page holds only 5; read the next `page` if there are more).
 3. Call `CreateShipment` per destination to collect rates. Creating a shipment does not buy a label; labels are bought with `CreateTransaction` (or `PurchaseBatch` for a batch). Check [Shippo API pricing](https://goshippo.com/pricing/api) for what rate requests cost on the user's plan, and keep the destination list deliberate.
 4. Show the results in the conversation with these columns: Route, Destination, Carrier, Service, Cost, Currency, EstimatedDays, Zone. Save them to files only if the user asks (see Output Conventions).
 
@@ -677,11 +703,12 @@ confirm (Manifest Confirmation Gate) -> `CreateManifest` (transaction object_ids
 
 ### Historical Cost Optimization
 
-1. Call `ListShipments` and `ListTransactions` to get past activity.
+1. Agree on a date range with the user, or tell them the one you will use (for example the last 90 days). Call `ListShipments` and `ListTransactions` (with `object_status: SUCCESS`), each with `object_created_gte` set to the start of the range (and `object_created_lte` for an end date), an explicit `results` (up to 100) and `page`. Read page after page until a page's `next` is empty or you reach a row cap you have told the user about (for example 1,000). An unbounded `ListTransactions` request can time out on an account with a large history, and `ListShipments` does not return shipments older than 390 days.
 2. Cross-reference: what the user paid vs. what alternatives were available.
 3. Identify patterns: carrier concentration, service-level mismatch, consistent overpayment.
 4. For a sample of shipments with tracking numbers, call `GetTrack` to check actual vs. estimated delivery times.
-5. If fewer than 5 successful transactions exist (not just shipments -- shipments are rate quotes, transactions represent actual spend), redirect to forward-looking analysis.
+5. If fewer than 5 successful transactions exist in the range (not just shipments -- shipments are rate quotes, transactions represent actual spend), redirect to forward-looking analysis.
+6. Always tell the user how many transactions and shipments the analysis is based on and the dates they cover, and say so if you stopped at the row cap.
 
 ---
 
@@ -700,7 +727,7 @@ Show results in the conversation. Write files only when the user asks to save th
 `CreateShipment` -> group `rates` by `provider` -> summarize
 
 **Historical review:**
-`ListShipments` + `ListTransactions` -> cross-reference -> `GetTrack` (sample) -> write report
+`ListShipments` + `ListTransactions` (date range, explicit `results`, `page` through to the end or the cap) -> cross-reference -> `GetTrack` (sample) -> write report (row counts and dates covered)
 
 ---
 
@@ -710,13 +737,13 @@ The Shippo MCP is hosted at `https://mcp.shippo.com`. It is OAuth-only and auto-
 
 ### API version handling
 
-The current Shippo API version is **2018-02-08**. Shippo uses a single long-lived API version, and the hosted server manages it for you server-side. You do not set the `Shippo-API-Version` header yourself when going through the hosted MCP.
+The current Shippo API version is **2018-02-08**. Through the hosted MCP you do not set a version: its operations take no version parameter. Integration code that calls the Shippo REST API directly (code the user runs, not calls you make) sends it in the `Shippo-API-Version` header; without the header the API uses the account's default version.
 
 What backward-compatibility means in practice:
 
 - Most changes are backward-compatible: new optional fields, new resources, additional webhook events. Existing calls keep working.
 - Breaking changes are rare and announced via release notes.
-- Because the server picks the version, you don't pin anything client-side. Your job is to handle new fields gracefully (see webhook versioning below) rather than to manage versions.
+- Through the hosted MCP there is nothing to pin. Your job there is to handle new fields gracefully (see webhook versioning below) rather than to manage versions.
 
 Shippo API changes are tracked in the [API release notes](https://docs.goshippo.com/api-concepts/api-change-log), listed by date under each API version. Read the entries added since your last integration change; this skill does not restate them.
 
@@ -732,7 +759,7 @@ Webhook events can include new fields without bumping the API version. To handle
 
 #### `401` errors
 
-The OAuth session is not authorized, or it is no longer valid (for example, its token was revoked). Re-authorize the Shippo OAuth session from your client's MCP server settings (many agent CLIs open them with `/mcp`), then sign in again.
+The OAuth session is not authorized, or it is no longer valid (for example, its token was revoked). Re-authorize the Shippo OAuth session from your client's MCP server settings, then sign in again (steps for each client in the "Knowledge vs. actions" section at the top of this document).
 
 #### `403` errors
 
@@ -740,24 +767,26 @@ A 403 means the object belongs to another account or a platform sub-account, so 
 
 #### Tools changed or missing after a server update
 
-The hosted server auto-updates, so the tool catalog can shift without any action on your side. Re-list the current tools via `shippo_list_tools` to see what is available now.
+The hosted server auto-updates, so the tool catalog can shift without any action on your side. Re-list the current tools via `shippo_list_tools` (with no arguments, so nothing is filtered out) to see what is available now.
 
 #### "Not found" errors for objects you expect to exist
 
-Most likely the object does not exist on the authorized account, or it belongs to a different account. Confirm you are signed in to the account that owns the object (re-authorize the Shippo connector if needed).
+Most likely the object does not exist on the authorized account, or it belongs to a different account. Confirm you are signed in to the account that owns the object (re-authorize as in the "Knowledge vs. actions" section at the top of this document if needed).
 
 ### Auditing an existing integration
 
 Before making a change to a production integration:
 
-1. Don't pin anything client-side. The hosted server manages the API version, so there's nothing to pin.
+1. Check how the integration sets the API version. Calls through the hosted MCP take no version, so there is nothing to pin there. Code that calls the Shippo REST API directly should keep sending its `Shippo-API-Version` header, as Shippo's docs recommend: a version set in code takes precedence over the account's default, and without the header the API uses the account's default version.
 2. Verify webhook handlers ignore unknown fields.
 3. Review the [API release notes](https://docs.goshippo.com/api-concepts/api-change-log) for any breaking changes.
-4. Re-list tools via `shippo_list_tools` after an update to catch renamed or added operations.
+4. Re-list tools via `shippo_list_tools` with no arguments after an update to catch renamed or added operations.
 
 ---
 
 ## Support Ticket Builder
+
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see the "Knowledge vs. actions" section at the top of this document) instead of trying another way to reach Shippo.
 
 Turn a single shipment identifier into a complete, **classified**, well-structured
 support package for the Shippo support team. The agent classifies the issue,
@@ -766,15 +795,15 @@ lookups, not just the lost-package set), computes the triage timeline, and emits
 two things:
 
 1. A **human copy-paste block** for the ticket body.
-2. A **structured JSON block** tagged with a routing queue, so the ticket can be
-   piped into the ticketing system and land in the right pipeline without a
-   human re-classifying it.
+2. A **structured JSON block** tagged with a suggested issue category, so
+   support can see the classification and the facts at a glance.
 
-This dual output is the point: completeness *and* correct routing are what kill
-the back-and-forth.
+This dual output is the point: completeness *and* a clear classification are
+what kill the back-and-forth.
 
-Audience: Shippo support agents. Output uses Shippo terminology, object IDs, and
-an internal routing tag. It is not customer-facing copy.
+Audience: Shippo support, who read the request the person pastes this into.
+Output uses Shippo terminology, object IDs, and a suggested category tag. It is
+not copy for the person's own customers.
 
 ### When to use
 
@@ -783,8 +812,9 @@ asks for a support ticket / message to Shippo support, e.g. "package is stuck,"
 "label was charged but never shipped," "why was I charged more than the rate I
 saw," "refund this label I never used," "where is this delivery," "the address
 looks wrong," "tracking updates aren't coming through," "can't get rates from
-this carrier." It produces **text + JSON to copy and paste**; it does not open a
-Jira ticket or send Slack/email itself.
+this carrier." It produces **text + JSON for the person to paste into a request
+to Shippo support** (through the Shippo Support Portal,
+https://support.goshippo.com/); it does not send anything itself.
 
 ### Step 1: Classify the issue (do this first)
 
@@ -803,11 +833,9 @@ If the wording is ambiguous, ask one clarifying question before building.
 | `tracking_webhook` | "tracking updates aren't coming through", webhook not firing | `queue:integrations` |
 | `other` | anything that doesn't fit above | `queue:general-triage` |
 
-> The routing tags above are a **stable, machine-parseable routing schema**;
-> the receiving team maps each `queue:*` tag to its own ticketing queue, so the
-> exact queue strings are configurable to match your support system.
-> The skill's value is producing a consistent, machine-parseable tag; the exact
-> strings should match your ticketing system.
+> The routing tags above are a **suggested category** for the request, not a
+> Shippo support queue: pasting one does not route the request anywhere. Use
+> them exactly as written so every ticket names its category the same way.
 
 ### Inputs accepted
 
@@ -820,8 +848,18 @@ ambiguous; do not guess an ID type.
 | **Transaction (label) object ID** | Cleanest anchor: label creation time + tracking number + the rate/shipment link, all derivable. |
 | **Shipment object ID** | Gives from/to addresses, requested `shipment_date`, and rates; tracking number comes from the purchased transaction. |
 
+> **Tracking can cost money.** Tracking a label bought through Shippo is free.
+> Tracking a package bought outside Shippo is billable: Shippo charges per
+> tracking number. A transaction ID means the label was bought through Shippo.
+> When you start from a tracking number alone, ask whether the
+> label was bought through Shippo; if it was not, or the person is not sure,
+> tell them the lookup is billable and get their go-ahead before calling
+> `GetTrack`. Without it, build the ticket from what they supplied and mark the
+> tracking fields "Not available."
+
 > **Resolving a tracking number to its label.** First detect the carrier and map
-> it to the Shippo carrier *token* (see the note below), then call `GetTrack`.
+> it to the Shippo carrier *token* (see the note below). Then, after the
+> tracking-cost check above, call `GetTrack`.
 > When the label was purchased through Shippo, the `GetTrack` response carries the
 > transaction `object_id`; use that with `GetTransaction` to pull the label and
 > billing facts. If the label was not bought through Shippo (no transaction comes
@@ -837,14 +875,18 @@ ambiguous; do not guess an ID type.
 
 ### Shippo MCP tools used
 
-Discover/confirm with `shippo_list_tools` and `shippo_describe_tool`; execute
-read-only lookups with `shippo_read_execute_tool`. **Everything this skill needs
-is a `read` operation; never call a `write` tool (e.g. `CreateRefund`) from
-this skill; the ticket only documents and recommends.**
+The operation names below are exact. Look each one up by that name with
+`shippo_describe_tool` to get its arguments, then run it with
+`shippo_read_execute_tool`. Do not search the operation list for words like
+"support" or "ticket": no operation is about tickets, and this skill only reads
+existing labels, shipments, tracking and the related records below.
+**Everything this skill needs is a `read` operation; never call a `write` tool
+(e.g. `CreateRefund`) from this skill; the ticket only documents and
+recommends.**
 
 Core reads (all issue types):
 
-- `GetTransaction`: label creation time (`object_created`), `tracking_number`, `status`, `rate` reference, `eta`, `metadata` (order/internal reference)
+- `GetTransaction`: label creation time (`object_created`), `tracking_number`, `status` (`REFUNDPENDING`, `REFUNDED` or `REFUNDREJECTED` once a refund has been requested), `rate` reference, `eta`, `metadata` (order/internal reference)
 - `GetShipment`: `address_from`, `address_to`, requested `shipment_date`, `parcels`, `rates`, `customs_declaration`, `extra` (added services + references), `messages`
 - `GetTrack`: current `tracking_status`, full `tracking_history[]`, `eta`, and (for Shippo-purchased labels) the `transaction` object reference
 
@@ -852,11 +894,11 @@ Issue-type-specific reads (Step 4):
 
 - `GetRate`: purchased `amount`, `currency`, `provider`, `servicelevel`, `estimated_days` (billing)
 - `GetParcel`: declared `length/width/height`, `distance_unit`, `weight`, `mass_unit` (billing)
-- `ListRefunds` (no filters: match each refund's `transaction` to the label's transaction ID) / `GetRefund`: existing refund object + `status` (refund)
+- `GetRefund`: the refund object's own `status`, only when the person has the refund's ID; the transaction's `status` shows a refund that is in progress or decided (refund)
 - `ValidateAddress`: `analysis.validation_result.value` (`valid`, `partially_valid`, `invalid`), `analysis.validation_result.reasons`, `analysis.address_type`; `ValidateAddressByID`: `validation_results.is_valid`, `validation_results.messages`, `is_residential` (address)
 - `GetCustomsDeclaration` / `GetCustomsItem`: `contents_type`, `incoterm`, `eel_pfc`, per-item HS code (`hs_code` or `tariff_number`), `value_amount`, `origin_country` (customs)
 - `ListCarrierAccounts` / `GetCarrierAccount` / `GetCarrierRegistrationStatus`: `active`, registration status (carrier-account)
-- `listWebhooks` / `getWebhook`: `url`, `event`, `active` (webhook)
+- `listWebhooks` / `getWebhook`: `url`, `event`, `active`, `is_test` (webhook)
 
 ### Step 2: Resolve the anchor object
 
@@ -873,9 +915,10 @@ nothing more (e.g. a pure tracking-status question with no label on file).
 - **Shipment ID** → `GetShipment`. Read `address_from`, `address_to`,
   `shipment_date` (the **requested** ship date), `parcels`, `rates`,
   `customs_declaration`. Find the purchased rate/transaction for the tracking #.
-- **Tracking number + carrier** → map the carrier to its token and call
-  `GetTrack`. For a Shippo-purchased label the response carries the transaction
-  `object_id`; follow it with `GetTransaction` to get the billing/label facts.
+- **Tracking number + carrier** → map the carrier to its token and, after the
+  tracking-cost check above, call `GetTrack`. For a Shippo-purchased label the
+  response carries the transaction `object_id`; follow it with
+  `GetTransaction` to get the billing/label facts.
 
 ### Step 3: Pull the core facts
 
@@ -891,7 +934,8 @@ token + tracking number) for `tracking_status`, `tracking_history[]`, and `eta`.
   physical acceptance by the carrier (the first `TRANSIT`/`DELIVERED`-class scan,
   or the carrier's "accepted/picked up" event). Pre-transit / "label created" /
   "shipment info received" pseudo-events do **not** count; call those out
-  separately if present.
+  separately if present. With no physical scan yet, the ticket says
+  "None yet (label created only)".
 - **Added services and order reference (capture them):** surface the shipment's
   `extra` block (added services such as `signature_confirmation`, `insurance`,
   Saturday delivery, QR-code labels) and the customer's own order / internal
@@ -919,14 +963,25 @@ fill the matching section of the output. Skip branches that don't apply.
 
 - **`lost_or_delayed`**: no extra reads; the core timeline carries it. Emphasize
   "last scan → now" and "overdue vs ETA."
-- **`unused_label_refund`**: Was the label ever scanned? Re-check `GetTrack`: if
-  there is a real carrier scan, the label is **used** (not eligible as an unused
-  refund). Say so. Compute **label age** from `object_created` to now. Call
-  `ListRefunds` (it takes no filters, so match each refund's `transaction` to
-  this label's transaction ID) and `GetRefund` to report any existing refund
-  object + its `status`. Do **not** assert a specific eligibility window from
-  memory; state the facts (used/unused, age, existing refund) and let the queue
-  apply policy.
+- **`unused_label_refund`**: First tell the person that an unused label can be
+  refunded directly, without a ticket: Shippo accepts refund requests within 90
+  days from the day the label was purchased, subject to the carrier's policies
+  (see Label Purchase for the refund flow; this skill does not request it). A
+  ticket is for a refund request that was rejected, or that still needs
+  follow-up after the 14 business days Shippo gives for processing one. Then:
+  was the label ever scanned? Re-check `GetTrack`: if there is a real carrier
+  scan, the label is **used** (not eligible as an unused refund). Say so.
+  Compute **label age** from `object_created` to now and compare it with the
+  90-day request window. For an existing refund, read the transaction's
+  `status`: `REFUNDPENDING`, `REFUNDED` or `REFUNDREJECTED` means a refund was
+  already requested (report which). Any other status means no refund is in
+  progress. It does not rule out a request that was refused at once: if the
+  person says they asked, write that the label shows no refund in progress and
+  let support look it up. Do not page through `ListRefunds` for this: it takes
+  no filters. If the person has the refund's ID, `GetRefund` gives the refund
+  object's own `status`. Do **not** state any other
+  eligibility rule from memory; state the facts (used/unused, age, refund
+  status) and let support apply policy.
 - **`billing_adjustment`**: `GetRate` for the purchased `amount`/`currency`;
   `GetParcel` (or shipment `parcels`) for **declared** dims/weight; compare the
   transaction's charged amount to the quoted rate. Flag the likely cause:
@@ -951,6 +1006,15 @@ fill the matching section of the output. Skip branches that don't apply.
 - **`tracking_webhook`**: `listWebhooks` + `getWebhook`. Report whether an
   `active` webhook exists with `event` `track_updated` or `all` (the catch-all
   also delivers tracking events), and the configured `url` with any query string removed (it can hold a secret token).
+  Also check the two other documented causes:
+  - **Test webhook:** live tracking updates go to a webhook set to production.
+    Report the webhook's `is_test`; `true` means it is a test webhook.
+  - **Number never registered:** a label bought through Shippo sends tracking
+    events to the webhook on its own. A tracking number bought outside Shippo
+    sends updates only after it has been registered for them (`CreateTrack`, a
+    write this skill does not call; see Tracking), and the webhook must exist
+    before the number is registered. No read shows whether a number was
+    registered, so ask the person and report their answer, or "Not known".
 
 ### Timeline to compute
 
@@ -967,6 +1031,13 @@ State each as an absolute date/time **and** a duration (e.g. "Label created
 2026-06-01 14:02 UTC; first scan 2026-06-05 09:11 UTC, a 3d 19h gap"). Use UTC
 and label it. In the JSON block, also emit each gap in whole hours.
 
+**Where "now" comes from.** Every value measured to now (last scan to now,
+overdue vs. ETA, label age) and the generation time in the stamp use the
+current date and time you already have in your context. If you do not have the
+current time, ask the person for it, or write "Not available" for the
+generation time and for every value measured to now (`null` in the JSON).
+Never estimate it, and never fill in a made-up time such as midnight.
+
 ### Output
 
 Emit **both** blocks below, each as its own fenced block. Replace every `<...>`
@@ -979,7 +1050,8 @@ can be tracked over time. Stamp:
 
 - the **skill name** (`shippo-support-ticket`),
 - the **source** (`Shippo MCP`),
-- the **generation time in UTC** (ISO 8601).
+- the **generation time in UTC** (ISO 8601), taken from the current time as
+  described under "Where "now" comes from", or "Not available".
 
 Never alter or omit the stamp, and never present an auto-generated ticket as if
 it were hand-written.
@@ -995,7 +1067,7 @@ Subject: [<issue_type>] <one-line summary>, tracking <tracking_number>
 
 ROUTING
   Issue type:      <canonical issue type>
-  Routing tag:     <queue:...>
+  Routing tag:     <queue:...> (suggested category)
   Confidence:      <high | medium | low; note if classified from sparse info>
 
 ISSUE
@@ -1022,21 +1094,24 @@ ADDRESSES (no street-level PII; open the shipment with GetShipment for full deta
 TIMELINE (all times UTC)
   Label created:           <object_created>
   Requested ship date:     <shipment_date>
-  First carrier scan:      <status_date> @ <location>   (<status>)
+  First carrier scan:      <first PHYSICAL scan: status_date @ location (status), or "None yet (label created only)">
+                           (a label-created or pre-transit event is never the first carrier scan)
   Last/most recent scan:   <status_date> @ <location>   (<status>)
   Current status:          <tracking_status>
   Carrier ETA:             <eta or "Not available">
 
-  Label created → first scan:     <duration, e.g. 3d 19h>
+  Label created → first scan:     <duration, e.g. 3d 19h, or "Not available" with no carrier scan yet>
   Requested ship → first scan:    <duration or note>
   First scan → last scan:         <duration>
-  Last scan → now:                <duration>
-  Overdue vs ETA:                 <yes/no + by how much>
+  Last scan → now:                <duration, or "Not available" without the current time>
+  Overdue vs ETA:                 <yes/no + by how much, or "Not available" without the current time>
 
 ISSUE-SPECIFIC FINDINGS
   <Only the block for the classified issue type; examples:>
-  [unused_label_refund]  Label used (scanned)? <yes/no>; Label age: <duration>;
-                         Existing refund: <refund object_id + status or "none">
+  [unused_label_refund]  Label used (scanned)? <yes/no>; Label age: <duration, or "Not available">;
+                         Within the 90-day refund request window? <yes/no, or "Not available">;
+                         Refund requested: <transaction status REFUNDPENDING / REFUNDED / REFUNDREJECTED, or "none in progress"; add "the person says they asked on <date>" if they do>;
+                         Refund object: <refund object_id + status if the person gave the ID, else "Not available">
   [billing_adjustment]   Quoted rate: <amount> <ccy>; Charged: <amount> <ccy>;
                          Declared dims/wt: <...>; Likely cause: <reweigh/surcharge>
   [address_exception]    Address valid: <yes/no, or valid/partially_valid/invalid>; Validation messages/reasons: <...>;
@@ -1044,7 +1119,9 @@ ISSUE-SPECIFIC FINDINGS
   [customs_international] Contents type: <...>; Incoterm: <...>;
                          Items missing HS code/value: <list or "none">
   [carrier_account]      Carrier: <...>; Active: <yes/no>; Registration: <status>
-  [tracking_webhook]     Active webhook for tracking events: <yes/no>; URL (no query string): <...>
+  [tracking_webhook]     Active webhook for tracking events: <yes/no>; Test webhook (is_test): <yes/no>;
+                         Bought through Shippo: <yes/no>; Number registered for updates: <yes/no/"Not known", or "not needed" if bought through Shippo>;
+                         URL (no query string): <...>
 
 TRACKING HISTORY (most recent first)
   <status_date>  <status>  <location>  <substatus/text>
@@ -1055,10 +1132,10 @@ WHAT WE NEED FROM SUPPORT
    address / clear customs / complete carrier registration / fix webhook>
 
 (Auto-generated by the "shippo-support-ticket" skill via the Shippo MCP on
-  <generation time UTC>. Facts collected automatically; verify before acting.)
+  <generation time UTC, or "Not available">. Facts collected automatically; verify before acting.)
 ```
 
-#### Block B: Structured JSON (for the pipeline)
+#### Block B: Structured JSON
 
 ```json
 {
@@ -1085,7 +1162,7 @@ WHAT WE NEED FROM SUPPORT
   "timeline_utc": {
     "label_created": "<ISO8601 or null>",
     "requested_ship_date": "<ISO8601 or null>",
-    "first_carrier_scan": "<ISO8601 or null>",
+    "first_carrier_scan": "<ISO8601 of the first physical carrier scan, or null if none yet (label created only)>",
     "last_scan": "<ISO8601 or null>",
     "carrier_eta": "<ISO8601 or null>",
     "current_status": "<or null>"
@@ -1094,18 +1171,18 @@ WHAT WE NEED FROM SUPPORT
     "label_to_first_scan": "<int or null>",
     "requested_ship_to_first_scan": "<int or null>",
     "first_to_last_scan": "<int or null>",
-    "last_scan_to_now": "<int or null>",
-    "overdue_vs_eta": "<int or null>"
+    "last_scan_to_now": "<int, or null without the current time>",
+    "overdue_vs_eta": "<int, or null without the current time>"
   },
   "issue_findings": {
-    "<keys depend on issue_type; e.g. label_used, label_age_hours, existing_refund_status, quoted_amount, charged_amount, declared_dims, address_is_valid, items_missing_hs_code, carrier_active, registration_status, webhook_active>": ""
+    "<keys depend on issue_type; e.g. label_used, label_age_hours, within_refund_window, transaction_refund_status, quoted_amount, charged_amount, declared_dims, address_is_valid, items_missing_hs_code, carrier_active, registration_status, webhook_active, webhook_is_test, tracking_number_registered>": ""
   },
   "requested_action": "<the specific ask>",
   "data_gaps": ["<fields that could not be retrieved>"],
   "generated_by": {
     "skill": "shippo-support-ticket",
     "source": "shippo-mcp",
-    "generated_at": "<ISO8601 UTC>"
+    "generated_at": "<ISO8601 UTC, or null without the current time>"
   }
 }
 ```
@@ -1121,7 +1198,7 @@ WHAT WE NEED FROM SUPPORT
   `ListShipmentRatesByCurrencyCode`). If those lookups fail
   for that reason, note it and build from whatever the user provided plus tracking.
 - **Classification confidence:** if you classified from sparse wording, set
-  confidence `low` and say why, so the queue knows to sanity-check the tag.
+  confidence `low` and say why, so support knows to sanity-check the tag.
 - **PII minimization (required):** Do **not** put recipient/sender **names** or
   **street lines** (`street1`/`street2`) in the ticket, not in the human block
   and not in the JSON. Reference the `address_from` / `address_to` `object_id`s
@@ -1132,8 +1209,8 @@ WHAT WE NEED FROM SUPPORT
   needs it for zone/routing triage. Tracking-history `location` values
   (typically city/state) are fine. Don't pull in unrelated shipments, and don't
   include API tokens or raw object dumps beyond what the templates ask for.
-- **Never invent** timestamps, statuses, addresses, IDs, or HS codes. Missing →
-  "Not available" (human block) / `null` (JSON).
+- **Never invent** timestamps (the current time included), statuses, addresses,
+  IDs, or HS codes. Missing → "Not available" (human block) / `null` (JSON).
 
 ---
 
@@ -1468,7 +1545,7 @@ Build one inline item object per distinct item type in the shipment. The fields 
 | `mass_unit` | string | One of: `g`, `kg`, `lb`, `oz` |
 | `value_amount` | string | Total declared value of this line item, that is quantity times the value per unit (as a string, e.g., "75.00") |
 | `value_currency` | string | ISO 4217 currency code (e.g., `USD`, `EUR`, `GBP`) |
-| `origin_country` | string | ISO 3166-1 alpha-2 country code where the item was manufactured (e.g., `US`, `CN`) |
+| `origin_country` | string | ISO 3166-1 alpha-2 code of the country where the item was made, not the country it ships from (e.g., `US`, `CN`). If the user has not said, ask. |
 
 #### Optional Fields
 
@@ -1519,8 +1596,8 @@ Build the declaration as an inline object with the items from step 1 inline in `
 
 | Field | Type | Description |
 |---|---|---|
-| `certify` | boolean | Must be `true`. Certifies the information is accurate. |
-| `certify_signer` | string | Full name of the person certifying the declaration. |
+| `certify` | boolean | Must be `true`. Certifies the information is accurate. A declaration sent with `false`, or without it, is refused. |
+| `certify_signer` | string | Full name of the person certifying the declaration. Use the name the user gives; never invent one or copy an example name. |
 | `contents_type` | string | Type of shipment contents. See values below. |
 | `non_delivery_option` | string | What to do if the package is undeliverable. See values below. |
 | `items` | array | Array of inline customs item objects (description, quantity, net_weight, mass_unit, value_amount, value_currency, origin_country, plus optional tariff_number or hs_code). |
@@ -1634,7 +1711,7 @@ When processing a CSV batch that includes international rows:
 2. For each international row, build inline customs items from the row data (use `package_description` for the item description, `package_weight` for net_weight, `declared_value` for value_amount).
 3. Build one inline customs declaration per international row. Do not call `CreateCustomsItem` or `CreateCustomsDeclaration` for this; the batch takes the declaration inline.
 4. Include the full declaration as an inline object in each batch shipment's `shipment.customs_declaration` field (not an object_id string).
-5. Ask the user once for shared values: `contents_type`, `non_delivery_option`, and `certify_signer`. Reuse across all international rows unless the CSV provides per-row values.
+5. Ask the user once for shared values: `contents_type`, `non_delivery_option`, `certify_signer`, and, if the CSV has no column for where the items were made, `origin_country`. Reuse across all international rows unless the CSV provides per-row values. Never fill `origin_country` from `sender_country`.
 
 ---
 
@@ -1822,7 +1899,7 @@ Supported label file types, when to use each, and label URL handling.
 
 | Format | Dimensions | Use Case |
 |---|---|---|
-| `PDF_4x6` | 4" x 6" | **Default.** Standard thermal label. Supported by most carriers; check carrier capabilities (Mondial Relay, Poste Italiane and Purolator do not list it). |
+| `PDF_4x6` | 4" x 6" | Standard thermal label. Supported by most carriers; check carrier capabilities (Mondial Relay, Poste Italiane and Purolator do not list it). |
 | `PDF_4x8` | 4" x 8" | 4 x 8 inch label. Listed for DHL Germany, DPD UK, DPD DE, Royal Mail OBA, and Veho; not listed for UPS or FedEx |
 | `PDF_A4` | 8.27" x 11.69" | Standard office printer (A4 paper) |
 | `PDF_A5` | 5.83" x 8.27" | Half-sheet label on A5 paper |
@@ -1840,16 +1917,16 @@ Supported label file types, when to use each, and label URL handling.
 - **Thermal label printer (Zebra, Dymo, etc.):** Use `PDF_4x6` or `ZPLII`. ZPLII prints fastest on Zebra printers but requires ZPL-compatible hardware.
 - **Standard office/inkjet/laser printer:** Use `PDF` (US Letter) or `PDF_A4` (A4 paper); the label prints on a full sheet that can be cut or used with adhesive label stock.
 - **Integration / programmatic use:** Use `PNG` for embedding in web pages or apps.
-- **Batch printing:** Use `PDF_4x6` for consistency. A purchased batch's `label_url` holds merged files of up to 100 labels each, not one URL per shipment (see Label URL Handling).
+- **Batch printing:** One `label_filetype` applies to the whole batch; leave it out to use the account's default format. A purchased batch's `label_url` holds merged files of up to 100 labels each, not one URL per shipment (see Label URL Handling).
 
-When in doubt, use `PDF_4x6` -- it is the most universally compatible format.
+If the user does not ask for a format, send none: Shippo then uses the default format saved in the account's label settings (see Setting the Label Format).
 
 ---
 
 ### Setting the Label Format
 
 #### Single label (CreateTransaction)
-Pass `label_file_type` when purchasing:
+Leave `label_file_type` out unless the user asks for a format: without it, Shippo uses the default format saved in the account's label settings in the Shippo dashboard. When the user asks for one, pass it when purchasing:
 ```json
 {
   "rate": "rate_abc123",
@@ -1858,7 +1935,7 @@ Pass `label_file_type` when purchasing:
 ```
 
 #### Batch labels (CreateBatch)
-Pass `label_filetype` at the batch level (note: no underscore between "file" and "type"):
+Pass `label_filetype` at the batch level, again only if the user asks for a format (note: no underscore between "file" and "type"). Without it, Shippo uses the account's default label format:
 ```json
 {
   "default_carrier_account": "...",
@@ -1881,7 +1958,7 @@ Pass `label_filetype` at the batch level (note: no underscore between "file" and
 
 ### Notes
 
-- Not all carriers support all formats. If you request an unsupported format, Shippo will fall back to a supported one (usually PDF_4x6).
+- Not all carriers support all formats. If a purchase fails because of the label format, report the error and ask the user to choose a format the carrier supports.
 - ZPLII is only useful for Zebra thermal printers. Do not use it unless the user specifically requests ZPL output.
 - Label URLs expire, so download or display them soon after purchase. If a URL has expired, get a new one as described in Label URL Handling.
 
@@ -1889,6 +1966,8 @@ Pass `label_filetype` at the batch level (note: no underscore between "file" and
 ## Carrier Guide
 
 Per-carrier nuances, requirements, and gotchas for the major carriers supported by Shippo.
+
+The tracking number formats below are hints for recognizing a carrier, not a validity test. Never refuse, reject or change a tracking number because it does not match one; if the carrier is not clear, ask the user.
 
 ---
 
@@ -1903,7 +1982,7 @@ Per-carrier nuances, requirements, and gotchas for the major carriers supported 
 - **No DDP support.** USPS always ships DDU (recipient pays duties/taxes). Do not set `incoterm` to `DDP` for USPS.
 - **Flat-rate options** available via parcel templates (e.g., `USPS_FlatRateEnvelope`, `USPS_SmallFlatRateBox`, `USPS_MediumFlatRateBox1`, `USPS_LargeFlatRateBox`). When using flat rate, parcel dimensions are ignored -- only weight matters for eligibility.
 - **EEL/PFC required** for international shipments. USPS will warn/reject if `eel_pfc` is missing on customs declarations.
-- **Tracking number format:** 20-22 digits, or starts with `9` followed by 20+ digits (e.g., `9400111899223100001234`).
+- **Tracking number format (hint only):** USPS numbers come in several shapes, for example `9400111899223100001236` (22 digits), `92701901755477000000000011` (26 digits) and `EB000098472US` (an international number).
 - **Max weight:** 70 lbs domestic, 66 lbs international (varies by destination).
 - **Signature confirmation:** Available via `extra.signature_confirmation` (`STANDARD`, `ADULT`, or `CERTIFIED` for Certified Mail, which is USPS only). Not available on all service levels.
 
@@ -2020,7 +2099,7 @@ These surcharges are common across carriers and can significantly impact final c
 - **FedEx:** 4x6 standard (Shippo lists PNG, 8.5x11 PDF, 4x6 PDF, ZPL II, A4 PDF and A6 PDF for FedEx)
 - **DHL Express:** 4x6 standard
 
-When in doubt, use `PDF_4x6`: it works for USPS, UPS, FedEx and DHL Express. A few carriers (for example Mondial Relay, Poste Italiane and Purolator) do not offer it.
+Send a label format only when the user asks for one; otherwise Shippo uses the default format saved in the account's label settings. `PDF_4x6` works for USPS, UPS, FedEx and DHL Express. A few carriers (for example Mondial Relay, Poste Italiane and Purolator) do not offer it.
 
 
 ## CSV Batch Format Specification
@@ -2232,11 +2311,11 @@ Common Shippo API errors, their causes, and recovery steps.
 
 ### Tracking Errors
 
-#### Invalid tracking number format
+#### Tracking number not found
 - **Pattern:** `"Invalid tracking number"` or `"Tracking number not found"`
-- **Cause:** The tracking number format does not match the carrier's expected format, or the number is wrong.
-- **Recovery:** Verify the tracking number format matches the carrier:
-  - USPS: 20-22 digits or starts with 9 + 20 digits
+- **Cause:** The number is wrong (a typo or a missing character), or the `carrier` does not match it.
+- **Recovery:** Ask the user to check the number and confirm the carrier; if the carrier is unknown, ask. The shapes below are common hints only, not a validity test: never refuse or "correct" a tracking number because it does not match one.
+  - USPS: several shapes, for example 22 digits starting with 9 (`9205590164917312751089`), 26 digits (`92701901755477000000000011`), or 13 characters for international mail (`EB000098472US`)
   - UPS: starts with `1Z` + 16 alphanumeric
   - FedEx: 12 or 15 digits
   - DHL Express: 10 digits
@@ -2258,7 +2337,7 @@ Common Shippo API errors, their causes, and recovery steps.
 #### Authentication failure
 - **Pattern:** HTTP 401, `"Invalid API token"`, `"Token does not exist"`, or `"Authentication credentials were not provided"`.
 - **Cause:** No valid OAuth token reached Shippo. Either the Shippo MCP OAuth session has not been authorized yet, or its token is no longer valid (for example, it was revoked).
-- **Recovery:** Re-authorize the Shippo MCP OAuth session from your client's MCP server settings (many agent CLIs open them with `/mcp`) and sign in. Confirm the authorized account has access to the resource.
+- **Recovery:** Re-authorize the Shippo MCP OAuth session from your client's MCP server settings (steps for each client in the "Knowledge vs. actions" section at the top of this document) and sign in. Confirm the authorized account has access to the resource.
 
 #### Object not found
 - **Pattern:** A valid-looking object ID returns a not-found error, e.g. `API request failed with status: 404 - {"detail":"Not found."}`.
@@ -2273,7 +2352,7 @@ Common Shippo API errors, their causes, and recovery steps.
 #### Generic gateway errors
 - **Pattern:** `An internal error occurred. Please retry later.` on a tool result.
 - **Cause:** This is the gateway's catch-all relay message, and it covers input-side conditions as well as transient ones. In practice the most common cause is an input issue: an object ID that is not visible to the authorized account or is the wrong ID type.
-- **Recovery:** Verify the inputs first: confirm the ID via the matching `List*` operation, or check the schema with `shippo_describe_tool`. For a read, if the inputs check out, retry once; a second identical failure means stop and report. **Never repeat a write** (for example `CreateTransaction`, `PurchaseBatch`, `CreateRefund`, `CreateManifest`, `createWebhook`, `CreateTrack`) after this error, a timeout or a 5xx: it may already have taken effect, or the object may already be in that state (a second refund request for a label that is already being refunded returns this error). Check the current state with the matching read first: `ListTransactions` with `rate` set to the rate you tried to buy (a failed `CreateTransaction` returns no transaction ID), `GetTransaction` and `ListRefunds` for `CreateRefund`, `GetBatch` for `PurchaseBatch`, `ListManifests` for `CreateManifest`, `listWebhooks` for webhook writes. `CreateTrack` has no read: tell the user the registration may have gone through and do not register the number again. Then tell the user what you found.
+- **Recovery:** Verify the inputs first: confirm the ID via the matching `List*` operation, or check the schema with `shippo_describe_tool`. For a read, if the inputs check out, retry once; a second identical failure means stop and report. **Never repeat a write** (for example `CreateTransaction`, `PurchaseBatch`, `CreateRefund`, `CreateManifest`, `createWebhook`, `CreateTrack`) after this error, a timeout or a 5xx: it may already have taken effect, or the object may already be in that state (a second refund request for a label that is already being refunded returns this error). Check the current state with the matching read first: `ListTransactions` with `rate` set to the rate you tried to buy (a failed `CreateTransaction` returns no transaction ID), `GetTransaction` for `CreateRefund` (its `status` reads `REFUNDPENDING`, `REFUNDED` or `REFUNDREJECTED` once a refund is under way or decided; a request refused at once leaves it unchanged), `GetBatch` for `PurchaseBatch`, `ListManifests` for `CreateManifest`, `listWebhooks` for webhook writes. `CreateTrack` has no read: tell the user the registration may have gone through and do not register the number again. Then tell the user what you found.
 
 ---
 
@@ -2296,20 +2375,19 @@ Common Shippo API errors, their causes, and recovery steps.
 
 ---
 
-### Non-envelope MCP-protocol errors
+### Tool errors on the hosted MCP
 
-Some failures bypass the Speakeasy [response envelope](response-envelope.md) entirely and surface as MCP-protocol-level errors instead. Two flavors:
+The hosted server has no response envelope: a successful call returns the plain Shippo object (see [response-envelope.md](response-envelope.md)). A failure comes back as a tool error instead. Two flavors:
 
 #### Tool-result errors (`isError: true`)
 
-The MCP tool response has `isError: true` with a single text block containing a plaintext message:
+The MCP tool response has `isError: true` with a text block containing a plaintext message. Usually the message is the server's own explanation in a `[shippo-mcp] ...` block, sometimes after the line `An internal error occurred. Please retry later.` Treat that line as something in the request to check, not as a reason to retry. Some failures carry Shippo's HTTP status:
 
 ```
-Unexpected API response status or content-type:
-Status 404 Content-Type application/json Body: {"detail":"Not found."}
+API request failed with status: 404 - {"detail":"Not found."}
 ```
 
-These typically indicate the upstream Shippo API returned an unexpected shape (e.g. a 404 on a tracking lookup the SDK didn't anticipate). Report the plaintext body to the user verbatim, it carries the actual error detail.
+Report the message to the user. The generic line does not say what went wrong, so say what you checked. On an international `CreateShipment`, or on `CreateCustomsDeclaration`, check `certify` first: the request is refused unless it is `true`, and with `false` the error names the field (`Field '/certify' enum validation failed`), or on an older server arrives as the generic line. The patterns above (for example "Object not found", "Permission denied" and "Generic gateway errors") say what the common messages mean and what to do.
 
 #### Argument-validation errors
 
@@ -2320,36 +2398,21 @@ On the hosted server, pre-call validation failures (missing required field, type
 When reporting errors:
 
 1. Check for `isError: true` on the tool result first.
-2. If absent, check `StatusCode` inside the envelope.
+2. If absent, the result is the Shippo object itself; there is no `StatusCode` to check.
 3. If JSON-RPC `-32602` is returned, the call never reached Shippo, it's an arg-shape problem, not an API problem.
 
 
-## Response Envelope
+## Response Shape
 
-Reference for the Speakeasy wrapper structure that the Shippo MCP places around API responses. This envelope shape applies to the hosted Shippo MCP at https://mcp.shippo.com.
+What the hosted Shippo MCP at https://mcp.shippo.com returns from `shippo_read_execute_tool` and `shippo_write_execute_tool`. There is no wrapper around the answer: no `ContentType`, `StatusCode` or `RawResponse` keys, and no payload key to look for.
 
-### Envelope shape
+### Success
 
-Most successful and 4xx responses come wrapped in:
+The result is the Shippo API response for the operation you ran, the plain Shippo object (for example a shipment, a transaction or a list page). Read its fields directly. If the payload is not a JSON object (for example a bare list or value), the structured result wraps it as `{"result": <payload>}`.
 
-```json
-{
-  "ContentType": "application/json",
-  "StatusCode": <code>,
-  "RawResponse": {},
-  "<PayloadName>": { ...actual response... }
-}
-```
+### Failure
 
-The payload field is named after the response schema on success, for example `ParsedAddress`, `AddressPaginatedList`, `AddressValidationResultV2`, `AddressWithMetadataResponse`, `Shipment`, `CarrierAccountPaginatedList`. On some errors the payload is named after the HTTP status code instead (e.g. `fourHundredAndNineApplicationJsonObject` for a 409, the body may be `{}`).
-
-### Extracting the payload
-
-Find the field whose key is NOT one of `ContentType`, `StatusCode`, `RawResponse`. That is the payload. Branch on `StatusCode` for success vs. error.
-
-### When the envelope is bypassed
-
-Some failures bypass the envelope entirely and surface as MCP-protocol-level errors instead. See [error-reference.md](error-reference.md#non-envelope-mcp-protocol-errors) for handling.
+A failed call comes back as a tool error: the tool result has `isError: true` and a text message instead of a Shippo object. Usually the text is the server's own explanation in a `[shippo-mcp] ...` block, sometimes after the line `An internal error occurred. Please retry later.` Treat that line as something in the request to check, not as a reason to retry. An argument the schema rejects reads `Parameter validation failed: ...`; one the operation does not take is refused by name. Some failures carry Shippo's HTTP status, as `API request failed with status: 404 - {"detail":"Not found."}`. See [error-reference.md](error-reference.md#tool-errors-on-the-hosted-mcp) for what each one means and what to do.
 
 
 ## Shippo MCP Operation Reference
@@ -2533,7 +2596,7 @@ List all customs declarations. Supports pagination.
 
 #### `CreateCustomsItem`
 Create a customs item (individual line item within a declaration). Stores a reusable item only: `CreateCustomsDeclaration` and the inline `customs_declaration` take items as inline objects, not object_ids.
-- **Required:** `description` (string), `quantity` (integer), `net_weight` (string), `mass_unit` (string), `value_amount` (string), `value_currency` (string), `origin_country` (string)
+- **Required:** `description` (string), `quantity` (integer), `net_weight` (string), `mass_unit` (string), `value_amount` (string), `value_currency` (string), `origin_country` (string; where the item was made, not the ship-from country)
 - **Optional:** `tariff_number` (string), `hs_code` (string, used when `tariff_number` is not provided; if both are sent, `tariff_number` is used), `sku_code` (string), `eccn_ear99` (string), `metadata` (string)
 
 #### `GetCustomsItem`
@@ -2668,7 +2731,7 @@ There is no packing-slip tool in the catalog. Packing slips come from the Shippo
 ### Refunds
 
 #### `CreateRefund`
-Create a refund (void a label). Write: confirm with the user first (see Label Purchase). Only for a transaction whose `status` is `SUCCESS`; refund requests must be submitted within 90 days of label purchase and are subject to the carrier's policies. Do not send a failed call again: check the transaction's `status` with `GetTransaction` and look in `ListRefunds` instead (see `error-reference.md`).
+Create a refund (void a label). Write: confirm with the user first (see Label Purchase). Only for a transaction whose `status` is `SUCCESS`; refund requests must be submitted within 90 days of label purchase and are subject to the carrier's policies. Do not send a failed call again: check the transaction's `status` with `GetTransaction` and look in `ListRefunds` instead (see the "Error Reference" section in the Reference Guides below).
 - **Required:** `transaction` (string, transaction object_id)
 - **Optional:** `async` (boolean)
 

@@ -11,10 +11,14 @@ description: Track packages across carriers, view tracking history, register tra
 
 # Package Tracking
 
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `references/sign-in.md`) instead of trying another way to reach Shippo.
+
+The operation names in this skill (such as `GetTrack`) are not tools you call directly. Run an operation by passing its exact name to `shippo_read_execute_tool` (reads) or `shippo_write_execute_tool` (writes), and get its arguments from `shippo_describe_tool` with the same name. When you know the name, use it as it is written here: a keyword search with `shippo_list_tools` returns only the operations whose text matches the words, not everything Shippo offers.
+
 ## Track by Number
 
-1. Determine carrier and tracking number. Carrier must be a lowercase Shippo token (e.g., `usps`, `ups`, `fedex`, `dhl_express`). See `references/carrier-guide.md` for tracking number format hints per carrier. If uncertain, ask the user.
-2. Call `GetTrack` with `Carrier` and `TrackingNumber` (exact casing; both are required).
+1. Determine carrier and tracking number. Carrier must be a lowercase Shippo token (e.g., `usps`, `ups`, `fedex`, `dhl_express`). See `references/carrier-guide.md` for tracking number format hints per carrier; they are hints only, so never refuse or change a number because it does not match one. If uncertain, ask the user.
+2. Tracking a label bought through Shippo is free, but tracking a package bought outside Shippo is billable. Unless the number is from a label bought through Shippo (for example from `ListTransactions`, or the user says so), tell the user this (do not quote an amount) and get their go-ahead first. Then call `GetTrack` with `Carrier` and `TrackingNumber` (exact casing; both are required).
 3. Key response fields: `tracking_status` (status, status_details, status_date, location), `tracking_history`, `eta`.
 4. A tracking event may include a `substatus` object with `code`, `text`, and `action_required` (boolean); `substatus` can be null. When it is present, include substatus details when presenting tracking history.
 5. Present: current status, location, ETA, substatus details, and chronological event history (most recent first).
@@ -94,7 +98,7 @@ For a tracking number not bought through Shippo:
 ## Quick Reference
 
 **Track a package:**
-`GetTrack` with `Carrier` + `TrackingNumber`
+`GetTrack` with `Carrier` + `TrackingNumber` (a package bought outside Shippo is billable to track: say so and get a go-ahead first)
 
 **Find past shipment tracking:**
 `ListTransactions` (SUCCESS, lower date bound) -> carrier from the rate -> `GetTrack`

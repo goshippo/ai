@@ -27,7 +27,7 @@ The hosted Shippo MCP at `https://mcp.shippo.com` exposes exactly **4 tools** (a
 - `shippo_read_execute_tool`: run a read (lists, gets, lookups).
 - `shippo_write_execute_tool`: run a write or mutation (creates, purchases, voids).
 
-Every operation name in this skill (`ValidateAddress`, `CreateShipment`, `CreateTransaction`, `GetTrack`, etc.) is invoked **through** these wrappers, never called as a tool on its own. Standard discovery pattern: `shippo_list_tools` to find the operation, then `shippo_describe_tool` for its schema, then `shippo_read_execute_tool` or `shippo_write_execute_tool` to run it. The read/write split lets approval policies gate mutations separately. Some clients defer these 4 tools (load them on demand), so an initial "tool has not been loaded yet" is normal: discover via the wrappers rather than guessing operation names.
+Every operation name in this skill (`ValidateAddress`, `CreateShipment`, `CreateTransaction`, `GetTrack`, etc.) is invoked **through** these wrappers, never called as a tool on its own. Standard discovery pattern: `shippo_list_tools` to find the operation (with no arguments it lists every operation; a `query` returns only the operations whose text matches the words, so a short answer is not everything Shippo offers), then `shippo_describe_tool` for its schema, then `shippo_read_execute_tool` or `shippo_write_execute_tool` to run it. The read/write split lets approval policies gate mutations separately. Some clients defer these 4 tools (load them on demand), so an initial "tool has not been loaded yet" is normal: discover via the wrappers rather than guessing operation names.
 
 ## Integration routing
 
@@ -60,11 +60,11 @@ Read the relevant skill or reference before answering integration questions or w
 
 ## Response handling
 
-The MCP wraps responses in a Speakeasy envelope. Some failures bypass the envelope. See `../shippo/references/response-envelope.md` and `../shippo/references/error-reference.md` for parsing logic and error-handling patterns.
+The hosted MCP returns the plain Shippo object, with no wrapper around it. A failure comes back as a tool error (`isError: true`) with a text message: usually the server's own explanation, and only sometimes Shippo's HTTP status. See `../shippo/references/response-envelope.md` and `../shippo/references/error-reference.md` for the response shape and error-handling patterns.
 
 ## Connecting
 
-The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings (many agent CLIs open them with `/mcp`). Your Shippo sign-in does not expire, so there is no refresh step. There is nothing to copy or configure. Once you are connected, the workflow guidance below is unchanged.
+The hosted MCP at `https://mcp.shippo.com` uses per-user Shippo OAuth. You authorize once through Shippo from your client's MCP server settings; the steps for each client are in `../shippo/references/sign-in.md`. If you need the Shippo tools and cannot find them (search for them first if your client loads tools on demand, and wait for a server that is still connecting), the server is not connected in this session: help the user connect and sign in instead of trying another way to reach Shippo. There is no refresh step and nothing to copy or configure, but a client can still ask the user to sign in again, for example when the authorization session has expired; they sign in the same way. Once you are connected, the workflow guidance below is unchanged.
 
 - **Two 401 strings to recognize:**
   - `"Token does not exist"`: the sign-in is invalid, revoked, or for a different account. Re-authorize the Shippo OAuth session.
