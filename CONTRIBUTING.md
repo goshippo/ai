@@ -53,7 +53,7 @@ The ClawHub bundle (`providers/clawhub/skills/shippo/SKILL.md`) is auto-generate
 |---|---|
 | A workflow body (steps, tables, examples for any of the 9 skills) | Canonical `skills/<name>/SKILL.md`. The change automatically lands in the digest on next `npm test`. |
 | The Setup section, Error Handling, Security, or section ordering | The template at `providers/clawhub/skills/shippo/SKILL.md.template` |
-| A reference doc (carrier-guide, csv-format, customs-guide, tool-reference) | Canonical `skills/shippo/references/<name>.md`. `scripts/build-clawhub-bundle.js` (run by `npm run sync`) syncs the curated subset into the bundle. |
+| A reference doc (any file in `skills/shippo/references/`) | Canonical `skills/shippo/references/<name>.md`. `scripts/build-clawhub-bundle.js` (run by `npm run sync`) copies every reference into the bundle, and the compose step rewrites `shippo/references/` and `../shippo/references/` paths to the bundle's `references/`. |
 
 ### Cross-reference phrasing rule
 
@@ -89,7 +89,7 @@ Bump `package.json:version` when the change affects Claude Code distribution, i.
 
 This is CI-enforced: `scripts/check-app-plugin-version-drift.sh` (the "Reject app-plugin content change without a version bump" step in `validate.yml`) fails a PR that changes any of the above without a version bump. Without it, `release.yml` (version-gated) would not re-cut the release and the published zip would silently strand behind `main`.
 
-Don't bump the plugin version for ClawHub-only changes (edits to the digest's framing template, ClawHub-bundled references that aren't in canonical, etc.). The ClawHub publish version is independent.
+Don't bump the plugin version for ClawHub-only changes (edits to the digest's framing template, the bundle scripts, etc.). The ClawHub publish version is independent.
 
 ### ClawHub bundle version (decoupled)
 
@@ -129,7 +129,7 @@ Run locally:
 ```bash
 node scripts/eval-skill-triggering.js --dry-run    # prints the plan, no API calls
 node scripts/eval-skill-triggering.js --limit 4    # smoke test on 4 prompts
-node scripts/eval-skill-triggering.js              # full 73-prompt run (costs tokens)
+node scripts/eval-skill-triggering.js              # full run (costs tokens)
 ```
 
 Or trigger the GitHub Action manually: Actions → "Skill triggering eval" → Run workflow. Requires `ANTHROPIC_API_KEY` secret. The eval also runs on every pull request and is a required check (`eval`) on main; it does the model run only when skill-relevant files change, and skips with success for fork and Dependabot PRs.
@@ -240,11 +240,13 @@ Anthropic lists plugins in three places. They are not the same thing, and two of
 - **Official marketplace** (`anthropics/claude-plugins-official`, marketplace name `claude-plugins-official`). Its `shippo` entry points at `providers/claude/plugin` in this repo and pins a commit SHA, so its users get a change only after Anthropic moves the pin. It takes no submissions, and its README (December 2026) says the catalog "is being phased out for third-party plugins". The READMEs lead with this install command because Anthropic's Shippo listing shows it; if the entry is dropped, change the READMEs to the command the listing shows then.
 - **Community marketplace** (`anthropics/claude-plugins-community`, marketplace name `claude-community`) still lists the plugin, but its README (December 2026) says the repository is deprecated and "will be archived and then deleted". Do not point users at it.
 
-The listing's icon and links come from the plugin folder, not from `plugin.json`:
+The listing's icon and links come from the plugin folder:
 
 - **Icon:** `providers/claude/plugin/.claude-plugin/icon.png`, a square PNG, 512 to 2048 px on each side and under 2 MB. The directory finds it by its location. Per the validator, the file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal; adding or changing it later does not change the icon.
-- **Links:** the privacy policy, terms of service, support and documentation links under "Privacy, terms and support" in `providers/claude/plugin/README.md`. The directory reads all four from the README. The portal's Listing step is read-only: it shows each link marked "from README", and changing one means editing the README and validating again.
-- **Why not `plugin.json`:** Claude Code documents `icon`, `documentationUrl`, `supportUrl`, `privacyPolicyUrl` and `termsOfServiceUrl` as listing fields, but the directory's validator reports each one it finds in `plugin.json` as a warning. Leaving them out gives a validation report with no warnings and one note (the privacy link was taken from the README).
+- **Privacy policy:** `privacyPolicyUrl` in `providers/claude/plugin/.claude-plugin/plugin.json`. Without it the directory's validation adds a "No privacy policy URL" note. Keep it equal to the README's "Privacy policy" link; `tests/claude-plugin-listing.test.js` fails when they differ.
+- **Other links:** the terms of service, support and documentation links under "Privacy, terms and support" in `providers/claude/plugin/README.md`. The portal's Listing step is read-only: it shows each link marked "from README", and changing one means editing the README and validating again.
+- **Validation notes:** a clean report has one note, "Images and fonts passed without a code check", for `icon.png`. It means the image was not read as code (its text is still screened). It cannot be removed while the plugin has an icon, and without one the validator reports a warning instead (`ICON_MISSING`).
+- **History:** on 2026-12-11 the portal's validation reported `privacyPolicyUrl` and the other listing fields in `plugin.json` as unrecognized-field warnings, so they were removed. By 2026-12-13 the portal's validation asked for `privacyPolicyUrl`, and `claude plugin validate --strict --profile directory` (Claude Code 2.1.346) accepts it with no warning or note.
 
 Before submitting: run `claude plugin validate --strict ./providers/claude/plugin` (CI runs the same command in the validate workflow, and fails on any plugin directory warning), make sure the change is merged to `main` (leave the portal's branch field empty so the directory tracks the default branch), and bump `package.json:version` for the release (users only get updates when the version bumps).
 

@@ -26,7 +26,7 @@ Turn a single shipment identifier into a complete, auto-classified, ready-to-pas
 
 ## Example prompts
 
-- "Build a Shippo support ticket for tracking 9400111899223100001234 on usps"
+- "Build a Shippo support ticket for tracking 9400111899223100001236 on usps"
 - "Make a support ticket for transaction txn_abc123, charged more than quoted"
 - "Refund-eligibility ticket for unused label transaction txn_8f2a1c"
 - "Why is shipment shp_def456 stuck in customs? Write it up for support."
@@ -36,4 +36,4 @@ Turn a single shipment identifier into a complete, auto-classified, ready-to-pas
 - `tracking`: the underlying `GetTrack` history this skill's timeline is built from
 - `address-validation`: the validation reads used by the address-exception branch
 - `label-purchase`: refund/void guidance for when support actually acts on the ticket
-- `shippo/references/customs-guide.md`: customs-declaration completeness for the international branch
+- `../shippo/references/customs-guide.md`: customs-declaration completeness for the international branch

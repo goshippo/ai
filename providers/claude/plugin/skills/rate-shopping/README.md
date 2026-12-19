@@ -39,4 +39,4 @@ Each rate's `attributes` array marks the cheapest, fastest, and best-value optio
 - `address-validation`: validate origin and destination before quoting (most common cause of empty rate arrays).
 - `label-purchase`: buy a selected rate and produce a label.
 - `batch-shipping`: bulk rate shopping over a CSV of shipments.
-- `shippo/references/rate-shopping-guide.md`: dimensional weight examples and the flat-rate vs. custom-dimensions decision tree.
+- `../shippo/references/rate-shopping-guide.md`: dimensional weight examples and the flat-rate vs. custom-dimensions decision tree.
