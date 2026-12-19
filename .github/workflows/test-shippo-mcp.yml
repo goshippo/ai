@@ -21,3 +21,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The release workflow builds the Desktop Extension only on a tag. Build it
+      # here too, with the same check, so a broken build shows up on the PR.
+      - run: npm run build-dxt
+      - run: unzip -l shippo.dxt dxt-dist/index.js

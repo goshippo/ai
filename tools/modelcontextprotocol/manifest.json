@@ -2,7 +2,7 @@
   "dxt_version": "0.1",
   "name": "@shippo/shippo-mcp",
   "display_name": "Shippo",
-  "version": "3.0.4",
+  "version": "3.0.5",
   "description": "Multi-carrier shipping for AI agents: compare rates, buy labels, track packages, and validate addresses. Local bridge to the hosted Shippo MCP server.",
   "author": {
     "name": "Shippo",
