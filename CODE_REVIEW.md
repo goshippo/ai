@@ -63,7 +63,7 @@ Not every PR needs every item. Use judgment.
 
 ### Error handling
 - [ ] Edge cases and error paths handled; messages clear and actionable.
-- [ ] Skill content describes the Speakeasy response envelope / error handling
+- [ ] Skill content describes the hosted MCP response shape / error handling
       where it reads nested response fields.
 
 ### Testing

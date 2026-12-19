@@ -25,7 +25,7 @@
 ---
 name: shippo
 description: "A shipping and logistics skill for Shippo. Get multi-carrier rates (USPS, UPS, FedEx, DHL, 30+), buy domestic and international labels with customs, validate addresses, track packages with webhooks, and run bulk CSV batches, plus cost analysis, integration routing, and API-version change guidance. Runs through Shippo's hosted MCP with per-user OAuth (sign in once, nothing to copy or store). Uses Shippo's discounted carrier rates."
-version: 1.4.13
+version: 1.4.15
 license: MIT
 metadata:
   openclaw:
@@ -37,30 +37,26 @@ metadata:
 
 ## Setup
 
-**MCP server:** Shippo's hosted MCP at `https://mcp.shippo.com`, with per-user Shippo OAuth. You authorize once through Shippo on first use, with nothing to copy or configure. Your Shippo sign-in does not expire, so there is no refresh step.
+**MCP server:** Shippo's hosted MCP at `https://mcp.shippo.com`, with per-user Shippo OAuth. You authorize once through Shippo on first use, with nothing to copy or configure. There is no refresh step, but a client can still ask you to sign in again, for example when the authorization session has expired; you sign in the same way.
 
-Point your MCP client at the hosted server:
+If you installed the Shippo plugin (1.5.12 or later), the plugin declares the server: open the plugin's page and select **Sign in** under **Accounts**.
 
-```json
-{
-  "mcpServers": {
-    "shippo": {
-      "type": "http",
-      "url": "https://mcp.shippo.com"
-    }
-  }
-}
+With this skill alone, add the server in OpenClaw and sign in once, on the machine that runs the Gateway:
+
+```bash
+openclaw mcp set shippo '{"url":"https://mcp.shippo.com","transport":"streamable-http","auth":"oauth"}'
+openclaw mcp login shippo
 ```
 
-On first use, your client runs the Shippo OAuth sign-in (in OpenClaw, `openclaw mcp login shippo`; in Claude Code, `/mcp`). No local Node process and nothing to store.
+You can also sign in under **Settings > MCP**: select **Sign in** for `shippo`. In another MCP client, add `https://mcp.shippo.com` as a remote server and sign in from its MCP server settings. No local Node process and nothing to store.
 
 **Prerequisites:** A Shippo account and at least one carrier account (Shippo's carrier accounts are enabled by default for U.S. outbound shipments; UPS needs its terms accepted in the Shippo web app first). See `references/tool-reference.md` for the full tool catalog.
 
 **Purchases are live:** label purchases charge the authorized Shippo account for real. Confirm carrier, service, and cost with the user before any purchase.
 
-**Response envelope:** The MCP wraps most API responses in a Speakeasy envelope shaped like `{"ContentType": "application/json", "StatusCode": <code>, "RawResponse": {}, "<PayloadName>": {...actual response...}}`. The payload field is named after the response schema on success (e.g. `ParsedAddress`, `AddressPaginatedList`, `AddressValidationResultV2`, `AddressWithMetadataResponse`, `Shipment`, `CarrierAccountPaginatedList`) and after the HTTP status code on some errors (e.g. `fourHundredAndNineApplicationJsonObject` for a 409, the body may be `{}`). To extract the payload, find the field whose key is not `ContentType`, `StatusCode`, or `RawResponse`, and branch on `StatusCode` for success vs error.
+**Response shape:** The hosted MCP returns the plain Shippo object for the operation you ran (for example a shipment, a transaction or a list page), with no wrapper around it: there are no `ContentType`, `StatusCode` or `RawResponse` keys. Read its fields directly. See `references/response-envelope.md`.
 
-**Non-envelope errors:** Some failures bypass the envelope entirely and surface as an MCP-level error instead, the tool response has `isError: true` with a single text block containing a plaintext message like `Unexpected API response status or content-type: Status 404 Content-Type application/json Body: {"detail":"Not found."}`. Argument-validation failures (missing required field, wrong parameter casing) come back as a tool result with `isError: true` whose text starts with `Parameter validation failed:`; standalone or legacy servers may instead return JSON-RPC error code `-32602`. Handle both paths when reporting errors to the user.
+**Errors:** A failed call comes back as a tool error: the tool result has `isError: true` and a text message instead of a Shippo object. Usually the text is the server's own explanation in a `[shippo-mcp] ...` block, sometimes after the line `An internal error occurred. Please retry later.` Treat that line as something in the request to check, not as a reason to retry. An argument the schema rejects reads `Parameter validation failed: ...`; one the operation does not take is refused by name. Some failures carry Shippo's HTTP status, as `API request failed with status: 404 - {"detail":"Not found."}`. Standalone or legacy servers may instead return JSON-RPC error code `-32602` for a rejected argument. Handle both paths when reporting errors to the user. See `references/error-reference.md`.
 
 ---
 

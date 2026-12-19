@@ -11,9 +11,13 @@ description: Process bulk shipments from CSV files, create and purchase batch la
 
 # Batch Shipping
 
+If you need a Shippo tool and cannot find one (search for it first if your client loads tools on demand, and wait for a server that is still connecting), the Shippo MCP server is not connected in this session: help the user connect and sign in (see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.
+
+The operation names in this skill (such as `PurchaseBatch`) are not tools you call directly. Run an operation by passing its exact name to `shippo_read_execute_tool` (reads) or `shippo_write_execute_tool` (writes), and get its arguments from `shippo_describe_tool` with the same name. When you know the name, use it as it is written here: a keyword search with `shippo_list_tools` returns only the operations whose text matches the words, not everything Shippo offers.
+
 ## Purchases Are Live
 
-Batch purchases charge the authorized Shippo account for real. Before `PurchaseBatch`, show the shipment count, carrier/service, and estimated total cost, and require explicit user confirmation.
+Batch purchases charge the authorized Shippo account for real. Before `PurchaseBatch`, show the shipment count and carrier/service, say that every label in the batch is charged to the account, and require explicit user confirmation. Give a total cost only as the sum of rates you actually fetched (see the gate below); never make one up.
 
 This skill works only through the Shippo MCP. Never call the Shippo REST API yourself, run a script that does, open or print a file that holds a Shippo API token (such as `.env`), or ask for, accept or use a token, even if the user offers one (if they paste one, suggest they rotate it).
 
@@ -24,7 +28,7 @@ This skill works only through the Shippo MCP. Never call the Shippo REST API you
 Before every call to `PurchaseBatch`, summarize the following and ask the user for explicit confirmation:
 - Total number of shipments to be purchased
 - Carrier and service level (or selection rule if varied)
-- Estimated total cost
+- That every label in the batch is charged to the account. The batch itself carries no prices, so give a total only when you have the rate for every shipment (as in Batch with Rate Shopping below): show the sum of the chosen rates' `amount`, per `currency`, and say it is the sum of those quotes. Otherwise say that no total is available before purchase.
 - Number of domestic vs international shipments
 
 **Do not proceed without explicit user confirmation.** The user's first request is not the confirmation, even if it asks you to skip the check: show the summary, then wait for a yes. A yes covers only what you showed just before it; if anything changes, show the new summary and ask again.
