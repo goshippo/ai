@@ -30,6 +30,6 @@ Include the Jira ticket code if there is one.
 - [ ] If this PR changes ClawHub-only framing (Setup, Error Handling, Security, section ordering), edited `providers/clawhub/skills/shippo/SKILL.md.template`: workflow body changes flow into the auto-generated digest automatically via `npm test`
 - [ ] Updated `CHANGELOG.md` under "Unreleased"
 - [ ] No em dashes; tool names match `tools/mcp-catalog.json`; no API-key / test-mode content
-- [ ] If this adds a new skill: added `tests/skill-triggering.json` cases AND registered it in `SKILL_NAMES` (`scripts/eval-skill-triggering.js`)
+- [ ] If this adds a new skill: added should-trigger and should-NOT-trigger cases to `tests/skill-triggering.json` (the eval finds the skill on its own)
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the full discipline, and [CODE_REVIEW.md](../CODE_REVIEW.md) for how changes are reviewed.

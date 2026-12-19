@@ -108,7 +108,7 @@ The `packages` entry must name the bridge version that is on npm. `scripts/check
 1. Create `skills/<new-skill-name>/SKILL.md` with valid frontmatter (`name`, `description` at minimum).
 2. Run `npm test` to propagate it to the Claude Code, Codex and Antigravity mirrors.
 3. Decide whether the ClawHub bundle should reflect the new skill's content; if yes, edit `providers/clawhub/skills/shippo/SKILL.md.template` to add a `{{skill:<new-skill-name>}}` placeholder where the new skill's section should appear in the digest. `npm test` will substitute the canonical body during compose, and the knowledge pack (built from the digest) picks it up too.
-4. Add should-trigger and should-NOT-trigger cases to `tests/skill-triggering.json` and register the skill in `SKILL_NAMES` in `scripts/eval-skill-triggering.js`. Without both, the eval cannot see the skill and reports a false pass.
+4. Add should-trigger and should-NOT-trigger cases to `tests/skill-triggering.json`. The eval reads its skill list from the plugin's `skills/<name>/SKILL.md` folders, so there is nothing to register, and `tests/skill-triggering-cases.test.js` fails until the new skill has both kinds of cases.
 5. Bump `package.json:version` (the single source of truth, `npm test` propagates it into the manifests; don't edit the manifest versions directly). This bump is also what triggers the app-plugin GitHub Release on merge.
 6. Update `CHANGELOG.md` under "Unreleased".
 7. Open a PR.
@@ -135,6 +135,35 @@ node scripts/eval-skill-triggering.js              # full run (costs tokens)
 Or trigger the GitHub Action manually: Actions → "Skill triggering eval" → Run workflow. Requires `ANTHROPIC_API_KEY` secret. The eval also runs on every pull request and is a required check (`eval`) on main; it does the model run only when skill-relevant files change, and skips with success for fork and Dependabot PRs.
 
 Pass thresholds: ≥80% overall pass rate AND ≤20% false-positive rate.
+
+### The connector, run gating and local runs
+
+The plugin's Shippo connector signs in with OAuth, which a CI run cannot complete. Without a signed-in connector, Claude Code reports the server as `needs-auth`, and current models stop to ask the user to sign in instead of loading a skill, so the eval would measure the missing sign-in. The eval wires the connector itself (`--mcp`):
+
+- `real` (CI): the eval copies `providers/claude/plugin` to a temp folder and points the copy's connector at `--mcp-url` (a Shippo test environment) with a static `Authorization: Bearer ${SHIPPO_MCP_EVAL_BEARER}` header. The header holds the variable's name and Claude Code expands it when it connects, so the token is never written to disk. The value is the `SHIPPO_MCP_EVAL_BEARER` repository secret, a grant for a dedicated test account. CI passes `--mcp real`, so a missing secret fails the run; manual runs need the secret too. Fork and Dependabot PRs skip the eval, so the secret never reaches them. The harness replaces the secret's value with `[redacted]` in everything it writes.
+- `none`: no connector, skills only. Its results are not comparable with `real` runs.
+- `auto` (the script's default): `real` when `SHIPPO_MCP_EVAL_BEARER` is set, otherwise `none`.
+
+In `real` mode the eval asks Claude Code whether the connector connects before any model call (`claude mcp get`, which needs no model call) and stops with exit 3 if it does not. Every run's init event must then show the connector `connected`: a run with any other status, `pending` included, does not count and is run again, and 3 such runs in a row stop the eval with exit 3. Runs start at least 2.5 s apart (`--stagger-ms`, the real-mode default), because the connector's host rate-limits new connections per address.
+
+A run that never answered (a CLI error, a timeout, an exit without a result) is invalid: it is run again without using up an attempt, at most twice per prompt, and a prompt whose runs stay invalid is left out of the score. When more than 5% of runs are invalid the eval exits 2: that is a harness or auth problem, not a skill result. Exit 1 means a pass threshold was missed.
+
+No tool runs during the eval. Every run denies permission prompts (`--permission-prompts none` in `manual` mode, with user and local settings skipped and an empty working folder, so no allow rule applies), and the harness kills the run when a skill loads or a Shippo connector call starts. The eval account can still buy labels, so a call to the connector's write tool (`shippo_write_execute_tool`, under any server's name) is a tripwire: that run is killed when the call starts, and the eval stops at once with exit 4, whatever else happened. The summary says that a model reached for a write and lists each such prompt and the tool.
+
+CI pins `--effort medium` (the Opus 5.5 default), so a change in the CLI's default cannot move the baseline; a manual run can pick another level. `CLAUDE_CODE_EFFORT_LEVEL` outranks `--effort`, so the harness leaves it out of the runs' environment when `--effort` is set.
+
+Each run writes `eval-summary.md` (the PR comment, listing each prompt that needs a look once, with every run of it) and `eval-results.json` (every run of every prompt: what activated and through which tool call, the tools called in order, the connector status, and why a run was invalid). CI uploads both as the `skill-eval-results` artifact. Both files are gitignored.
+
+Local runs:
+
+- The eval passes `--setting-sources project`, which skips your user settings. A Claude Code sign-in kept there is not used, so runs fail with "Invalid API key": export `ANTHROPIC_API_KEY` before you run the eval.
+- MCP servers you added at user scope (`claude mcp add -s user`, kept in `~/.claude.json`) are not settings, so they can still load in `real` mode. If one of them is a Shippo connector, a call to it counts as a direct connector call, and a call to its write tool stops the eval (exit 4).
+- Without `SHIPPO_MCP_EVAL_BEARER`, `--mcp auto` runs with no connector. To reproduce CI, export a test account's bearer in your shell (never commit it) and pass `--mcp real`.
+
+Rotate or revoke the eval token. Deleting the repository secret does not invalidate the token, so always revoke it too:
+
+- Revoke: a maintainer with access to the eval account revokes the eval OAuth client's grant for that account, which revokes every token the grant issued. The OAuth revocation endpoint (`POST /oauth/revoke_token`, RFC 7009) also works, but it needs the token itself, which only the repository secret holds.
+- Rotate: revoke, mint a new grant for the eval OAuth client, then a maintainer runs `gh secret set SHIPPO_MCP_EVAL_BEARER -R goshippo/ai` themselves and enters the token at its prompt. Never pass the token through a chat, an issue, a commit or a file.
 
 ## Division of labor: skills vs MCP tool descriptions
 

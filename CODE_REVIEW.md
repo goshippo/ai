@@ -69,9 +69,9 @@ Not every PR needs every item. Use judgment.
 ### Testing
 - [ ] Adequate coverage for the change. **A new skill MUST add skill-triggering
       test cases** (`tests/skill-triggering.json`, both should-trigger and
-      should-NOT-trigger) **and register in `SKILL_NAMES`** in
-      `scripts/eval-skill-triggering.js`, otherwise the eval cannot see it and
-      reports a false pass.
+      should-NOT-trigger). The eval reads its skill list from the plugin, and
+      `tests/skill-triggering-cases.test.js` fails until every skill has both
+      kinds of cases.
 - [ ] `npm test` passes with no drift.
 
 ### Repo-specific (this repo only)

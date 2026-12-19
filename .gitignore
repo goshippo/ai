@@ -29,3 +29,8 @@ CLAUDE.local.md
 # Build artifacts
 dist/
 build/
+
+# Skill-triggering eval outputs (scripts/eval-skill-triggering.js writes them to
+# the working directory; CI uploads them as the skill-eval-results artifact)
+eval-summary.md
+eval-results.json

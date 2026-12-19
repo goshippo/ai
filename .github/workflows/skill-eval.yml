@@ -3,13 +3,26 @@ name: Skill triggering eval
 # Runs on every pull_request so the check always reports (safe to require in
 # branch protection), but only does the expensive model run when skill-relevant
 # files changed; otherwise it reports success without spending API budget.
-# Invokes the real claude CLI (~$0.50-1 per real run against ANTHROPIC_API_KEY).
+# Invokes the real claude CLI against ANTHROPIC_API_KEY.
 # See scripts/eval-skill-triggering.js.
+#
+# Connector: the plugin's Shippo MCP connector is signed in for the eval with a
+# static bearer from the SHIPPO_MCP_EVAL_BEARER secret (a test-environment
+# account), because CI can never finish the OAuth sign-in and models now stop to
+# say so instead of loading a skill. --mcp real makes a missing secret fail the
+# run (exit 3) instead of quietly measuring no connector. Before any model call
+# the harness checks that the connector connects, and a run without it connected
+# does not count. Runs are hermetic (empty temp working directory, temp plugin
+# copy) and no tool can execute (--permission-prompts none; the run is killed
+# when a skill activates or the model calls the connector directly). A call to
+# the connector's write tool stops the whole eval with exit 4.
 #
 # Reliability: each prompt is retried on failure (best-of-N via --attempts), so
 # a single run absorbs the LLM run-to-run variance, a wobble-failure is rescued
 # while a genuinely-broken skill fails every attempt. That is what makes this
-# stable enough to be a required check.
+# stable enough to be a required check. A run that never answered (CLI error,
+# timeout) is run again without using an attempt; more than 5% of those is a
+# harness problem (exit 2), not a skill result.
 
 on:
   pull_request:
@@ -23,23 +36,44 @@ on:
         description: "Parallel workers (default 4)"
         required: false
         default: "4"
+      effort:
+        description: "claude-cli --effort (low, medium, high, xhigh, max). Leave empty for medium."
+        required: false
+        default: ""
 
 permissions:
   contents: read
   pull-requests: write
 
+concurrency:
+  # One eval per PR: a newer commit cancels the in-flight run, because only the
+  # head commit's result matters. Every other run (a manual dispatch) gets a
+  # group of its own: GitHub keeps one pending run per group and cancels the
+  # older pending one even when cancel-in-progress is false.
+  group: ${{ github.event_name == 'pull_request' && format('skill-eval-pr-{0}', github.event.pull_request.number) || format('skill-eval-{0}-{1}', github.workflow, github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   eval:
     runs-on: ubuntu-latest
+    # Session starts are 2.5 s apart, so a full run takes several minutes; never
+    # hold a runner for the 6 h default.
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # Nothing here pushes. Do not leave the job token in .git/config.
+          persist-credentials: false
 
       - name: Detect skill-relevant changes
         id: changed
         if: github.event_name == 'pull_request'
+        env:
+          HEAD_REPO_FORK: ${{ github.event.pull_request.head.repo.fork }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           # PRs from forks on a public repo do NOT receive repo secrets, so
           # ANTHROPIC_API_KEY is unavailable and the model run cannot work.
@@ -47,11 +81,13 @@ jobs:
           # secrets from the dependabot actor), so they are skipped the same way.
           # Skip the eval for both and report success (this is a required check);
           # a maintainer re-runs it after review from a same-repo branch.
-          if [ "${{ github.event.pull_request.head.repo.fork }}" = "true" ] || [ "${{ github.event.pull_request.user.login }}" = "dependabot[bot]" ]; then
+          if [ "$HEAD_REPO_FORK" = "true" ] || [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "::notice::eval skipped for fork/Dependabot PRs (no API key); a maintainer re-runs after review."
-          elif git diff --name-only ${{ github.event.pull_request.base.sha }} HEAD \
-              | grep -qE '^(skills/|tests/skill-triggering\.json|scripts/eval-skill-triggering\.js|\.github/workflows/skill-eval\.yml)'; then
+          # Here-string, not a pipe: with pipefail, grep -q can exit before git diff
+          # finishes and the pipeline then reports failure (shellcheck SC2337).
+          elif grep -qE '^(skills/|tests/skill-triggering\.json|tests/eval-harness\.test\.js|tests/skill-triggering-cases\.test\.js|scripts/eval-skill-triggering\.js|\.github/workflows/skill-eval\.yml)' \
+              <<< "$(git diff --name-only "$BASE_SHA" HEAD)"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "Skill-relevant files changed; running the eval."
           else
@@ -61,51 +97,102 @@ jobs:
 
       - name: Set up Node.js
         if: github.event_name == 'workflow_dispatch' || steps.changed.outputs.run == 'true'
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
 
+      - name: Eval harness unit tests
+        if: github.event_name == 'workflow_dispatch' || steps.changed.outputs.run == 'true'
+        run: node --test tests/eval-harness.test.js tests/skill-triggering-cases.test.js
+
       - name: Install Claude CLI
         if: github.event_name == 'workflow_dispatch' || steps.changed.outputs.run == 'true'
-        run: npm install -g @anthropic-ai/claude-code@2.1.163
-        # Pinned for reproducibility. If the CLI rename / package path changes, update this step accordingly.
+        run: |
+          set -e
+          # Pinned for reproducibility. Same install as validate.yml: retried for
+          # registry blips, then the postinstall script run by hand, because npm
+          # versions that hold install scripts for approval skip it and leave
+          # `claude` unable to start (harmless when npm already ran it).
+          bash scripts/retry.sh 3 npm install -g @anthropic-ai/claude-code@2.1.346
+          node "$(npm root -g)/@anthropic-ai/claude-code/install.cjs"
+          claude --version
 
       - name: Run skill-triggering eval
         if: github.event_name == 'workflow_dispatch' || steps.changed.outputs.run == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Passed only to this step. Fork and Dependabot PRs never get here (see
+          # the detect step); anywhere else a missing secret fails the run.
+          SHIPPO_MCP_EVAL_BEARER: ${{ secrets.SHIPPO_MCP_EVAL_BEARER }}
+          # Dispatch inputs reach the script through env, never pasted into it.
+          EVAL_LIMIT: ${{ github.event.inputs.limit }}
+          EVAL_CONCURRENCY: ${{ github.event.inputs.concurrency }}
+          # Opus 5.5 defaults to medium effort; pin it so a CLI default change
+          # cannot move the baseline. A dispatch input can override it.
+          EVAL_EFFORT: ${{ github.event.inputs.effort || 'medium' }}
+          # The PR's head commit (GITHUB_SHA is the merge commit), for the summary.
+          EVAL_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          set -e
-          ARGS=""
-          if [ -n "${{ github.event.inputs.limit }}" ]; then
-            ARGS="$ARGS --limit ${{ github.event.inputs.limit }}"
+          set -euo pipefail
+          ARGS=()
+          if [ -n "${EVAL_LIMIT:-}" ]; then
+            ARGS+=(--limit "$EVAL_LIMIT")
           fi
-          if [ -n "${{ github.event.inputs.concurrency }}" ]; then
-            ARGS="$ARGS --concurrency ${{ github.event.inputs.concurrency }}"
+          if [ -n "${EVAL_CONCURRENCY:-}" ]; then
+            ARGS+=(--concurrency "$EVAL_CONCURRENCY")
           fi
           # CI is slower than local; bump the per-prompt timeout from the 30s
-          # default. Pin Opus 4.7 for reproducibility (claude-cli's API-key
-          # default differs from OAuth's). --attempts 3 retries failures only.
+          # default. Pin Opus 5.5, the latest Opus, for reproducibility
+          # (claude-cli's API-key default differs from OAuth's). --attempts 3
+          # retries failures only. 2.5 s between session starts keeps the
+          # connector's host under its per-address rate limit.
           node scripts/eval-skill-triggering.js \
             --timeout 120 \
-            --model claude-opus-4-7 \
+            --model claude-opus-5-5 \
+            --effort "$EVAL_EFFORT" \
             --attempts 3 \
-            $ARGS
+            --mcp real \
+            --mcp-url https://mcp.shippodev.com \
+            --stagger-ms 2500 \
+            "${ARGS[@]}"
+
+      - name: Upload eval results
+        # Every run of every prompt (what activated and through which tool call,
+        # the tools called, the connector status, why a run was invalid), with
+        # the bearer redacted. Kept when the eval fails, too.
+        if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || steps.changed.outputs.run == 'true') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: skill-eval-results
+          path: |
+            eval-results.json
+            eval-summary.md
+          if-no-files-found: ignore
+          retention-days: 30
 
       - name: Post eval summary to the PR
-        # Runs even when the eval failed (always()), so the table is posted on
-        # red too. Only when the eval actually ran (eval-summary.md exists).
-        if: ${{ always() && github.event_name == 'pull_request' && steps.changed.outputs.run == 'true' }}
-        uses: actions/github-script@v9
+        # Runs when the eval failed too, so the table is posted on red. Not when a
+        # newer commit cancelled this run: that run posts its own.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.changed.outputs.run == 'true' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          EVAL_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         with:
           script: |
             const fs = require('fs');
-            if (!fs.existsSync('eval-summary.md')) return;
             const marker = '<!-- skill-eval-summary -->';
-            const body = `${marker}\n${fs.readFileSync('eval-summary.md', 'utf8')}`;
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const sha = (process.env.EVAL_HEAD_SHA || '').slice(0, 7);
+            // No summary means the eval never got far enough to write one (an
+            // install failure, a crash before it started, the job timeout). Say
+            // so, so the comment never keeps an older commit's result.
+            const summary = fs.existsSync('eval-summary.md')
+              ? fs.readFileSync('eval-summary.md', 'utf8')
+              : `## 🎯 Skill-triggering eval\n\n### ❌ Not scored: the eval did not finish for \`${sha}\`\n\nSee the [run log](${runUrl}).\n`;
+            const body = `${marker}\n${summary}`;
             const { owner, repo } = context.repo;
             const issue_number = context.issue.number;
-            const { data: comments } = await github.rest.issues.listComments({ owner, repo, issue_number });
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
             const existing = comments.find((c) => c.body && c.body.includes(marker));
             if (existing) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
