@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * sync.js, Mirrors canonical skills/ into each 1:1 provider mirror
- *           (Claude Code plugin, OpenAI Codex, Google Antigravity) listed
- *           in TARGETS.
+ * sync.js, Mirrors canonical skills/ into each provider mirror (Claude Code
+ *           plugin, OpenAI Codex, Google Antigravity) listed in TARGETS.
+ *           The copies are 1:1, except for what OMIT and REWRITES list.
  *
  * Idempotent. Run after editing any skill in skills/ to propagate changes
- * to every 1:1-mirror distribution.
+ * to every mirror.
  *
  * Strategy: rm -rf the target, then recursively copy from source.
  * skills/ is canonical; the target directory's contents are derived
@@ -39,12 +39,16 @@ const TARGETS = [
 // if any of its files still names an omitted file, so a new pointer in a
 // canonical skill cannot dangle silently: add a rewrite for it here.
 const CLAUDE_STEPS = 'in Claude Code, run `/mcp`; in the Claude apps, open Customize > Connectors';
+// Rules for missing tools that only the omitted file states. tests/sign-in.test.js
+// checks the second one against that file, so change them together.
+const CLAUDE_RULES = "Never ask for a Shippo API token. Never answer a question about the user's Shippo data (rates, tracking status, labels, addresses) from a web search or from memory while the tools are missing: say that Shippo could not be reached.";
 const OMIT = {
   [CLAUDE_TARGET]: ['shippo/references/sign-in.md'],
 };
 const REWRITES = {
   [CLAUDE_TARGET]: [
-    ['(see `../shippo/references/sign-in.md`)', '(in Claude Code, run `/mcp`, select the Shippo server and sign in in the browser; in the Claude apps, open Customize > Connectors and connect Shippo)'],
+    ['(see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.', `(in Claude Code, run \`/mcp\`, select the Shippo server and sign in in the browser; in the Claude apps, open Customize > Connectors and connect Shippo) instead of trying another way to reach Shippo. ${CLAUDE_RULES}`],
+    ['help the user connect and sign in instead of trying another way to reach Shippo.', `help the user connect and sign in instead of trying another way to reach Shippo. ${CLAUDE_RULES}`],
     ['the steps for each client are in `../shippo/references/sign-in.md`.', 'in Claude Code, run `/mcp` and sign in; in the Claude apps, open Customize > Connectors and connect Shippo.'],
     ['(steps for each client in `../shippo/references/sign-in.md`)', `(${CLAUDE_STEPS})`],
     ['(steps for each client in `sign-in.md`)', `(${CLAUDE_STEPS})`],

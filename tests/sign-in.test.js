@@ -160,6 +160,18 @@ test('the Claude plugin leaves out sign-in.md and names it nowhere', () => {
   assert.deepEqual(offenders, []);
 });
 
+test('every Claude skill that handles missing tools keeps the rules the left-out file carried', () => {
+  // Taken from the canonical file, so the Claude copy cannot fall behind it.
+  const rule = read(SIGN_IN).match(/Never answer a question about [^\n]* could not be reached\./);
+  assert.ok(rule, 'sign-in.md no longer has the rule; update this test and scripts/sync.js together');
+  for (const name of [...WORKFLOW_SKILLS, 'shippo-best-practices']) {
+    const line = read(`${CLAUDE_SKILLS}/${name}/SKILL.md`).split('\n').find((l) => /cannot find (one|them) \(search for/.test(l));
+    assert.ok(line, `${name} has no line about missing tools`);
+    assert.ok(line.includes(rule[0]), `${name} may answer from the web or from memory`);
+    assert.ok(line.includes('Never ask for a Shippo API token.'), `${name} may ask for an API token`);
+  }
+});
+
 test('every Claude workflow skill gives the Claude sign-in steps in its pointer', () => {
   for (const name of WORKFLOW_SKILLS) {
     const line = read(`${CLAUDE_SKILLS}/${name}/SKILL.md`).split('\n').find((l) => l.startsWith('If you need a Shippo tool and cannot find one'));

@@ -32,7 +32,7 @@ Agents load skills by **progressive disclosure** in three stages:
 
 [Agent Skills](https://agentskills.io) is an open standard originally developed by Anthropic. The same `SKILL.md` works in Claude Code, Cursor, OpenAI Codex, GitHub Copilot, VS Code, and 30+ other agents.
 
-In this repo, the 9 skills under `skills/` are the **canonical source**. They're propagated into `providers/claude/plugin/skills/`, `providers/codex/plugin/skills/`, and `providers/antigravity/plugin/skills/` (1:1 mirrors), `providers/clawhub/skills/shippo/` (consolidated digest), and `providers/knowledge-pack/shippo-knowledge-pack.md` (a single upload-ready knowledge pack for ChatGPT and other non-skill-loading assistants) automatically by the sync scripts.
+In this repo, the 9 skills under `skills/` are the **canonical source**. They're propagated into `providers/claude/plugin/skills/`, `providers/codex/plugin/skills/`, and `providers/antigravity/plugin/skills/` (mirrors; the Claude one leaves out `sign-in.md` and gives the Claude steps instead), `providers/clawhub/skills/shippo/` (consolidated digest), and `providers/knowledge-pack/shippo-knowledge-pack.md` (a single upload-ready knowledge pack for ChatGPT and other non-skill-loading assistants) automatically by the sync scripts.
 
 ## Model Context Protocol (MCP)
 
@@ -177,7 +177,7 @@ The skills teach the assistant *how* to ship across multiple API calls. The MCP 
 ## Repo layout
 
 - `skills/`: canonical skill content (9 skills + 10 shared references). **Edit here; everything else flows from here.**
-- `providers/claude/plugin/`: Claude Code plugin distribution. 1:1 mirror of canonical via `scripts/sync.js`.
+- `providers/claude/plugin/`: Claude Code plugin distribution. Mirror of canonical via `scripts/sync.js`, without `sign-in.md`: its pointers to that file give the Claude steps instead.
 - `providers/codex/plugin/`: OpenAI Codex plugin in the portable [Agent Plugins](https://agent-plugins.org) layout. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `plugin.json` + `mcp.json` (hand-authored; both manifests' `version` is injected from `package.json`) carry the manifest and the OAuth MCP wiring, and `.codex-plugin/plugin.json` + `.mcp.json` stay as the compatibility copy for older Codex CLIs. Cataloged from `.agents/plugins/marketplace.json` at the repo root. `scripts/check-codex-plugin.js` checks it against OpenAI's documented portable-format rules.
 - `providers/antigravity/plugin/`: Google Antigravity plugin. `skills/` is a 1:1 mirror of canonical via `scripts/sync.js`; `plugin.json` (version injected from `package.json`), `mcp_config.json`, `assets/logo.svg`, and `README.md` are hand-authored. `scripts/check-antigravity-plugin.js` checks it against Antigravity's documented Marketplace rules.
 - `providers/clawhub/skills/shippo/`: ClawHub bundle distribution. The `SKILL.md` is auto-generated from `SKILL.md.template` (hand-curated framing) + canonical skill bodies via `scripts/compose-clawhub-digest.js`. References are auto-synced via `scripts/build-clawhub-bundle.js`.
