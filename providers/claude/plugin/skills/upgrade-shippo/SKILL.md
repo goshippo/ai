@@ -41,7 +41,7 @@ Webhook events can include new fields without bumping the API version. To handle
 
 ### `401` errors
 
-The OAuth session is not authorized, or it is no longer valid (for example, its token was revoked). Re-authorize the Shippo OAuth session from your client's MCP server settings, then sign in again (steps for each client in `../shippo/references/sign-in.md`).
+The OAuth session is not authorized, or it is no longer valid (for example, its token was revoked). Re-authorize the Shippo OAuth session from your client's MCP server settings, then sign in again (in Claude Code, run `/mcp`; in the Claude apps, open Customize > Connectors).
 
 ### `403` errors
 
@@ -53,7 +53,7 @@ The hosted server auto-updates, so the tool catalog can shift without any action
 
 ### "Not found" errors for objects you expect to exist
 
-Most likely the object does not exist on the authorized account, or it belongs to a different account. Confirm you are signed in to the account that owns the object (re-authorize as in `../shippo/references/sign-in.md` if needed).
+Most likely the object does not exist on the authorized account, or it belongs to a different account. Confirm you are signed in to the account that owns the object (re-authorize with `/mcp` in Claude Code, or under Customize > Connectors in the Claude apps, if needed).
 
 ## Auditing an existing integration
 

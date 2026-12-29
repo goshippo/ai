@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed (1.5.15)
+- Claude plugin: `skills/shippo/references/sign-in.md` is no longer copied into the Claude plugin. A Claude user needs only the Claude steps, so the Claude copy's pointers to that file now give them (Claude Code: `/mcp`; Claude apps: Customize > Connectors), together with its two rules for missing tools: never ask for an API token, and never answer about the user's Shippo data from a web search or from memory. `shippo-best-practices` also says to sign in again on `"OAuth bearer rejected by Shippo"`, the error a signed-out user gets, and that the tools may show up only after a new message or a restart. Not carried over: passing on the error a client reports for the server, asking the user to try again once it is connected, asking them to send the request again and mention Shippo when the tools are missing although it is connected, the note that an Owner adds the connector first on Team and Enterprise plans, and `claude mcp login`. The Codex, Antigravity and ClawHub copies keep the full file. `scripts/sync.js` takes per-mirror omits and rewrites, and fails if a mirror still names a file it leaves out; `tests/sign-in.test.js` covers the Claude copy.
+
 `package.json:version` 1.5.14 and ClawHub bundle 1.4.15 (1.5.13 and 1.4.14 carry the sign-in guidance; 1.5.14 and 1.4.15 add the skill guidance fixes listed first under Fixed). ClawHub 1.4.13 (the icon fix under Fixed) was published from main without a plugin version change.
 
 ### Fixed

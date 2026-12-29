@@ -51,7 +51,7 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "::notice::eval skipped for fork/Dependabot PRs (no API key); a maintainer re-runs after review."
           elif git diff --name-only ${{ github.event.pull_request.base.sha }} HEAD \
-              | grep -qE '^(skills/|tests/skill-triggering\.json|scripts/eval-skill-triggering\.js|\.github/workflows/skill-eval\.yml)'; then
+              | grep -qE '^(skills/|tests/skill-triggering\.json|scripts/(eval-skill-triggering|sync)\.js|\.github/workflows/skill-eval\.yml)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "Skill-relevant files changed; running the eval."
           else

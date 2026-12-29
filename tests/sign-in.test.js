@@ -6,6 +6,8 @@
 // each client. Client-specific commands (such as Claude Code's `/mcp`) belong
 // only in that reference, never as the generic instruction elsewhere, and never
 // in the knowledge pack, which is for assistants that may have no Shippo tools.
+// The Claude plugin mirror leaves the reference out (AI-801): its pointers give
+// the Claude steps instead, and the other 1:1 mirrors keep the full file.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -139,5 +141,61 @@ test('in the knowledge pack, pointers to the sign-in reference lead to its own c
   assert.equal(pointers.length, WORKFLOW_SKILLS.length);
   for (const line of pointers) {
     assert.ok(line.includes('(see the "Knowledge vs. actions" section at the top of this document)'), line);
+  }
+});
+
+const CLAUDE_SKILLS = 'providers/claude/plugin/skills';
+
+test('the Claude plugin leaves out sign-in.md and names it nowhere', () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, CLAUDE_SKILLS, 'shippo/references/sign-in.md')));
+  const offenders = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
+      const rel = path.join(dir, e.name);
+      if (e.isDirectory()) walk(rel);
+      else if (read(rel).includes('sign-in.md')) offenders.push(rel);
+    }
+  };
+  walk(CLAUDE_SKILLS);
+  assert.deepEqual(offenders, []);
+});
+
+test('every Claude skill that handles missing tools keeps the rules the left-out file carried', () => {
+  // Taken from the canonical file, so the Claude copy cannot fall behind it.
+  const rule = read(SIGN_IN).match(/Never answer a question about [^\n]* could not be reached\./);
+  assert.ok(rule, 'sign-in.md no longer has the rule; update this test and scripts/sync.js together');
+  for (const name of [...WORKFLOW_SKILLS, 'shippo-best-practices']) {
+    const line = read(`${CLAUDE_SKILLS}/${name}/SKILL.md`).split('\n').find((l) => /cannot find (one|them) \(search for/.test(l));
+    assert.ok(line, `${name} has no line about missing tools`);
+    assert.ok(line.includes(rule[0]), `${name} may answer from the web or from memory`);
+    assert.ok(line.includes('Never ask for a Shippo API token.'), `${name} may ask for an API token`);
+  }
+});
+
+test('the Claude copy says what to do after sign-in, as the left-out file did', () => {
+  const canonical = read(SIGN_IN);
+  const text = read(`${CLAUDE_SKILLS}/shippo-best-practices/SKILL.md`);
+  // The error a signed-out user gets from the hosted server, and why the tools may not show up at once.
+  for (const phrase of ['"OAuth bearer rejected by Shippo"', 'only after a new message or a restart']) {
+    assert.ok(canonical.includes(phrase), `sign-in.md no longer says: ${phrase}; update this test and scripts/sync.js together`);
+    assert.ok(text.includes(phrase), `the Claude copy never says: ${phrase}`);
+  }
+});
+
+test('every Claude workflow skill gives the Claude sign-in steps in its pointer', () => {
+  for (const name of WORKFLOW_SKILLS) {
+    const line = read(`${CLAUDE_SKILLS}/${name}/SKILL.md`).split('\n').find((l) => l.startsWith('If you need a Shippo tool and cannot find one'));
+    assert.ok(line, `${name} has no pointer line`);
+    assert.ok(line.includes('in Claude Code, run `/mcp`'), name);
+    assert.ok(line.includes('Customize > Connectors'), name);
+    assert.ok(!/codex|antigravity|openclaw|chatgpt/i.test(line), `${name} names another client`);
+  }
+});
+
+test('the Codex and Antigravity plugins keep the full sign-in reference', () => {
+  for (const mirror of ['providers/codex/plugin/skills', 'providers/antigravity/plugin/skills']) {
+    const copy = read(`${mirror}/shippo/references/sign-in.md`);
+    assert.ok(copy.includes('- **Google Antigravity:**'), mirror);
+    assert.ok(read(`${mirror}/tracking/SKILL.md`).includes('../shippo/references/sign-in.md'), mirror);
   }
 });

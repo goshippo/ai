@@ -27,7 +27,7 @@ When a canonical skill references another skill, use sentence-case section names
 
 Auto-generated files have inline "DO NOT EDIT" banners that explain themselves:
 
-- `providers/claude/plugin/skills/<name>/SKILL.md`: 1:1 mirror of canonical
+- `providers/claude/plugin/skills/<name>/SKILL.md`: mirror of canonical, with the Claude sign-in steps in place of pointers to `sign-in.md`
 - `providers/codex/plugin/skills/` and `providers/antigravity/plugin/skills/`: 1:1 mirrors of canonical
 - `providers/clawhub/skills/shippo/SKILL.md`: composed from `SKILL.md.template` + canonical bodies
 - `providers/clawhub/skills/shippo/references/*.md`: every canonical reference
