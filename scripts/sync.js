@@ -49,7 +49,7 @@ const REWRITES = {
   [CLAUDE_TARGET]: [
     ['(see `../shippo/references/sign-in.md`) instead of trying another way to reach Shippo.', `(in Claude Code, run \`/mcp\`, select the Shippo server and sign in in the browser; in the Claude apps, open Customize > Connectors and connect Shippo) instead of trying another way to reach Shippo. ${CLAUDE_RULES}`],
     ['help the user connect and sign in instead of trying another way to reach Shippo.', `help the user connect and sign in instead of trying another way to reach Shippo. ${CLAUDE_RULES}`],
-    ['the steps for each client are in `../shippo/references/sign-in.md`.', 'in Claude Code, run `/mcp` and sign in; in the Claude apps, open Customize > Connectors and connect Shippo.'],
+    ['the steps for each client are in `../shippo/references/sign-in.md`.', 'in Claude Code, run `/mcp` and sign in; in the Claude apps, open Customize > Connectors and connect Shippo. The tools may show up only after a new message or a restart. If the client reports `"OAuth bearer rejected by Shippo"`, sign in again the same way.'],
     ['(steps for each client in `../shippo/references/sign-in.md`)', `(${CLAUDE_STEPS})`],
     ['(steps for each client in `sign-in.md`)', `(${CLAUDE_STEPS})`],
     ['(re-authorize as in `../shippo/references/sign-in.md` if needed)', '(re-authorize with `/mcp` in Claude Code, or under Customize > Connectors in the Claude apps, if needed)'],

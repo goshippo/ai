@@ -172,6 +172,16 @@ test('every Claude skill that handles missing tools keeps the rules the left-out
   }
 });
 
+test('the Claude copy says what to do after sign-in, as the left-out file did', () => {
+  const canonical = read(SIGN_IN);
+  const text = read(`${CLAUDE_SKILLS}/shippo-best-practices/SKILL.md`);
+  // The error a signed-out user gets from the hosted server, and why the tools may not show up at once.
+  for (const phrase of ['"OAuth bearer rejected by Shippo"', 'only after a new message or a restart']) {
+    assert.ok(canonical.includes(phrase), `sign-in.md no longer says: ${phrase}; update this test and scripts/sync.js together`);
+    assert.ok(text.includes(phrase), `the Claude copy never says: ${phrase}`);
+  }
+});
+
 test('every Claude workflow skill gives the Claude sign-in steps in its pointer', () => {
   for (const name of WORKFLOW_SKILLS) {
     const line = read(`${CLAUDE_SKILLS}/${name}/SKILL.md`).split('\n').find((l) => l.startsWith('If you need a Shippo tool and cannot find one'));
